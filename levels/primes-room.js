@@ -3,21 +3,25 @@ export const names=['Primzahlen erkennen','Primfaktoren','Teilbarkeit','ggT · V
 const prime=n=>n>1&&Array.from({length:Math.floor(Math.sqrt(n))-1},(_,i)=>i+2).every(d=>n%d);
 function sieve(ctx,g){
  const e=ctx.engine,board=screen(g,3.7,.48,0,2.18,-.50),sets=[[1,20],[21,40],[41,60],[61,80],[81,100]];let i=0,selected=new Set(),buttons=[],locked=false;
- function draw(){board.render((c,w,h)=>{text(c,'Markiere alle Primzahlen · '+(i+1)+' / '+sets.length,w/2,h*.30,h*.26);text(c,'Eine Primzahl hat genau zwei positive Teiler.',w/2,h*.72,h*.15,'#b7d9dc');});}
- function make(){locked=false;selected.clear();const [a,b]=sets[i];buttons.forEach((v,j)=>{v.n=a+j;v.set(''+v.n)});draw();}
+ function draw(){board.render((c,w,h)=>{text(c,'Markiere alle Primzahlen · '+(i+1)+' / '+sets.length,w/2,h*.30,h*.26);text(c,'Wähle alle Zahlen aus und prüfe am Schluss.',w/2,h*.72,h*.15,'#b7d9dc');});}
+ function make(){locked=false;selected.clear();const [a]=sets[i];buttons.forEach((v,j)=>{v.n=a+j;v.set(''+v.n)});draw();}
  for(let j=0;j<20;j++){let b;b=button(e,g,-1.48+(j%5)*.74,1.78-Math.floor(j/5)*.285,.05,.66,.25,''+(j+1),()=>{
-  if(locked)return;const n=b.n;if(!prime(n)){e.audio.play('error');return;}if(selected.has(n)){selected.delete(n);b.set(''+n);}else{selected.add(n);b.set(''+n,'#70dba5','#133c2b');e.audio.play('confirm');}
-  if(selected.size===Array.from({length:20},(_,k)=>sets[i][0]+k).filter(prime).length){locked=true;if(i===sets.length-1){stationFinish(ctx,'p0',board);return;}later(ctx,()=>{i++;make()});}
+  if(locked)return;const n=b.n;if(selected.has(n)){selected.delete(n);b.set(''+n);}else{selected.add(n);b.set(''+n,'#c1d8e4','#153643');}
  });b.n=j+1;buttons.push(b);}
- make();
+ button(e,g,0,.93,.45,1.06,.23,'Prüfen',()=>{if(locked)return;const correct=Array.from({length:20},(_,k)=>sets[i][0]+k).filter(prime);
+  if(selected.size!==correct.length||!correct.every(n=>selected.has(n))){e.audio.play('error');ctx.feedback('Die Auswahl stimmt noch nicht. Prüfe alle Zahlen.');return;}
+  locked=true;if(i===sets.length-1){stationFinish(ctx,'p0',board);return;}e.audio.play('confirm');later(ctx,()=>{i++;make()});
+ });make();
 }
 function factors(ctx,g){
- const e=ctx.engine,board=screen(g,3.6,1.05,0,1.93,-.55),nums=[12,18,30,42,60,84];let i=0,left=nums[i],factors=[],locked=false;
- function draw(){board.render((c,w,h)=>{text(c,'Primfaktorzerlegung · '+(i+1)+' / '+nums.length,w/2,h*.13,h*.11,'#a4d1d9');text(c,''+nums[i]+' = '+(factors.length?factors.join(' × ')+' × ':'')+left,w/2,h*.47,h*.25);text(c,'Wähle einen Primfaktor des verbleibenden Faktors.',w/2,h*.85,h*.095,'#acd3db','center',w*.94);});}
- [2,3,5,7,11,13].forEach((p,j)=>button(e,g,-1.5+j*.60,1.17,.16,.52,.31,''+p,()=>{
-  if(locked)return;if(left%p){e.audio.play('error');return;}left/=p;factors.push(p);e.audio.play('confirm');draw();
-  if(left===1){locked=true;if(i===nums.length-1){stationFinish(ctx,'p1',board);return;}later(ctx,()=>{i++;left=nums[i];factors=[];locked=false;draw()});}
- }));draw();
+ const e=ctx.engine,board=screen(g,3.6,1.05,0,1.93,-.55),nums=[12,18,30,42,60,84];let i=0,factors=[],locked=false;
+ const product=()=>factors.reduce((a,b)=>a*b,1);
+ function draw(){board.render((c,w,h)=>{text(c,'Primfaktorzerlegung · '+(i+1)+' / '+nums.length,w/2,h*.13,h*.11,'#a4d1d9');text(c,''+nums[i]+' = '+(factors.length?factors.join(' × '):'□'),w/2,h*.47,h*.25,'white','center',w*.94);text(c,'Wähle alle Primfaktoren, dann prüfe.',w/2,h*.85,h*.095,'#acd3db','center',w*.94);});}
+ [2,3,5,7,11,13].forEach((p,j)=>button(e,g,-1.5+j*.60,1.17,.16,.52,.31,''+p,()=>{if(!locked&&factors.length<9){factors.push(p);draw();}}));
+ button(e,g,-.65,.93,.45,1.05,.23,'Letzten löschen',()=>{if(!locked){factors.pop();draw();}});
+ button(e,g,.65,.93,.45,1.05,.23,'Prüfen',()=>{if(locked||!factors.length)return;if(product()!==nums[i]){e.audio.play('error');ctx.feedback('Die Zerlegung stimmt noch nicht.');return;}locked=true;
+  if(i===nums.length-1){stationFinish(ctx,'p1',board);return;}e.audio.play('confirm');later(ctx,()=>{i++;factors=[];locked=false;draw()});
+ });draw();
 }
 function num(ctx,g,id,items,heading){keypad(ctx,g,id,items.map(([prompt,n])=>({prompt,n,heading})),{fractionMode:false});}
 // Modell der Verpackungsmaschine: farbige Waren auf zwei Förderflächen.
@@ -31,7 +35,7 @@ function packaging(ctx,g){
   for(const [j,count] of [a,b].entries())for(let k=0;k<count;k++){const x=(j?0.89:-0.89)+(k%6-2.5)*.205,z=-.40+Math.floor(k/6)*.145;goods.add(box(.16,.16,.12,blocks[j],x,.88,z));}
   btns.forEach((b,j)=>b.set(''+opts[j]));
  }
- function choose(j){if(busy)return;if(cases[i][2][j]!==cases[i][3]){e.audio.play('error');ctx.feedback?.('Nicht die grösstmögliche Anzahl gleicher Pakete.');return;}e.audio.play('confirm');busy=true;if(i===cases.length-1){stationFinish(ctx,'p3',board);return;}board.render((c,w,h)=>text(c,'✓ Alle Teile ohne Rest verteilt',w/2,h/2,h*.22,'#8fefbd','center',w*.94));later(ctx,()=>{i++;draw()});}
+ function choose(j){if(busy)return;if(cases[i][2][j]!==cases[i][3]){e.audio.play('error');ctx.feedback?.('Nicht die grösstmögliche Anzahl gleicher Pakete.');return;}busy=true;if(i===cases.length-1){stationFinish(ctx,'p3',board);return;}e.audio.play('confirm');board.render((c,w,h)=>text(c,'✓ Alle Teile ohne Rest verteilt',w/2,h/2,h*.22,'#8fefbd','center',w*.94));later(ctx,()=>{i++;draw()});}
  draw();
 }
 function gears(ctx,g){
@@ -46,8 +50,10 @@ function gears(ctx,g){
  function reset(){gearRoot.clear();gs=[];n=0;busy=false;const [a,b]=pairs[i],r1=a/(a+b)*1.04,r2=b/(a+b)*1.04;
   for(const [j,zähne] of [a,b].entries()){const r=j?r2:r1,m=model(zähne,r,gearMat[j]);m.position.set(j?r2*.85:-r1*.85,1.36,.13);gearRoot.add(m);gs.push(m);}draw();}
  function draw(){const [a,b]=pairs[i];board.render((c,w,h)=>{text(c,'Drehe beide bis zur ersten gemeinsamen Markierung oben.',w/2,h*.18,h*.125,'white','center',w*.95);text(c,a+' Zähne  ·  '+b+' Zähne',w/2,h*.48,h*.24,'#d8f1e7');text(c,n+' Schritte · Runde '+(i+1)+' / '+pairs.length,w/2,h*.82,h*.15,'#afd9df');});}
- function step(d){if(busy)return;const before=n;n=Math.max(0,n+d);if(before!==n)e.audio.play('rotate');const [a,b]=pairs[i];draw();if(n>0&&n%a===0&&n%b===0){if(n!==a*b/gcd(a,b)){ctx.feedback?.('Gesucht ist das kleinste gemeinsame Vielfache.');e.audio.play('error');return;}busy=true;e.audio.play('confirm');if(i===pairs.length-1){stationFinish(ctx,'p4',board);return;}later(ctx,()=>{i++;reset()},950);}}
+ function step(d){if(busy)return;const before=n;n=Math.max(0,n+d);if(before!==n)e.audio.play('rotate');draw();}
+ function check(){if(busy||!n)return;const [a,b]=pairs[i];if(n!==a*b/gcd(a,b)){ctx.feedback?.('Noch nicht richtig. Gesucht ist das kleinste gemeinsame Vielfache.');e.audio.play('error');return;}busy=true;if(i===pairs.length-1){stationFinish(ctx,'p4',board);return;}e.audio.play('confirm');later(ctx,()=>{i++;reset()},950);}
  button(e,g,-1.42,1.05,.38,.65,.28,'+1',()=>step(1));button(e,g,-1.42,1.39,.38,.65,.28,'+5',()=>step(5));button(e,g,1.42,1.05,.38,.65,.28,'−1',()=>step(-1));button(e,g,1.42,1.39,.38,.65,.28,'Reset',()=>{if(!busy){n=0;draw();}});
+ button(e,g,0,.93,.66,1.05,.23,'Prüfen',check);
  ctx.updates.push(dt=>{const [a,b]=pairs[i];gs.forEach((m,j)=>{const dest=(j?-1:1)*n/(j?b:a)*Math.PI*2;m.rotation.z=T.MathUtils.lerp(m.rotation.z,dest,Math.min(1,dt*7));});});reset();
 }
 export function buildPrimes(ctx){

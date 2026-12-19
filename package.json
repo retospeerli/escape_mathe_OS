@@ -1,1 +1,1 @@
-{"name":"escape-the-maths","version":"0.4.0","type":"module","scripts":{"test":"node --test tests/*.test.js"}}
+{"name":"escape-the-maths","version":"0.5.0","type":"module","scripts":{"test":"node --test tests/*.test.js"}}

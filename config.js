@@ -1,10 +1,10 @@
 // Hier lassen sich Schabi-Adressen und lokale Videos pro Raum eintragen.
-export const VERSION='0.4.0';
+export const VERSION='0.5.0';
 const room=(name,word,topic)=>({name,word,topic,available:false});
 export const CAMPAIGNS=[
  {name:'Grundlagenlabor',age:'Übergang Primarschule → Sekundarschule',focus:'Repetition Primarschulstoff · sichere Grundlagen',levels:[
- {...room('Bruchlabor','BRUCHLABOR','Brüche, Kürzen, Erweitern'),available:true,schabi:'',video:'assets/videos/01-brueche.mp4',module:'fractions',accent:0x3a907d},
- {...room('Primzahlenlabor','PRIMZAHLEN','Teilbarkeit, Primfaktoren, ggT, kgV'),available:true,schabi:'',video:'assets/videos/02-primzahlen.mp4',module:'primes',accent:0x517fa8},
+ {...room('Bruchlabor','BRUCHLABOR','Brüche, Kürzen, Erweitern'),available:true,schabi:'',video:'assets/videos/01-brueche.mp4',module:'fractions',puzzles:[{id:'tangram',figure:'wing',label:'Flügel'}],accent:0x3a907d},
+ {...room('Primzahlenlabor','PRIMZAHLEN','Teilbarkeit, Primfaktoren, ggT, kgV'),available:true,schabi:'',video:'assets/videos/02-primzahlen.mp4',module:'primes',puzzles:[{id:'tangram',figure:'step',label:'Stufenfigur'},{id:'soma',figure:'stairs',label:'Treppe'}],accent:0x517fa8},
  room('Zahlen und Rechengesetze','ZAHLENRAUM','Dezimalzahlen, Rechenreihenfolge'),
  room('Masseinheiten','MASSEINHEIT','Längen, Massen, Zeit, Volumen'),
  room('Winkel und Formen','WINKELRAUM','Winkel messen, Dreiecke, Symmetrie'),
@@ -38,4 +38,4 @@ export const CAMPAIGNS=[
 ];
 
 // Level 0 zählt bewusst nicht zu den zehn Mathematiklevels.
-for(const c of CAMPAIGNS)c.tutorial={name:"Gameplay-Tutorial",topic:"Spielsteuerung, Recherche, Aufgabenformen und SOMA-Würfel",module:"soma",available:true,schabi:"",video:"assets/videos/00-soma.mp4",accent:0x3a907d};
+for(const c of CAMPAIGNS)c.tutorial={name:"Gameplay-Tutorial",topic:"Spielsteuerung, Recherche, Aufgabenformen, Tangram und SOMA-Würfel",module:"soma",available:true,schabi:"",video:"assets/videos/00-soma.mp4",accent:0x3a907d};

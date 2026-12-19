@@ -4,6 +4,8 @@ import {LabEngine,THREE as T} from './core/lab-engine.js';
 import {table,screen,button,box,material,text,V} from './core/stations3d.js';
 import {buildFractions,names as fractions} from './levels/fractions-room.js';
 import {buildPrimes,names as primes} from './levels/primes-room.js';
+import {buildSoma} from './levels/soma-room.js';
+import {buildTangram} from './levels/tangram-room.js';
 import {buildTutorial,tutorialSteps,searchResearch} from './levels/tutorial-room.js';
 const $=id=>document.getElementById(id),modal=$('modal'),body=$('modalBody');
 let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,video=null,videoTexture=null,toastTimer;
@@ -24,12 +26,14 @@ function start(i){
  try{
   if(!engine)engine=new LabEngine($('world'),{onWin:win,onTask:(step,msg)=>toast(msg)});
   engine.resetRoom();engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
-  const tutorial=i===-1,names=tutorial?tutorialSteps.map(s=>s.name):i===0?fractions:primes,
-        ids=tutorial?tutorialSteps.map(s=>s.id):names.map((_,j)=>(i===0?'f':'p')+j);
-  ctx={engine,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,
+  const tutorial=i===-1,puzzles=tutorial?[]:level.puzzles||[{id:'soma'}],mathNames=i===0?fractions:primes,
+        names=tutorial?tutorialSteps.map(s=>s.name):[...mathNames,...puzzles.map(p=>p.id==='soma'?'SOMA · '+(p.label||'Würfel'):'Tangram · '+(p.label||'Bauplatte'))],
+        ids=tutorial?tutorialSteps.map(s=>s.id):[...mathNames.map((_,j)=>(i===0?'f':'p')+j),...puzzles.map(p=>p.id)];
+  ctx={engine,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
    current(){return ids.find(id=>!this.completed.has(id));},
    require(id){if(!tutorial)return true;if(this.completed.has(id))return false;if(this.current()===id)return true;toast('Zuerst: '+names[ids.indexOf(this.current())]);return false;},
    somaProgress(n){this.somaCount=n;updateTask();},
+   tangramProgress(n){this.tangramCount=n;updateTask();},
    askText(title,question,check){askText(title,question,check);},
    done(id){
     if(!ids.includes(id)||this.completed.has(id)||tutorial&&this.current()!==id)return false;
@@ -37,6 +41,7 @@ function start(i){
     if(this.completed.size===ids.length)engine.completeLevel();return true;
    }};
   (tutorial?buildTutorial:i===0?buildFractions:buildPrimes)(ctx);
+  if(!tutorial)for(const p of puzzles){const center=puzzles.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:puzzles.length===2,figure:p.figure||'cube'});else buildTangram(ctx,{figure:p.figure,center});}
   installMedia();engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
  }catch(err){console.error(err);$('game').hidden=true;$('home').hidden=false;$('loginError').textContent='3D konnte nicht gestartet werden. '+err.message;}
 }
@@ -45,7 +50,7 @@ function updateTask(){
  if(!ctx?.tutorial){block.hidden=true;return;}
  const id=ctx.current(),step=tutorialSteps.find(s=>s.id===id);block.hidden=false;
  $('tutorialTaskTitle').textContent=step?'Aufgabe '+(ctx.completed.size+1)+' / '+ctx.ids.length+' · '+step.name:'Tutorial abgeschlossen';
- $('tutorialTaskText').textContent=step?step.instruction+(id==='soma'?' ('+ctx.somaCount+' / 7 Teile eingesetzt)':''):'Gehe durch die offene Ausgangstür.';
+ $('tutorialTaskText').textContent=step?step.instruction+(id==='soma'?' ('+ctx.somaCount+' / 7 Teile eingesetzt)':id==='tangram'?' ('+ctx.tangramCount+' / 7 Teile eingesetzt)':''):'Gehe durch die offene Ausgangstür.';
 }
 function update(){
  $('progress').textContent=ctx.completed.size+' / '+ctx.ids.length+' gelöst';
@@ -117,4 +122,4 @@ function win(){
 function leave(){engine?.stop();cleanup();$('game').hidden=true;$('home').hidden=false;$('code').value='';}
 $('closeModal').onclick=()=>modal.close();modal.addEventListener('cancel',e=>{if(won)e.preventDefault()});modal.addEventListener('close',()=>{if(!modal.open&&engine){engine.dialogOpen=false;engine.syncHUD();}$('closeModal').hidden=false;});
 $('leaveBtn').onclick=()=>{if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
-$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt ein SOMA-Teil oder einen Tutorial-Gegenstand frei ab; Bruchkarten werden zur Ablage zurückgelegt.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen. Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Richtige Lösungen werden sofort akustisch bestätigt. Sind alle Stationen gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};
+$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt SOMA- und Tangramteile, Eimer oder Tutorial-Gegenstände frei ab; Bruchkarten werden zur Ablage zurückgelegt.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA und Eimer 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Am Eimertisch stellst du Gefässe unter den Hahn und kippst sie über anderen Gefässen oder dem Ausguss. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};

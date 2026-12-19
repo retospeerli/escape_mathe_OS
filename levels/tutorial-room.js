@@ -1,6 +1,7 @@
 // Ein gemeinsames Gameplay-Tutorial in allen drei Escaperooms.
 import {T,V,box,material,table,screen,panel,button,text} from '../core/stations3d.js';
 import {buildSoma} from './soma-room.js';
+import {buildTangram} from './tangram-room.js';
 
 export const tutorialSteps=[
  {id:'video',name:'Beamer',instruction:'Gehe mit WASD zum Beamer. Schaue mit der Maus auf die Leinwand und klicke, um das Video zu starten.'},
@@ -9,7 +10,8 @@ export const tutorialSteps=[
  {id:'bodies',name:'Körper benennen',instruction:'Gehe zu den bunten Körpern. Greife jeden Körper und stelle ihn zum richtigen Namen. Mit Q/E, R/F und T/G kannst du drehen.'},
  {id:'shapes',name:'Flächen benennen',instruction:'Gehe zu den Flächen. Ordne jeder Form die passende beschriftete Tafel zu.'},
  {id:'mental',name:'Kopfrechnen',instruction:'Klicke auf die Kreidetafel. Berechne die Aufgabe im Kopf und gib das Ergebnis ein.'},
- {id:'mc',name:'Multiple Choice',instruction:'Gehe zur Multiple-Choice-Tafel und klicke auf die richtige Antwort.'},
+ {id:'mc',name:'Multiple Choice',instruction:'Gehe zum Multiple-Choice-Tisch und klicke auf die richtige Antwort.'},
+ {id:'tangram',name:'Tangram',instruction:'Lege alle sieben Tangramteile in den Umriss auf der Bauplatte. Q/E drehen um 45°, R/F und T/G drehen durch die anderen Raumachsen. Hebe ein Teil zum Drehen an.'},
  {id:'soma',name:'SOMA-Würfel',instruction:'Baue den SOMA-Würfel in der Raummitte fertig. Greife, drehe und bewege die Teile mit Maus und Mausrad. Klicke zum Einrasten oder Rechtsklick zum freien Ablegen.'}
 ];
 export const TUTORIAL_NUMBERS=[1740200,1005740,2004010,1075004,1705400];
@@ -96,13 +98,13 @@ function numbersStation(ctx){
  function placeCard(c){
   const k=targetIndex(e,g,xs,{y:1.63,dy:.30,dx:.43});
   if(k<0)return undefined; // Physisch auf dem Tisch oder Boden ablegen.
-  if(assigned[k]&&assigned[k]!==c){ctx.feedback('Dieser Platz ist besetzt. Nimm die andere Tafel zuerst heraus.');e.audio.play('error');return false;}
+  if(assigned[k]&&assigned[k]!==c){ctx.feedback('Dieser Platz ist besetzt. Nimm die andere Tafel zuerst heraus.');return false;}
   if(!c.mount(V(xs[k],1.63,-.415))){ctx.feedback('Hebe die Tafel etwas an. Der Platz muss frei sein.');return false;}
   assigned[k]=c;draw();
   if(assigned.every(Boolean)){
    if(ordered(assigned.map(a=>a.id))){cards.forEach(c=>c.lock());ctx.done('numbers');}
    else{ctx.feedback('Die Reihenfolge stimmt noch nicht. Tausche die Tafeln.');e.audio.play('error');}
-  }else e.audio.play('confirm');
+  }
   return true;
  }
  TUTORIAL_NUMBERS.forEach((n,i)=>cards.push(plaque(ctx,g,{id:n,label:numberLabel(n),x:xs[i],width:.80,height:.40,
@@ -128,14 +130,14 @@ function makeBody(kind,color){
  return root;
 }
 function bodiesStation(ctx){
- const e=ctx.engine,g=table(e,-6.25,-2.65,Math.PI/2,'KÖRPER BENENNEN',5.9),xs=xsFor(6,.92),done=new Set(),bodies=[];
+ const e=ctx.engine,g=table(e,-6.25,-2.65,Math.PI/2,'KÖRPER BENENNEN',5.9),xs=xsFor(6,.92),done=new Set(),bodies=[],assigned=Array(6).fill(null);let locked=false;
  const heading=screen(g,5.55,.44,0,2.15,-.55);
  const order=[2,4,0,5,1,3],names=order.map(j=>TUTORIAL_BODIES[j]);
  const labels=names.map((spec,i)=>{
   const x=xs[i],pad=box(.79,.047,.64,material(0x52737c),x,.825,-.30);g.add(pad);
   return screen(g,.81,.36,x,1.63,-.65,(c,w,h)=>labelText(c,w,h,spec.name,'#eaf4f5'));
  });
- const draw=()=>countLine(heading,'Stelle jeden Körper zum richtigen Namen',done.size,6);draw();
+ const draw=()=>countLine(heading,'Stelle jeden Körper zum richtigen Namen',assigned.filter(Boolean).length,6);draw();
  function mountBody(root,k){
   const b=e.bounds(root),size=b.getSize(V()),center=b.getCenter(V()),dest=g.localToWorld(V(xs[k],.851+size.y/2,-.30)),delta=dest.clone().sub(center);
   if(e.snapDelta(root,delta,true))return true;
@@ -149,7 +151,7 @@ function bodiesStation(ctx){
   let mounted=false;
   e.register(m,{draggable:true,rotatable:true,solid:true,compoundCollider:true,rotateOnlyHeld:true,isMounted:()=>mounted,
    hoverHint:'Körper aufnehmen / drehen',carryTarget:(obj,eng)=>eng.ray.ray.at(eng.carryDistance,V()),
-   onGrab:()=>!mounted&&allowed(ctx,'bodies'),
+   onGrab:()=>{if(locked||!allowed(ctx,'bodies'))return false;const old=assigned.indexOf(spec.id);if(old>=0)assigned[old]=null;mounted=false;done.delete(spec.id);draw();return true;},
    onHeldPlace:()=>{
     let k=targetIndex(e,g,xs,{z:-.54,y:1.35,dy:.54,dx:.43});
     if(k<0){
@@ -158,15 +160,17 @@ function bodiesStation(ctx){
      if(hit&&hit.distanceTo(e.camera.position)<=e.interactionReach){const p=g.worldToLocal(hit);if(p.z>=-.65&&p.z<=.05)k=xs.findIndex(x=>Math.abs(p.x-x)<=.43);}
     }
     if(k<0)return undefined;
-    if(names[k].id!==spec.id){ctx.feedback('Dieser Name passt nicht zum Körper.');e.audio.play('error');return false;}
-    if(done.has(spec.id)||!mountBody(m,k)){ctx.feedback('Der Stellplatz ist blockiert. Hebe den Körper etwas an.');return false;}
-    mounted=true;done.add(spec.id);labels[k].render((c,w,h)=>{c.fillStyle='#265941';c.fillRect(0,0,w,h);labelText(c,w,h,'✓ '+spec.name,okColor);});draw();
-    if(done.size===6)ctx.done('bodies');else e.audio.play('confirm');
+    if(assigned[k]||!mountBody(m,k)){ctx.feedback('Der Stellplatz ist besetzt oder blockiert.');return false;}
+    mounted=true;done.add(spec.id);assigned[k]=spec.id;draw();
+    if(assigned.every(Boolean)){
+     if(assigned.every((id,i)=>id===names[i].id)){locked=true;labels.forEach((p,i)=>p.render((c,w,h)=>{c.fillStyle='#265941';c.fillRect(0,0,w,h);labelText(c,w,h,'✓ '+names[i].name,okColor);}));ctx.done('bodies');}
+     else{ctx.feedback('Die Zuordnung stimmt noch nicht. Prüfe alle Körper.');e.audio.play('error');}
+    }
     return true;
    }});
   bodies.push(m);
  });
- return {g,bodies,names,done};
+ return {g,bodies,names,done,assigned};
 }
 // Proportionsgenaue Silhouetten. Das gleichschenklige Dreieck ist bewusst
 // nicht gleichseitig; das beliebige Viereck hat keine besonderen Winkel.
@@ -187,24 +191,27 @@ export function drawShape(c,w,h,id){
  c.fill();c.stroke();
 }
 function shapesStation(ctx){
- const g=table(ctx.engine,6.25,-2.65,-Math.PI/2,'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[];
+ const g=table(ctx.engine,6.25,-2.65,-Math.PI/2,'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[],assigned=Array(7).fill(null);let locked=false;
  const heading=screen(g,5.98,.40,0,2.86,-.55);
  const order=[4,1,3,0,6,2,5],shapes=order.map(i=>TUTORIAL_SHAPES[i]);
  shapes.forEach((spec,i)=>screen(g,.77,.60,xs[i],1.98,-.53,(c,w,h)=>drawShape(c,w,h,spec.id)));
  const slots=shapes.map((s,i)=>screen(g,.77,.44,xs[i],1.42,-.53,(c,w,h)=>text(c,'Name hier',w/2,h/2,h*.21,'#a4bec7')));
  const draw=()=>countLine(heading,'Greife die Namen und ordne sie den Flächen zu',done.size,7);draw();
  TUTORIAL_SHAPES.forEach((spec,i)=>cards.push(plaque(ctx,g,{id:spec.id,label:spec.label,x:xs[i],width:.76,height:.42,
-  active:()=>allowed(ctx,'shapes'),place(c){
+  active:()=>!locked&&allowed(ctx,'shapes'),grab(c){const old=assigned.indexOf(c);if(old>=0)assigned[old]=null;done.delete(c.id);draw();},place(c){
    const k=targetIndex(e,g,xs,{y:1.56,dy:.46,dx:.39});
    if(k<0)return undefined;
-   if(shapes[k].id!==c.id){ctx.feedback('Diese Bezeichnung passt nicht zu dieser Fläche.');e.audio.play('error');return false;}
-   if(!c.mount(V(xs[k],1.42,-.415))){ctx.feedback('Der Platz ist blockiert. Hebe die Tafel an.');return false;}
-   done.add(c.id);c.lock();draw();if(done.size===7)ctx.done('shapes');else e.audio.play('confirm');return true;
+   if(assigned[k]||!c.mount(V(xs[k],1.42,-.415))){ctx.feedback('Der Platz ist besetzt oder blockiert.');return false;}
+   assigned[k]=c;done.add(c.id);draw();
+   if(assigned.every(Boolean)){
+    if(assigned.every((v,i)=>v.id===shapes[i].id)){locked=true;cards.forEach(c=>c.lock());ctx.done('shapes');}
+    else{ctx.feedback('Die Zuordnung stimmt noch nicht. Prüfe alle Flächen.');e.audio.play('error');}
+   }return true;
   }})));
- return {g,cards,shapes,done,slots};
+ return {g,cards,shapes,done,slots,assigned};
 }
 function chalk(ctx,g){
- const e=ctx.engine,p=screen(g,4.95,1.8,0,1.92,0),paint=result=>p.render((c,w,h)=>{
+ const e=ctx.engine,p=screen(g,4.95,1.8,0,1.92,-.55),paint=result=>p.render((c,w,h)=>{
   c.fillStyle='#193a33';c.fillRect(0,0,w,h);
   c.fillStyle='#dae4d9';c.font='italic '+(h*.12)+'px "Segoe Print", "Comic Sans MS", cursive';c.textAlign='center';c.textBaseline='middle';c.fillText('Kopfrechnen',w/2,h*.18);
   c.font='italic bold '+(h*.29)+'px "Segoe Print", "Comic Sans MS", cursive';c.strokeStyle='#f0f1dd';c.lineWidth=1.5;c.fillStyle='#e8ebd8';
@@ -224,7 +231,7 @@ function chalk(ctx,g){
  return {p,paint};
 }
 function mc(ctx,g){
- const e=ctx.engine,p=screen(g,4.30,1.05,0,2.11,0,(c,w,h)=>{text(c,'MULTIPLE CHOICE',w/2,h*.18,h*.135,'#b4d9dc');text(c,MULTIPLE_CHOICE.question,w/2,h*.66,h*.21,'#fff','center',w*.96);});
+ const e=ctx.engine,p=screen(g,4.30,1.05,0,2.11,-.55,(c,w,h)=>{text(c,'MULTIPLE CHOICE',w/2,h*.18,h*.135,'#b4d9dc');text(c,MULTIPLE_CHOICE.question,w/2,h*.66,h*.21,'#fff','center',w*.96);});
  let done=false;
  const buttons=MULTIPLE_CHOICE.options.map((label,i)=>button(e,g,-1.35+i*1.35,1.29,.06,1.22,.51,label,()=>{
   if(done||!allowed(ctx,'mc'))return;
@@ -238,10 +245,11 @@ function wallMount(e,x,z,yaw,title){
 }
 export function buildTutorial(ctx){
  const numbers=numbersStation(ctx),bodies=bodiesStation(ctx),shapes=shapesStation(ctx);
- const mental=chalk(ctx,wallMount(ctx.engine,7.94,3.65,-Math.PI/2,'Kreidetafel'));
- const multiple=mc(ctx,wallMount(ctx.engine,-4.40,-7.94,0,'Multiple Choice'));
- const soma=buildSoma(ctx);
+ const mental=chalk(ctx,table(ctx.engine,6.25,3.65,-Math.PI/2,'',5.20));
+ const multiple=mc(ctx,table(ctx.engine,-4.40,-7,0,'',4.65));
+ const tangram=buildTangram(ctx,{figure:'square',center:[-2.4,0]});
+ const soma=buildSoma(ctx,{center:[2.15,0],compact:true});
  // First look toward the video, but outside interaction range: walk there.
  const e=ctx.engine;e.camera.position.set(0,1.7,4.35);e.yaw=Math.PI;e.pitch=.02;e.applyView();
- return {numbers,bodies,shapes,mental,multiple,soma};
+ return {numbers,bodies,shapes,mental,multiple,soma,tangram};
 }

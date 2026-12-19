@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 export { THREE };
+import {prismFor,copyBounds,translateBounds,convexOverlap,convexSweep} from './convex-collision.js';
 
 // 1 Welt-Einheit = 1 Meter. Y ist die Höhe.
 const ROOM = 8.5, CEILING = 7.5;
@@ -194,15 +195,15 @@ export class LabAudio {
   play(name) {
     const t=(...args)=>this.tone(...args);
     switch(name) {
-      case 'confirm': t(523,523,.10,.045,'triangle'); t(784,784,.16,.055,'triangle',.10); break;
+      case 'confirm': t(900,880,.17,.053,'sine',.16); t(1800,1650,.08,.016,'sine',.16); break;
       case 'error': t(330,260,.13,.025,'sine'); break;
       case 'key': t(510,390,.045,.024,'square'); break;
       case 'click': t(680,200,.065,.038,'triangle'); break;
       case 'rotate': t(240,390,.095,.035,'triangle'); t(570,230,.10,.027,'triangle',.085); break;
       case 'release': t(380,170,.065,.028,'sine'); break;
       case 'drop': t(145,45,.14,.075,'triangle'); t(420,110,.045,.022,'triangle'); break;
-      case 'taskComplete': [523,659,784].forEach((f,i)=>t(f,f,.15,.052,'triangle',i*.085)); break;
-      case 'levelComplete': [392,523,659,784,1047,784].forEach((f,i)=>t(f,f,i===5?.42:.20,.060,'triangle',.42+i*.14)); break;
+      case 'taskComplete': [523,659,784].forEach((f,i)=>t(f,f,.15,.052,'triangle', .16+i*.085)); break;
+      case 'levelComplete': [392,523,659,784,1047,784].forEach((f,i)=>t(f,f,i===5?.42:.20,.060,'triangle',.64+i*.14)); break;
       case 'unlock': t(115,48,.19,.075,'triangle',.28); break;
     }
   }
@@ -941,7 +942,9 @@ export class LabEngine {
   }
   meshBox(node) {
     if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
-    return node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
+    const b=node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
+    if(node.userData.convexPrism){const {polygon,height}=node.userData.convexPrism;b.convex=prismFor(node,polygon,height);b.setFromPoints(b.convex.vertices);}
+    return b;
   }
   meshBounds(obj) {
     obj.updateWorldMatrix(true,true);const parts=[];
@@ -989,7 +992,8 @@ export class LabEngine {
   // Konservative AABB-Kollisionen: Sichtmaterial und Physik sind unabhängig.
   // Berührung ist erlaubt, eine positive Überlappung in allen drei Achsen nicht.
   overlaps(a,b) {
-    return ['x','y','z'].every(k=>a.max[k]>b.min[k]+CONTACT_EPS&&a.min[k]<b.max[k]-CONTACT_EPS);
+    const broad=['x','y','z'].every(k=>a.max[k]>b.min[k]+CONTACT_EPS&&a.min[k]<b.max[k]-CONTACT_EPS);
+    return broad&&(!(a.convex||b.convex)||convexOverlap(a,b));
   }
   related(a,b) {
     for(let n=a;n;n=n.parent)if(n===b)return true;
@@ -1030,6 +1034,7 @@ export class LabEngine {
       for(const part of parts)for(const other of obstacles){
         const lateral=['x','y','z'].filter(k=>k!==axis);
         if(!lateral.every(k=>part.max[k]>other.min[k]+CONTACT_EPS&&part.min[k]<other.max[k]-CONTACT_EPS))continue;
+        if(part.convex||other.convex){d=convexSweep(part,other,axis,d);continue;}
         if(d>0&&part.max[axis]<=other.min[axis]+CONTACT_EPS)d=Math.min(d,Math.max(0,other.min[axis]-part.max[axis]));
         else if(d<0&&part.min[axis]>=other.max[axis]-CONTACT_EPS)d=Math.max(d,Math.min(0,other.max[axis]-part.min[axis]));
         else if(this.overlaps(part,other)){
@@ -1037,7 +1042,7 @@ export class LabEngine {
           if((bc-oc)*d<=0)d=0;
         }
       }
-      if(d){const shift=v();shift[axis]=d;b.translate(shift);for(const part of parts)part.translate(shift);moved[axis]=d;}
+      if(d){const shift=v();shift[axis]=d;b.translate(shift);for(const part of parts)translateBounds(part,shift);moved[axis]=d;}
     }
     return moved;
   }
@@ -1049,7 +1054,7 @@ export class LabEngine {
   // Einrasten nur über einen freien Weg und in eine freie Endposition.
   snapDelta(obj,delta,apply=false) {
     const obstacles=this.obstacles(obj),orders=[['y','x','z'],['y','z','x'],['x','z','y'],['z','x','y'],['x','y','z'],['z','y','x']];
-    if(!this.collisionBoxes(obj).every(b=>this.validBounds(b.clone().translate(delta),obstacles)))return false;
+    if(!this.collisionBoxes(obj).every(b=>this.validBounds(copyBounds(b,delta),obstacles)))return false;
     for(const order of orders){
       const moved=this.translationPlan(obj,delta,obstacles,order);
       if(moved.distanceToSquared(delta)<=CONTACT_EPS*CONTACT_EPS){

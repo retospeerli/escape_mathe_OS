@@ -56,15 +56,15 @@ test('Bruchkarte ist solide, korrekt montiert und bleibt ohne Durchfallen in der
 });
 // Einfügefolge in einem echten Spielraum, mit den tatsächlichen Voxel-Meshes,
 // geprüften Drehungen sowie Snap- und Gravitationstest (ohne WebGL-Renderer).
-test('SOMA: reale Teile kollidieren, alle fünf können physisch eingefügt werden und bleiben fest',()=>{
- const e=engine();let won=false;const state=buildSoma({engine:e,updates:[],done:()=>{won=true;}});e.camera.position.set(7,1.7,7);
+for(const figure of ['cube','stairs'])test('SOMA '+figure+': reale Teile kollidieren, alle fünf können physisch eingefügt werden und bleiben fest',()=>{
+ const e=engine();let won=false;const state=buildSoma({engine:e,updates:[],done:()=>{won=true;}},{figure});e.camera.position.set(7,1.7,7);
  const movable=[...e.objects.keys()].filter(o=>o.userData.part&&e.objects.get(o).draggable);
  assert.equal(movable.length,5);for(const obj of [...e.objects.keys()].filter(o=>o.userData.part))assert.ok(e.validObject(obj),obj.name+' kollidiert beim Start');
  // Alle freien Teile in separate freie Bereiche stellen; in der Spielwelt hebt
  // der Spieler sie beim Bauen oberhalb des Würfels an.
  const staged=new Set(movable);
  for(let i=0;i<movable.length;i++){const m=movable[i],o=e.objects.get(m),mounted=o.isMounted;o.isMounted=()=>staged.has(m)||mounted();assert.ok(e.tryPose(m,V(-5+i*2.2,2.65,3),new T.Quaternion()));}
- const dirs=[['Q',V(0,1,0)],['R',V(1,0,0)],['T',V(0,0,1)]],scale=.5,origin=V(-scale,scale/2,-scale);
+ const dirs=[['Q',V(0,1,0)],['R',V(1,0,0)],['T',V(0,0,1)]],scale=.5,origin=V(-(state.target.dims[0]-1)*scale/2,scale/2+.045,-(state.target.dims[2]-1)*scale/2);
  for(const {id,dir} of assemblyPath(state.assemblySolution,state.fixed)){
   const m=movable.find(m=>m.userData.part===id),p=PIECES.find(p=>p.id===id),cells=normalize(p.cells),goal=state.assemblySolution[id],o=e.objects.get(m);
   staged.delete(m);o.onGrab();e.held=m;
@@ -76,7 +76,7 @@ test('SOMA: reale Teile kollidieren, alle fünf können physisch eingefügt werd
   const coords=cells.map(c=>V(...c).applyQuaternion(m.quaternion).toArray().map(Math.round)),mins=[0,1,2].map(k=>Math.min(...coords.map(c=>c[k])));
   const final=origin.clone().add(V(...goal.anchor).multiplyScalar(scale)).sub(V(...mins).multiplyScalar(scale));
   // Einführweg von ausserhalb des 3×3-Rasters (kein Körper im Weg).
-  e.camera.position.set(7,1.7,7);assert.ok(e.tryPose(m,final.clone().add(V(...dir).multiplyScalar(3*scale)),m.quaternion),'Anfahrt '+id);
+  e.camera.position.set(7,1.7,7);assert.ok(e.tryPose(m,final.clone().add(V(...dir).multiplyScalar(Math.max(...state.target.dims)*scale)),m.quaternion),'Anfahrt '+id);
   const moved=e.moveSolid(m,final.clone().sub(m.position));near(m.position,final);assert.ok(e.validObject(m));assert.ok(o.onHeldPlace(m,e),'Einrasten '+id);e.held=null;
   const before=m.position.clone();for(let j=0;j<30;j++)e.updateGravity(.04);near(m.position,before);assert.ok(e.validObject(m));
  }
@@ -108,10 +108,10 @@ test('SOMA-Teil wird frei abgelegt, ohne Rücksprung oder Orientierungsreset',()
 });
 
 import {buildTutorial,tutorialSteps,searchResearch,TUTORIAL_NUMBERS,MENTAL,MULTIPLE_CHOICE} from '../levels/tutorial-room.js';
-test('Tutorial: 8 Schritte, Recherche, SOMA zuletzt, sämtliche beweglichen Objekte starten kollisionsfrei',()=>{
+test('Tutorial: 9 Schritte, Recherche, SOMA zuletzt, sämtliche beweglichen Objekte starten kollisionsfrei',()=>{
  const e=engine(),completed=new Set(),ctx={engine:e,updates:[],completed,feedback(){},require:()=>true,done:id=>completed.add(id),askText(){}};
  const room=buildTutorial(ctx);e.camera.position.set(0,1.7,4.35);
- assert.deepEqual(tutorialSteps.map(s=>s.id),['video','pc','numbers','bodies','shapes','mental','mc','soma']);
+ assert.deepEqual(tutorialSteps.map(s=>s.id),['video','pc','numbers','bodies','shapes','mental','mc','tangram','soma']);
  assert.equal(searchResearch('Würfel')[0].id,'cube');assert.equal(searchResearch('etwas Unbekanntes').length,0);
  assert.equal(room.numbers.cards.length,5);assert.equal(room.bodies.bodies.length,6);assert.equal(room.shapes.cards.length,7);
  assert.equal(e.mainTable.visible,false);
@@ -136,4 +136,99 @@ test('Tutorial: Zahlen, Körper und Flächen werden über die physische Halterun
  assert.ok(completed.has('shapes'));
  e.objects.get(room.mental.p.mesh).onClick();assert.equal(question.q,MENTAL.question+' = ?');assert.equal(question.check('4'),false);assert.equal(question.check(String(MENTAL.answer)),true);assert.ok(completed.has('mental'));
  e.objects.get(room.multiple.buttons[0].group).onClick();assert.ok(!completed.has('mc'));e.objects.get(room.multiple.buttons[MULTIPLE_CHOICE.answer].group).onClick();assert.ok(completed.has('mc'));
+});
+
+import {buildTangram} from '../levels/tangram-room.js';
+import {FIGURES,area,overlap,fits,TANGRAM_PARTS} from '../core/tangram-model.js';
+import {buildJugs,jugRounds,jugStep,jugTransfer} from '../levels/jugs-room.js';
+test('Tangram: drei echte 7-Teil-Umrisse, freie geometrische Belegung statt Teil-ID',()=>{
+ for(const f of Object.values(FIGURES)){
+  assert.equal(f.polys.reduce((sum,p)=>sum+area(p),0),16);
+  for(let i=0;i<7;i++){assert.equal(area(f.polys[i]),area(TANGRAM_PARTS[i].poly));assert.ok(fits(f.polys[i],f.polys,f.polys.filter((_,j)=>i!==j)));}
+ }
+ // Zwei gleich grosse Dreiecke können ihre Plätze tauschen.
+ assert.equal(area(TANGRAM_PARTS[3].poly),area(TANGRAM_PARTS[5].poly));
+ assert.ok(fits(FIGURES.square.polys[5],FIGURES.square.polys,[]));
+ assert.ok(!fits(FIGURES.square.polys[5],FIGURES.square.polys,[FIGURES.square.polys[5]]));
+});
+test('Tangram: jeder Umriss lässt sich mit allen sieben realen Festkörpern belegen; keine Einzelteil-Bestätigung',()=>{
+ for(const figure of Object.keys(FIGURES)){
+  const e=engine(),completed=[],sounds=[];e.audio.play=x=>sounds.push(x);
+  const r=buildTangram({engine:e,updates:[],done:x=>completed.push(x),require:()=>true},{figure});
+  for(const p of r.pieces)assert.ok(e.validObject(p.mesh),figure+' Start '+p.id);
+  const nearSet=(a,b)=>a.every(p=>b.some(q=>p.distanceTo(q)<1e-7));
+  const centroid=poly=>poly.reduce((a,p)=>[a[0]+p[0]/poly.length,a[1]+p[1]/poly.length],[0,0]);
+  for(const [i,p] of r.pieces.entries()){
+   const target=r.polys[figure==='square'?({0:1,1:0,3:5,5:3}[i]??i):i],c=centroid(target),dest=V(c[0]*r.scale,.045+.095/2,c[1]*r.scale),points=target.map(([x,z])=>V(x*r.scale,0,z*r.scale));
+   let q;
+   for(const flip of [0,Math.PI])for(let angle=0;angle<8;angle++){
+    const qq=new T.Quaternion().setFromAxisAngle(V(0,1,0),angle*Math.PI/4).multiply(new T.Quaternion().setFromAxisAngle(V(1,0,0),flip));
+    const actual=p.loc.map(([x,z])=>V(x,0,z).applyQuaternion(qq).add(V(dest.x,0,dest.z)));
+    if(nearSet(actual,points))q=qq;
+   }
+   assert.ok(q,figure+' Ausrichtung '+p.id);
+   const o=e.objects.get(p.mesh);assert.ok(o.onGrab());e.held=p.mesh;
+   assert.ok(e.tryPose(p.mesh,dest.clone().add(V(0,.65,0)),q),figure+' Anfahrt '+p.id);
+   assert.equal(o.onHeldPlace(),true,figure+' Rasterplatz '+p.id);
+   e.held=null;assert.ok(e.validObject(p.mesh),figure+' gültig '+p.id);
+   if(i<6)assert.deepEqual(completed,[]);
+  }
+  assert.deepEqual(completed,['tangram']);assert.ok(!sounds.includes('confirm'));
+ }
+});
+test('Tangram: schräg aneinanderliegende Körper berühren sich; echte Überschneidung blockiert',()=>{
+ const e=engine(),r=buildTangram({engine:e,updates:[],done(){}},{figure:'square'}),a=r.pieces[0],b=r.pieces[1];
+ const point=(poly)=>poly.reduce((p,q)=>[p[0]+q[0]/poly.length,p[1]+q[1]/poly.length],[0,0]);
+ const x=point(r.polys[0]),z=point(r.polys[1]),q=new T.Quaternion(),y=.045+.095/2;
+ assert.ok(e.tryPose(a.mesh,V(x[0]*r.scale,y,x[1]*r.scale),q));
+ assert.ok(e.tryPose(b.mesh,V(z[0]*r.scale,y,z[1]*r.scale),q));
+ assert.ok(!e.tryPose(b.mesh,V((z[0]+.2)*r.scale,y,(z[1]-.2)*r.scale),q));
+});
+test('Körper/Flächen: auch falsche Belegung möglich; Fehler erst nach vollständigem Satz',()=>{
+ const e=engine(),messages=[],sounds=[],completed=new Set();e.audio.play=x=>sounds.push(x);
+ const r=buildTutorial({engine:e,updates:[],completed,require:()=>true,feedback:m=>messages.push(m),done:id=>completed.add(id),askText(){}});
+ const look=(v,side)=>{e.camera.position.set(side,1.7,v.z);const d=v.clone().sub(e.camera.position).normalize();e.yaw=Math.atan2(-d.x,-d.z);e.pitch=Math.asin(d.y);e.applyView();};
+ function put(obj,g,x,y,side,z){
+  look(e.bounds(obj).getCenter(V()),side);e.grab(obj);assert.equal(e.held,obj);
+  look(g.localToWorld(V(x,y,z)),side);const o=e.objects.get(obj);if(o.onHeldPlace()!==true){e.moveHeld();assert.equal(o.onHeldPlace(),true);}
+  e.held=null;assert.ok(e.validObject(obj));
+ }
+ const B=r.bodies;for(let i=0;i<6;i++){const m=B.bodies[i],correct=B.names.findIndex(n=>n.id===m.userData.tutorialBody),k=(correct+1)%6;put(m,B.g,(k-2.5)*.92,1.63,-4.8,-.54);if(i<5){assert.ok(!sounds.includes('error'));assert.ok(!sounds.includes('confirm'));}}
+ assert.ok(sounds.includes('error'));assert.ok(!completed.has('bodies'));
+ sounds.length=0;const S=r.shapes;
+ for(let i=0;i<7;i++){const c=S.cards[i],correct=S.shapes.findIndex(n=>n.id===c.id),k=(correct+1)%7;put(c.root,S.g,(k-3)*.84,1.42,4.8,-.47);if(i<6){assert.ok(!sounds.includes('error'));assert.ok(!sounds.includes('confirm'));}}
+ assert.ok(sounds.includes('error'));assert.ok(!completed.has('shapes'));
+});
+test('Eimer: tatsächliche Position am Hahn, Kippen in den Ausguss und ins Prüfgefäss, keine Mengenanzeige',()=>{
+ const e=engine(),g=table(e,0,0,0,'Wasser'),sounds=[];e.audio.play=x=>sounds.push(x);e.camera.position.set(0,1.7,3.5);
+ const room=buildJugs({engine:e,updates:[],done(){},timers:new Set(),active:false},g),A=room.vessels[0],B=room.vessels[1],C=room.vessels[2];
+ for(const v of room.vessels)assert.ok(e.validObject(v.root),v.root.name);
+ const q=new T.Quaternion();assert.ok(e.tryPose(A.root,V(room.tap.x,.8,room.tap.z),q));
+ for(let i=0;i<30;i++)room.update(.05);assert.deepEqual(room.values,[4,0,0]);
+ // Hahn verlassen, B darunter tatsächlich abstellen.
+ assert.ok(e.tryPose(A.root,V(-1.1,.803,.49),q));assert.ok(e.tryPose(B.root,V(room.tap.x,.8,room.tap.z),q));
+ for(let i=0;i<30;i++)room.update(.05);assert.deepEqual(room.values,[4,7,0]);
+ // A über den sichtbaren Ausguss halten und kippen; das Wasser fliesst ab.
+ const tilt=new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
+ assert.ok(e.tryPose(A.root,V(0,1.65,room.drain.z-A.height),tilt));e.held=A.root;
+ for(let i=0;i<30;i++)room.update(.05);assert.deepEqual(room.values,[0,7,0]);e.held=null;
+ assert.ok(e.tryPose(A.root,V(-1.1,.803,.49),q));
+ // Gefäss B gezielt über A kippen; A wird randvoll, B enthält Rest.
+ assert.ok(e.tryPose(B.root,V(-1.1,1.68,.49-B.height),tilt));e.held=B.root;
+ for(let i=0;i<30;i++)room.update(.05);assert.deepEqual(room.values,[4,3,0]);
+ // Exakt der Rest wird ins Prüfgefäss gegossen.
+ assert.ok(e.tryPose(B.root,V(1.13,2.03,.49-B.height),tilt));
+ for(let i=0;i<30;i++)room.update(.05);assert.deepEqual(room.values,[4,0,3]);assert.ok(!sounds.includes('confirm'));e.held=null;
+ room.check();assert.ok(sounds.includes('confirm'));
+});
+import {buildFractions} from '../levels/fractions-room.js';
+import {buildPrimes} from '../levels/primes-room.js';
+test('Bruch- und Primzahlenlabor: zentrale Bauplatten und Tische ohne Kollision der beweglichen Objekte beim Start',()=>{
+ for(const [n,build] of [[1,buildFractions],[2,buildPrimes]]){
+  const e=engine(),ctx={engine:e,updates:[],done(){},require:()=>true,timers:new Set(),active:true,feedback(){}};
+  build(ctx);
+  if(n===1)buildTangram(ctx,{figure:'wing'});
+  else{buildTangram(ctx,{figure:'step',center:[-2.4,0]});buildSoma(ctx,{figure:'stairs',center:[2.15,0],compact:true});}
+  for(const [obj,o] of e.objects)if(o.draggable)assert.ok(e.validObject(obj),'Level '+n+' '+obj.name);
+ }
 });

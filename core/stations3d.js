@@ -20,7 +20,7 @@ export function table(engine,x,z,angle,title,width=3.9){
  const top=material(0x87999a),legs=material(0x34434c);
  g.add(box(width,.12,1.70,top,0,.74,0));for(const a of [-1,1])for(const b of [-1,1])g.add(box(.12,.68,.12,legs,a*(width/2-.16),.34,b*.69));
  g.add(box(width,.13,.1,legs,0,.57,-.73));
- panel(g,width-.16,.26,0,2.55,-.55,(c,w,h)=>text(c,title,w/2,h/2,h*.57),'#203f50');
+ if(title)panel(g,width-.16,.26,0,2.55,-.55,(c,w,h)=>text(c,title,w/2,h/2,h*.57),'#203f50');
  g.updateMatrixWorld(true);let bounds=new T.Box3().setFromCenterAndSize(V(x,.4,z),V(Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*1.7,.8,Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*1.7));
  engine.addFurniture(g,bounds);return g;
 }
@@ -72,7 +72,7 @@ export function keypad(ctx,g,id,tasks,{fractionMode=true,title='Antwort'}={}){
  function draw(){
   const t=tasks[i];board.render((c,w,h)=>{text(c,t.heading||title,30,h*.13,h*.105,'#93c9d0','left');text(c,(i+1)+' / '+tasks.length,w-30,h*.13,h*.105,'#93c9d0','right');
    text(c,t.prompt,w/2,h*.40,h*.20,'white','center',w*.91);
-   text(c,frac()?(buf||'□')+' / '+(den||'□'):(buf||'□'),w/2,h*.72,h*.24,bad?'#ffad95':'#9ce8b5');
+   text(c,frac()?(buf||'□')+' / '+(den||'□'):(buf||'□'),w/2,h*.72,h*.24,bad?'#ffad95':'#e5eff0');
    if(bad)text(c,bad,w/2,h*.94,h*.085,'#ffad95');else if(frac())text(c,part?'Nenner eingeben':'Zähler eingeben · dann /',w/2,h*.94,h*.085,'#b4d4da');
   });
  }
@@ -80,12 +80,12 @@ export function keypad(ctx,g,id,tasks,{fractionMode=true,title='Antwort'}={}){
   if(locked)return;bad='';if(k==='C'){buf='';den='';part=0;}
   else if(k==='/'){if(frac()&&buf)part=1;}
   else if(k==='⌫'){if(part)den=den.slice(0,-1);else buf=buf.slice(0,-1);}
-  else if(k==='✓'){bad='Noch nicht richtig – versuche es erneut.';e.audio.play('error');}
+  else if(k==='✓'){if(!buf||frac()&&!den){draw();return;}}
   else if(/^\d$/.test(k)){if(part)den=(den+k).slice(0,5);else buf=(buf+k).slice(0,5);}
-  const t=tasks[i];let ok=buf!==''&&(!frac()||den!=='')&&(t.valid?t.valid(+buf,+den):+buf===t.n&&(!frac()||+den===t.d));
-  if(ok){locked=true;bad='';e.audio.play('confirm');if(i===tasks.length-1){stationFinish(ctx,id,board);return;}
-   board.render((c,w,h)=>text(c,'✓ Richtig!',w/2,h/2,h*.30,'#87f3b6'));later(ctx,()=>{i++;buf='';den='';part=0;locked=false;draw()});return;
-  }draw();
+  const t=tasks[i];let ok=k==='✓'&&buf!==''&&(!frac()||den!=='')&&(t.valid?t.valid(+buf,+den):+buf===t.n&&(!frac()||+den===t.d));
+  if(ok){locked=true;bad='';if(i===tasks.length-1){stationFinish(ctx,id,board);return;}
+   e.audio.play('confirm');board.render((c,w,h)=>text(c,'✓ Richtig!',w/2,h/2,h*.30,'#87f3b6'));later(ctx,()=>{i++;buf='';den='';part=0;locked=false;draw()});return;
+  }if(k==='✓'){bad='Noch nicht richtig – versuche es erneut.';e.audio.play('error');}draw();
  }
  const keys=['1','2','3','4','5','6','7','8','9','0','C','⌫',...(fractionMode?['/']:[]),'✓'];
  keys.forEach((k,j)=>button(e,g,-1.52+(j%7)*.505,1.28-Math.floor(j/7)*.29,.13,.45,.26,k,()=>input(k),{hint:'Taste '+k,color:k==='✓'?'#b9f1cb':'#e6ece8'}));draw();
