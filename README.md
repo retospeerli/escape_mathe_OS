@@ -1,4 +1,4 @@
-# Escape the Maths · v0.3.1
+# Escape the Maths · v0.4.0
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -10,7 +10,7 @@ Für lokale Tests ist ein HTTP-Server nötig, da der Browser JavaScript-Module v
 
 ## Entwicklungsstand
 - Escaperoom 1, Level 1 und 2: spielbar, je sechs Pflichtstationen.
-- **Alle drei Escaperooms beginnen mit dem vollständig spielbaren SOMA-Tutorial (Level 0).** Dieses Tutorial zählt nicht zu den zehn Mathematiklevels.
+- **Alle drei Escaperooms beginnen mit demselben geführten Gameplay-Tutorial (Level 0). Der SOMA-Würfel ist die letzte von acht Tutorialstationen.** Dieses Tutorial zählt nicht zu den zehn Mathematiklevels.
 - Die übrigen Mathematiklevels sind als Planung gekennzeichnet. Nach erfolgreichem Tutorial erhält der Spieler den individuellen Code für Level 1 seiner Kampagne; bei den noch nicht entwickelten Leveln gilt er für ein späteres Update.
 - Jedes Level besitzt eine PC-Station und eine Projektionswand mit einem lokalen Lernvideo. Die enthaltenen Lernvideos sind von uns erstellte, stumme Erklärfolien mit Text und Formeln.
 - Das Spiel speichert keine persönlichen Daten auf einem Server. Individuelle Codes sind mit Vigenère verschlüsselt (das Verfahren aus «Die sechs Schlüssel»); GitHub Pages bleibt eine clientseitige Anwendung, daher ist die Codierung keine echte Sicherheitsbarriere.
@@ -20,14 +20,25 @@ Für lokale Tests ist ein HTTP-Server nötig, da der Browser JavaScript-Module v
 Die 3D-Engine stammt aus Reto Speerlis eigenem Projekt **Escape the Lab / Optik-Labor**, übernommen mit lokalen Anpassungen für mathematische Karten, SOMA-Raster und Wassergefässe.
 - WASD oder Pfeiltasten: gehen und seitwärts bewegen (4 m/s).
 - Maus: umsehen, erster Klick ins Labor aktiviert die Maussteuerung. ESC gibt den Zeiger frei.
-- Linksklick: Gegenstand greifen, bedienen oder einsetzen. Rechtsklick: gehaltene Karte oder SOMA-Teil zurücklegen.
+- Linksklick: Gegenstand greifen, bedienen oder einsetzen. Rechtsklick: SOMA-Teil oder Tutorial-Gegenstand an der aktuellen Position frei ablegen; Bruchkarten werden zur Ablage zurückgelegt.
 - Q/E, R/F, T/G: um die drei Raumachsen in 90°-Schritten drehen; Leertaste und Ctrl sind zusätzliche Drehbefehle.
 - Mausrad: Entfernung eines gehaltenen Teils ändern.
 - Aufgaben bleiben im 3D-Raum. Die Stationsliste zeigt nur den Fortschritt; kein Teleportieren.
-- Nach einer richtigen Antwort ertönt die originale akustische Rückmeldung. Die nächste Teilaufgabe folgt automatisch. Sobald alle Stationen gelöst sind öffnet sich die echte Ausgangstür. Der Spieler muss hindurchgehen; danach erscheint der personalisierte Code.
-- SOMA: zwei durch den exakten Solver erzeugte feste Teile; fünf freie Teile aufnehmen, drehen, mit Maus und Mausrad zum Raster bewegen. Eine grüne Vorschau zeigt korrektes Einrasten, Rot eine Überschneidung. Linksklick rastet nur bei freiem Einführweg und freier Zielposition ein, Rechtsklick legt zurück (nur wenn der Ablageplatz frei ist). Zum Drehen das Teil frei anheben.
-- Lernvideo: an der Wand starten, pausieren, ±10 Sekunden und ausschalten. Schabi-PC öffnet die definierte Webseite.
+- Nach einer gelösten Station ertönt ein kurzer Jingle; für das erfolgreiche Level gibt es eine eigene Fanfare. Drehung, Ablage und Aufprall haben passende Geräusche. Die nächste Teilaufgabe folgt automatisch. Sobald alle Stationen gelöst sind öffnet sich die echte Ausgangstür. Der Spieler muss hindurchgehen; danach erscheint der personalisierte Code.
+- SOMA direkt auf dem Boden in der Raummitte: zwei durch den exakten Solver erzeugte feste Teile; fünf freie Teile aufnehmen, drehen, mit Maus und Mausrad zum Raster bewegen. Eine grüne Vorschau zeigt korrektes Einrasten, Rot eine Überschneidung. Linksklick rastet nur bei freiem Einführweg und freier Zielposition ein, Rechtsklick legt das Teil physisch an der aktuellen Position ab; die Drehung bleibt erhalten, kein Zurückspringen. Zum Drehen das Teil frei anheben.
+- Lernvideo: an der Wand starten, pausieren, ±10 Sekunden und ausschalten. Im Tutorial übst du die PC-Recherche mit dem integrierten Offline-Mathe-Lexikon; in den Mathematiklevels öffnet der Schabi-PC die definierte Webseite.
 - Für diese Desktop-Steuerung wird ein PC oder Laptop mit Maus, Tastatur und WebGL empfohlen (wie beim Optik-Labor).
+
+## Gameplay-Tutorial – Level 0
+1. Beamer einschalten und das lokale Anleitungsvideo starten.
+2. PC bedienen und im Mathe-Lexikon nach «Würfel» suchen.
+3. Fünf Zahlen im Millionenraum aufsteigend ordnen.
+4. Sechs farbige, semitransparente geometrische Körper den Namen zuordnen.
+5. Sieben ebene Formen mit physischen Namenstafeln beschriften.
+6. Kopfrechnung auf der Kreidetafel durch Texteingabe lösen; das Ergebnis erscheint auf der Tafel.
+7. Multiple Choice mit räumlichen Antwortknöpfen lösen.
+8. Den SOMA-Würfel in der Raummitte (ohne Tisch) zusammensetzen.
+Die gut lesbare Aufgabenanweisung und die Fortschrittsanzeige zeigen jederzeit den nächsten Schritt. Die Reihenfolge ist in allen drei Kampagnen identisch.
 
 ## Bruchlabor – Level 1
 1. Zehn verschiedene Brüche gemischt mit Kreis- und Rechteckmodellen zuordnen: Bruchkarte greifen und in den Steckplatz einsetzen.
@@ -51,7 +62,7 @@ In `config.js` sind alle 30 Mathematiklevels und das gemeinsame Tutorial angeleg
 
 | Level | Escaperoom 1 – Primarschulrepetition | Escaperoom 2 – Sek 1–2 | Escaperoom 3 – Gymivorbereitung |
 |---|---|---|---|
-| 0 | SOMA-Würfel (Tutorial) | SOMA-Würfel (Tutorial) | SOMA-Würfel (Tutorial) |
+| 0 | Gameplay-Tutorial inkl. SOMA | Gameplay-Tutorial inkl. SOMA | Gameplay-Tutorial inkl. SOMA |
 | 1 | Bruchlabor (spielbar) | Rationale Zahlen | Brüche und Zahlen im Transfer |
 | 2 | Primzahlenlabor (spielbar) | Potenzen und Zahlenstrukturen | Terme und Potenzen |
 | 3 | Dezimalzahlen, Rechengesetze | Terme und Variablen | Gleichungen, Textprobleme |
@@ -106,3 +117,11 @@ Alle Farben sind im Modul `core/soma-model.js` fest definiert. Es werden keine P
 - Karten bleiben ebenfalls Festkörper und rasten nur auf einem freien, kollisionsgeprüften Weg ein. Blockierte Rückgabeziele werden abgewiesen.
 - Physikregressionen: Stapeln unter Schwerkraft, grosse Bewegungen gegen dünne Hindernisse, Zwischenstellungen bei Drehungen, hohle Teilformen, Kollisionsprüfung unregistrierter Festkörper, Kartenmontage und vollständiger SOMA-Aufbau.
 - Im Browser wurden sieben kollisionsfreie SOMA-Startteile, der blockierte Versuch eines Überschneidens und die stabilen fixierten Teile geprüft. Die zehn Zuordnungen und alle drei Sortierrunden des Bruchlabors wurden mit der neuen Kollisionslogik gelöst. Alle 19 automatisierten Tests bestanden.
+
+## v0.4.0 – Gameplay-Tutorial
+- Geführtes Tutorial mit acht Stationen, SOMA zuletzt; freie physische Ablage ohne Rücksetzen der Orientierung.
+- Lokales Tutorialvideo und Offline-PC-Recherche; konfigurierbarer Schabi-Link bleibt erhalten.
+- Unterschiedliche Dreh-, Ablage-, Aufprall-, Stations- und Levelgeräusche.
+- Zusätzliche automatisierte Tests für freie Ablage, kollisionsfreie Tutorialstationen und geometrische Zuordnungen.
+- Browser-Test in Chromium/WebGL: acht Stationen abgeschlossen, acht Stationsjingles, eine Level-Fanfare, 12 Drehgeräusche, Ausgangstür und personalisierte Codefreigabe; keine JavaScript-Fehler. Für den automatisierten Test wurden Blickposition, Kamera und Mausbindung kontrolliert gesetzt. Das Spielgefühl mit echter Maus auf dem Schulgerät bleibt separat zu erproben.
+- Alle 22 automatisierten Tests bestanden.

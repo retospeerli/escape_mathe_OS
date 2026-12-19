@@ -40,3 +40,15 @@
 #toast{top:95px;color:#a9f3c5;font-weight:750}
 #captureHint{bottom:76px;font-size:17px}
 #rotationHint{bottom:65px;color:#ffdf91;font-size:13px}
+
+
+/* Gezielte, dauerhaft lesbare Tutorial-Aufgabe; keine Klicks im 3D-Raum abfangen. */
+#tutorialTask{position:absolute;z-index:4;left:50%;top:91px;transform:translateX(-50%);width:min(660px,calc(100% - 470px));min-width:280px;padding:13px 18px;background:#0a202df0;border:1px solid #7899a6;border-radius:9px;color:#eef7fa;pointer-events:none}
+#tutorialTask strong{display:block;font-size:14px;color:#9df2c7;margin-bottom:4px;font-weight:750}
+#tutorialTask p{margin:0;font-size:17px;font-weight:550;line-height:1.45;text-align:left}
+#tutorialTask:not([hidden])~#toast{top:218px;max-width:min(650px,90vw)}
+#stations>div.current{color:#f6ce82;background:#2d3e42;font-weight:750;border-radius:4px}
+.tutorial-answer{display:flex;gap:10px;align-items:center;margin:14px 0}.tutorial-answer input{margin:0;flex:1;min-width:0;font-size:18px}.tutorial-answer button{width:auto;white-space:nowrap}
+.research-results{display:grid;gap:8px;margin:14px 0}.research-results .panel p{font-size:18px}
+@media(max-width:900px){#tutorialTask{width:calc(100% - 220px);left:auto;right:12px;transform:none;top:88px;min-width:0}#tutorialTask p{font-size:14px}#tutorialTask:not([hidden])~#toast{top:240px}}
+@media(max-width:600px){#tutorialTask{width:calc(100% - 24px);top:70px;right:12px}#stationList{display:none}#tutorialTask p{font-size:14px}}

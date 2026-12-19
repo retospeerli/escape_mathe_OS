@@ -1,15 +1,14 @@
-import {T,V,material,box,screen,text,table} from '../core/stations3d.js';
+import {T,V} from '../core/stations3d.js';
 import {pieceMesh,cage} from '../components/soma-geometry.js';
 import {PIECES,createSoma,normalize,dimensions,canPlace,place,remove,isSolved} from '../core/soma-model.js';
 export function buildSoma(ctx){
- const e=ctx.engine,state=createSoma(),s=.40,origin=V(-s,.818+s*.5,-s),root=e.levelRoot;
- e.setMainTableSize(4.5,2.2);e.setMainTableVisible(true);
- const rack=table(e,0,-3,0,'SOMA · Zwei Teile sind fest vorgegeben',4.5);
- const guide=screen(rack,4.22,.92,0,3.25,-.55,(c,w,h)=>{text(c,'Baue einen vollständigen 3 × 3 × 3-Würfel.',w/2,h*.19,h*.16);text(c,'Linksklick: Teil greifen / einsetzen · Rechtsklick: zurücklegen',w/2,h*.47,h*.105,'#b7d9db','center',w*.94);text(c,'Zum Drehen frei anheben · Q/E · R/F · T/G · Mausrad',w/2,h*.74,h*.12,'#9ce5bd','center',w*.93);});
- const grid=cage(s,0x0b8589);grid.position.set(0,.818,0);root.add(grid);
- let ghost=null;const floor=box(3*s,.018,3*s,material(0x536b70),0,.809,0);e.add(floor);
- const fixedText=screen(rack,4.22,.42,0,2.80,-.55,(c,w,h)=>text(c,'Fest: '+state.fixed.map(id=>PIECES.find(p=>p.id===id).name).join(' und '),w/2,h/2,h*.39,'#b1e5d5'));
- const homes=[[-1.65,.62],[-1.65,-.63],[1.65,.62],[1.65,-.63],[0,-2.45]];
+ const e=ctx.engine,state=createSoma(),s=.50,origin=V(-s,s*.5,-s),root=e.levelRoot;
+ e.setMainTableVisible(false);
+ // Der ganze SOMA-Würfel steht direkt auf dem Boden in der Raummitte.
+ const grid=cage(s,0x25b5bc);grid.position.set(0,.002,0);grid.userData.noCollider=true;root.add(grid);
+ const footprint=new T.Mesh(new T.PlaneGeometry(3*s,3*s),new T.MeshBasicMaterial({color:0x347783,transparent:true,opacity:.18,depthWrite:false}));footprint.rotation.x=-Math.PI/2;footprint.position.y=.004;footprint.userData.noCollider=true;footprint.userData.ignoreRay=true;root.add(footprint);
+ let ghost=null;
+ const homes=[[-2.25,-1.65],[2.25,-1.65],[-2.25,1.65],[2.25,1.65],[0,2.35]];
  const pos=(a)=>origin.clone().add(V(...a).multiplyScalar(s));
  let freeIndex=0,done=false;
  function hideGhost(){if(ghost)ghost.visible=false;}
@@ -29,25 +28,24 @@ export function buildSoma(ctx){
  }
  for(const p of PIECES){
   if(state.fixed.includes(p.id)){const fixed=state.placements[p.id];const m=pieceMesh(p.id,fixed.cells,s);m.name='Fest '+p.name;m.position.copy(pos(fixed.anchor));e.register(m,{solid:true,compoundCollider:true});continue;}
-  const cells=normalize(p.cells),m=pieceMesh(p.id,cells,s),d=dimensions(cells),[x,z]=homes[freeIndex++];m.position.set(x-(d[0]-1)*s/2,.8+s*.973/2,z-(d[2]-1)*s/2);root.add(m);m.name=p.name;const home=m.position.clone();let placed=false;
-  function count(){fixedText.render((c,w,h)=>text(c,Object.keys(state.placements).length+' / 7 Teile eingesetzt',w/2,h/2,h*.49,'#a1efbd'));}
-  function restore(){
-   if(done||!e.tryPose(m,home,new T.Quaternion()))return false;
-   remove(state,p.id);placed=false;hideGhost();count();return true;
-  }
+  const cells=normalize(p.cells),m=pieceMesh(p.id,cells,s),d=dimensions(cells),[x,z]=homes[freeIndex++];m.position.set(x-(d[0]-1)*s/2,s*.973/2,z-(d[2]-1)*s/2);root.add(m);m.name=p.name;let placed=false;
+  function count(){ctx.somaProgress?.(Object.keys(state.placements).length);}
   e.register(m,{draggable:true,rotatable:true,solid:true,compoundCollider:true,rotateOnlyHeld:true,rotationStep:90,
    hoverHint:p.name+' · aufnehmen / drehen',isMounted:()=>placed,
-   onGrab:()=>{if(done)return false;remove(state,p.id);placed=false;count();return true;},
+   onGrab:()=>{if(done||ctx.require?.('soma')===false)return false;remove(state,p.id);placed=false;count();return true;},
    carryTarget:(obj,engine)=>engine.ray.ray.at(engine.carryDistance,V()),
    onMove:obj=>preview(obj,p.id,cells),
-   onCancelCarry:restore,onHeldPlace:()=>{
+   onDrop:hideGhost,
+   onHeldPlace:()=>{
     const a=placement(m,p.id,cells);
-    if(!a.good||!a.check.ok||!e.snapDelta(m,a.delta,true)){e.audio.play('error');return false;}
-    place(state,p.id,a.norm,a.a);placed=true;hideGhost();e.audio.play('confirm');count();
-    if(isSolved(state)){done=true;ctx.done('soma');guide.render((c,w,h)=>text(c,'✓ SOMA-Würfel vollständig!',w/2,h/2,h*.24,'#9ce5bd'));}
+    // Ein Klick ausserhalb einer freien Rasterposition legt das Teil in
+    // seiner tatsächlichen Lage ab. Niemals Home-Pose oder Drehung zurücksetzen.
+    if(!a.good||!a.check.ok||!e.snapDelta(m,a.delta,true)){hideGhost();return undefined;}
+    place(state,p.id,a.norm,a.a);placed=true;hideGhost();count();
+    if(isSolved(state)){done=true;ctx.done('soma');}else e.audio.play('confirm');
     return true;
    }});
 
  }
- e.camera.position.set(0,1.7,4.2);e.pitch=-.05;e.applyView();ctx.updates.push(()=>{if(!e.held)hideGhost()});return state;
+ ctx.updates.push(()=>{if(!e.held)hideGhost()});return state;
 }

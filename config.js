@@ -1,5 +1,5 @@
 // Hier lassen sich Schabi-Adressen und lokale Videos pro Raum eintragen.
-export const VERSION='0.3.1';
+export const VERSION='0.4.0';
 const room=(name,word,topic)=>({name,word,topic,available:false});
 export const CAMPAIGNS=[
  {name:'Grundlagenlabor',age:'Übergang Primarschule → Sekundarschule',focus:'Repetition Primarschulstoff · sichere Grundlagen',levels:[
@@ -38,4 +38,4 @@ export const CAMPAIGNS=[
 ];
 
 // Level 0 zählt bewusst nicht zu den zehn Mathematiklevels.
-for(const c of CAMPAIGNS)c.tutorial={name:"SOMA-Würfel",topic:"Einführung in die Spielsteuerung und räumliches Denken",module:"soma",available:true,schabi:"",video:"assets/videos/00-soma.mp4",accent:0x3a907d};
+for(const c of CAMPAIGNS)c.tutorial={name:"Gameplay-Tutorial",topic:"Spielsteuerung, Recherche, Aufgabenformen und SOMA-Würfel",module:"soma",available:true,schabi:"",video:"assets/videos/00-soma.mp4",accent:0x3a907d};

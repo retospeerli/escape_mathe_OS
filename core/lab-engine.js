@@ -198,8 +198,12 @@ export class LabAudio {
       case 'error': t(330,260,.13,.025,'sine'); break;
       case 'key': t(510,390,.045,.024,'square'); break;
       case 'click': t(680,200,.065,.038,'triangle'); break;
-      case 'drop': t(145,45,.14,.075,'triangle'); break;
-      case 'unlock': t(115,48,.19,.075,'triangle'); [392,523,659].forEach((f,i)=>t(f,f,.2,.045,'triangle',.13+i*.13)); break;
+      case 'rotate': t(240,390,.095,.035,'triangle'); t(570,230,.10,.027,'triangle',.085); break;
+      case 'release': t(380,170,.065,.028,'sine'); break;
+      case 'drop': t(145,45,.14,.075,'triangle'); t(420,110,.045,.022,'triangle'); break;
+      case 'taskComplete': [523,659,784].forEach((f,i)=>t(f,f,.15,.052,'triangle',i*.085)); break;
+      case 'levelComplete': [392,523,659,784,1047,784].forEach((f,i)=>t(f,f,i===5?.42:.20,.060,'triangle',.42+i*.14)); break;
+      case 'unlock': t(115,48,.19,.075,'triangle',.28); break;
     }
   }
 }
@@ -863,7 +867,12 @@ export class LabEngine {
         else if(o?.draggable&&!this.isRotating(obj)){this.select(obj);this.grab(obj);}
         else if(o?.interactive){this.select(obj);this.audio.play('click');o.onClick?.(obj,this);}
         else this.select(obj);
-      } else if(e.button===2&&this.held&&o?.onCancelCarry){if(this.isRotating(obj))return;if(o.onCancelCarry(obj,this)!==false){this.held=null;this.select(null);this.audio.play('drop');}else this.audio.play('error');} else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
+      } else if(e.button===2&&this.held){
+        if(this.isRotating(obj))return;
+        if(o?.onCancelCarry){
+          if(o.onCancelCarry(obj,this)!==false){this.held=null;this.select(null);this.audio.play('drop');}else this.audio.play('error');
+        }else if(this.drop(obj,o)){this.held=null;this.select(null);}
+      } else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
       this.updateCrosshair();
     });
     document.addEventListener('mousemove',e=>{
@@ -1129,7 +1138,7 @@ export class LabEngine {
     const b=this.bounds(obj);
     const overTable=this.tableSurfaces().some(f=>b.max.x>f.min.x&&b.min.x<f.max.x&&b.max.z>f.min.z&&b.min.z<f.max.z);
     if(o.surface==='table'&&!overTable||o.surface==='floor'&&overTable)return false;
-    this.falling.set(obj,{velocity:0,o});return true;
+    this.falling.set(obj,{velocity:0,o});this.audio.play('release');return true;
   }
   updateGravity(dt) {
     if(dt<=0)return;
@@ -1184,7 +1193,7 @@ export class LabEngine {
     }
     obj.position.copy(a.position);obj.quaternion.copy(a.local);obj.updateWorldMatrix(true,true);a.o.onRotationPose?.(owner,this);
     if(!valid){this.audio.play('key');return false;}
-    this.rotations.set(obj,a);this.audio.play('click');return true;
+    this.rotations.set(obj,a);this.audio.play('rotate');return true;
   }
   rotationPose(obj,a,t) {
     const world=t===1?a.to.clone():a.from.clone().slerp(a.to,t).normalize();
@@ -1243,7 +1252,7 @@ export class LabEngine {
     if(this.held&&!this.isRotating(this.held)){const obj=this.held;this.held=null;this.falling.set(obj,{velocity:0,o:this.objects.get(obj)});}
     this.select(null);this.crosshair?.classList.remove('hand','holding','distant');this.setReachHint();
     this.lockMaterial.color.setHex(0x16b96a);this.lockMaterial.emissive.setHex(0x1dff87);
-    this.audio.play('unlock');this.transitionAt=now;
+    this.audio.play('unlock');this.audio.play('levelComplete');this.transitionAt=now;
     this.setTask('exit','Die Tür öffnet sich. Gehe selbst durch den Türrahmen.');this.syncHUD();return true;
   }
   beginExit() {

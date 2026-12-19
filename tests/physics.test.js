@@ -64,7 +64,7 @@ test('SOMA: reale Teile kollidieren, alle fünf können physisch eingefügt werd
  // der Spieler sie beim Bauen oberhalb des Würfels an.
  const staged=new Set(movable);
  for(let i=0;i<movable.length;i++){const m=movable[i],o=e.objects.get(m),mounted=o.isMounted;o.isMounted=()=>staged.has(m)||mounted();assert.ok(e.tryPose(m,V(-5+i*2.2,2.65,3),new T.Quaternion()));}
- const dirs=[['Q',V(0,1,0)],['R',V(1,0,0)],['T',V(0,0,1)]],scale=.4,origin=V(-scale,.818+scale/2,-scale);
+ const dirs=[['Q',V(0,1,0)],['R',V(1,0,0)],['T',V(0,0,1)]],scale=.5,origin=V(-scale,scale/2,-scale);
  for(const {id,dir} of assemblyPath(state.assemblySolution,state.fixed)){
   const m=movable.find(m=>m.userData.part===id),p=PIECES.find(p=>p.id===id),cells=normalize(p.cells),goal=state.assemblySolution[id],o=e.objects.get(m);
   staged.delete(m);o.onGrab();e.held=m;
@@ -92,4 +92,48 @@ test('Auch Spielerbewegung stoppt vor einem freistehenden Körper',()=>{
  e.camera.position.set(0,1.7,1);e.doorOpen=false;e.doorShiftZ=0;e.motion={forward:0,back:0,left:0,right:0,look:0};e.keys.add('KeyW');
  for(let i=0;i<20;i++)e.movePlayer(.05);
  assert.ok(e.camera.position.z>=-.5+.22-1e-6);
+});
+
+test('SOMA-Teil wird frei abgelegt, ohne Rücksprung oder Orientierungsreset',()=>{
+ const e=engine();const state=buildSoma({engine:e,updates:[],done:()=>{}});
+ const m=[...e.objects.keys()].find(o=>o.userData.part&&e.objects.get(o).draggable),o=e.objects.get(m);
+ const start=m.position.clone();assert.equal(o.onCancelCarry,undefined);
+ assert.ok(e.tryPose(m,V(4,1.2,2),new T.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI/2)));
+ e.camera.position.set(4,1.7,3.6);o.onGrab();e.held=m;
+ const q=m.quaternion.clone(),p=m.position.clone();assert.equal(o.onHeldPlace(),undefined);
+ assert.equal(e.drop(m,o),true);e.held=null;
+ for(let i=0;i<100;i++)e.updateGravity(.05);
+ assert.ok(m.position.distanceTo(start)>1);assert.ok(Math.abs(m.position.x-p.x)<1e-6);assert.ok(Math.abs(m.position.z-p.z)<1e-6);
+ assert.ok(m.quaternion.angleTo(q)<1e-6);assert.ok(e.validObject(m));assert.ok(!state.placements[m.userData.part]);
+});
+
+import {buildTutorial,tutorialSteps,searchResearch,TUTORIAL_NUMBERS,MENTAL,MULTIPLE_CHOICE} from '../levels/tutorial-room.js';
+test('Tutorial: 8 Schritte, Recherche, SOMA zuletzt, sämtliche beweglichen Objekte starten kollisionsfrei',()=>{
+ const e=engine(),completed=new Set(),ctx={engine:e,updates:[],completed,feedback(){},require:()=>true,done:id=>completed.add(id),askText(){}};
+ const room=buildTutorial(ctx);e.camera.position.set(0,1.7,4.35);
+ assert.deepEqual(tutorialSteps.map(s=>s.id),['video','pc','numbers','bodies','shapes','mental','mc','soma']);
+ assert.equal(searchResearch('Würfel')[0].id,'cube');assert.equal(searchResearch('etwas Unbekanntes').length,0);
+ assert.equal(room.numbers.cards.length,5);assert.equal(room.bodies.bodies.length,6);assert.equal(room.shapes.cards.length,7);
+ assert.equal(e.mainTable.visible,false);
+ for(const [o,opt] of e.objects)if(opt.draggable)assert.ok(e.validObject(o),o.name+' kollidiert beim Start');
+});
+test('Tutorial: Zahlen, Körper und Flächen werden über die physische Halterung gelöst',()=>{
+ const e=engine(),completed=new Set();let question;
+ const ctx={engine:e,updates:[],completed,feedback(){},require:()=>true,done:id=>completed.add(id),askText:(title,q,check)=>{question={q,check};}};
+ const room=buildTutorial(ctx);
+ const look=(v,side)=>{e.camera.position.set(side,1.7,v.z);const d=v.clone().sub(e.camera.position).normalize();e.yaw=Math.atan2(-d.x,-d.z);e.pitch=Math.asin(d.y);e.applyView();};
+ function insert(obj,g,x,y,side,z=-.47){
+  look(e.bounds(obj).getCenter(V()),side);e.grab(obj);assert.equal(e.held,obj,'greifen '+obj.name);
+  look(g.localToWorld(V(x,y,z)),side);const options=e.objects.get(obj);
+  if(options.onHeldPlace(obj,e)!==true){e.moveHeld();assert.equal(options.onHeldPlace(obj,e),true,'einsetzen '+obj.name);}
+  e.held=null;assert.ok(e.validObject(obj),obj.name+' nach Einrasten');
+ }
+ room.numbers.cards.slice().sort((a,b)=>a.id-b.id).forEach((c,i)=>insert(c.root,room.numbers.g,(i-2)*.94,1.63,-4.8));
+ assert.ok(completed.has('numbers'));
+ room.bodies.bodies.forEach(m=>{const i=room.bodies.names.findIndex(s=>s.id===m.userData.tutorialBody);insert(m,room.bodies.g,(i-2.5)*.92,1.63,-4.8,-.54);});
+ assert.ok(completed.has('bodies'));
+ room.shapes.cards.forEach(c=>{const i=room.shapes.shapes.findIndex(s=>s.id===c.id);insert(c.root,room.shapes.g,(i-3)*.84,1.42,4.8);});
+ assert.ok(completed.has('shapes'));
+ e.objects.get(room.mental.p.mesh).onClick();assert.equal(question.q,MENTAL.question+' = ?');assert.equal(question.check('4'),false);assert.equal(question.check(String(MENTAL.answer)),true);assert.ok(completed.has('mental'));
+ e.objects.get(room.multiple.buttons[0].group).onClick();assert.ok(!completed.has('mc'));e.objects.get(room.multiple.buttons[MULTIPLE_CHOICE.answer].group).onClick();assert.ok(completed.has('mc'));
 });

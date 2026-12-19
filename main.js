@@ -4,14 +4,14 @@ import {LabEngine,THREE as T} from './core/lab-engine.js';
 import {table,screen,button,box,material,text,V} from './core/stations3d.js';
 import {buildFractions,names as fractions} from './levels/fractions-room.js';
 import {buildPrimes,names as primes} from './levels/primes-room.js';
-import {buildSoma} from './levels/soma-room.js';
+import {buildTutorial,tutorialSteps,searchResearch} from './levels/tutorial-room.js';
 const $=id=>document.getElementById(id),modal=$('modal'),body=$('modalBody');
 let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,video=null,videoTexture=null,toastTimer;
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
 const btn=(txt,fn,cls)=>{const b=el('button',txt,cls);b.onclick=fn;return b};
 function showCampaign(i){
  campaign=i;$('campaign').value=i;$('campaigns').querySelectorAll('button').forEach((b,k)=>b.classList.toggle('active',k===i));
- $('level').replaceChildren(new Option('0 · SOMA-Würfel · Tutorial',-1));CAMPAIGNS[i].levels.forEach((r,j)=>{const o=new Option((j+1)+' · '+r.name+(r.available?'':' (geplant)'),j);o.disabled=!r.available;$('level').add(o)});$('level').value='-1';$('loginError').textContent='';$('code').placeholder='Tutorial ohne Code';
+ $('level').replaceChildren(new Option('0 · Gameplay-Tutorial',-1));CAMPAIGNS[i].levels.forEach((r,j)=>{const o=new Option((j+1)+' · '+r.name+(r.available?'':' (geplant)'),j);o.disabled=!r.available;$('level').add(o)});$('level').value='-1';$('loginError').textContent='';$('code').placeholder='Tutorial ohne Code';
 }
 CAMPAIGNS.forEach((c,i)=>{const b=btn('',()=>showCampaign(i),'campaign');b.append(el('span','ESCAPEROOM '+(i+1),'num'),el('h2',c.name),el('p',c.age),el('p',c.focus),el('span','Tutorial + '+c.levels.filter(r=>r.available).length+' / 10 Mathelevels','avail'));$('campaigns').append(b);$('campaign').add(new Option((i+1)+' · '+c.name,i))});
 $('campaign').onchange=()=>showCampaign(+$('campaign').value);$('level').onchange=()=>{$('code').placeholder=$('level').value==='-1'?'Tutorial ohne Code':'Zugangscode aus dem vorherigen Level';$('loginError').textContent=''};showCampaign(0);
@@ -23,21 +23,78 @@ function start(i){
  $('roomMeta').textContent='ESCAPEROOM '+(campaign+1)+' · '+(i===-1?'LEVEL 0 · TUTORIAL':'LEVEL '+(i+1)+' / 10');$('roomTitle').textContent=level.name;
  try{
   if(!engine)engine=new LabEngine($('world'),{onWin:win,onTask:(step,msg)=>toast(msg)});
-  engine.resetRoom();engine.setLevelNumber(i+1);engine.setMainTableVisible(i===-1);
-  const names=i===-1?['SOMA-Würfel']:i===0?fractions:primes,ids=i===-1?['soma']:names.map((_,j)=>(i===0?'f':'p')+j);
-  ctx={engine,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,completed:new Set(),done(id){if(this.completed.has(id))return;this.completed.add(id);update();toast('✓ '+names[ids.indexOf(id)]+' gelöst');if(this.completed.size===ids.length)engine.completeLevel();}};
-  (i===-1?buildSoma:i===0?buildFractions:buildPrimes)(ctx);installMedia();engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
+  engine.resetRoom();engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
+  const tutorial=i===-1,names=tutorial?tutorialSteps.map(s=>s.name):i===0?fractions:primes,
+        ids=tutorial?tutorialSteps.map(s=>s.id):names.map((_,j)=>(i===0?'f':'p')+j);
+  ctx={engine,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,
+   current(){return ids.find(id=>!this.completed.has(id));},
+   require(id){if(!tutorial)return true;if(this.completed.has(id))return false;if(this.current()===id)return true;toast('Zuerst: '+names[ids.indexOf(this.current())]);return false;},
+   somaProgress(n){this.somaCount=n;updateTask();},
+   askText(title,question,check){askText(title,question,check);},
+   done(id){
+    if(!ids.includes(id)||this.completed.has(id)||tutorial&&this.current()!==id)return false;
+    this.completed.add(id);engine.audio.play('taskComplete');update();toast('✓ '+names[ids.indexOf(id)]+' gelöst');
+    if(this.completed.size===ids.length)engine.completeLevel();return true;
+   }};
+  (tutorial?buildTutorial:i===0?buildFractions:buildPrimes)(ctx);
+  installMedia();engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
  }catch(err){console.error(err);$('game').hidden=true;$('home').hidden=false;$('loginError').textContent='3D konnte nicht gestartet werden. '+err.message;}
 }
-function update(){$('progress').textContent=ctx.completed.size+' / '+ctx.ids.length+' gelöst';$('stations').replaceChildren(...ctx.names.map((n,j)=>el('div',(ctx.completed.has(ctx.ids[j])?'✓  ':'○  ')+n,ctx.completed.has(ctx.ids[j])?'done':'')));}
+function updateTask(){
+ const block=$('tutorialTask');
+ if(!ctx?.tutorial){block.hidden=true;return;}
+ const id=ctx.current(),step=tutorialSteps.find(s=>s.id===id);block.hidden=false;
+ $('tutorialTaskTitle').textContent=step?'Aufgabe '+(ctx.completed.size+1)+' / '+ctx.ids.length+' · '+step.name:'Tutorial abgeschlossen';
+ $('tutorialTaskText').textContent=step?step.instruction+(id==='soma'?' ('+ctx.somaCount+' / 7 Teile eingesetzt)':''):'Gehe durch die offene Ausgangstür.';
+}
+function update(){
+ $('progress').textContent=ctx.completed.size+' / '+ctx.ids.length+' gelöst';
+ $('stations').replaceChildren(...ctx.names.map((n,j)=>{
+  const id=ctx.ids[j],done=ctx.completed.has(id),active=ctx.tutorial&&ctx.current()===id;
+  return el('div',(done?'✓  ':active?'▶  ':'○  ')+n,done?'done':active?'current':'');
+ }));updateTask();
+}
 function show(title,kicker){engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;body.replaceChildren();if(!modal.open)modal.showModal();}
-function pc(){show('Schabi-Lernstation','LERNMATERIAL');if(level.schabi){const a=el('a','Schabi in neuem Tab öffnen');a.href=level.schabi;a.target='_blank';a.rel='noopener noreferrer';const frame=document.createElement('iframe');frame.src=level.schabi;frame.title='Schabi-Lernseite';body.append(frame,a);}else body.append(el('p','Die Schabi-Adresse wird später von der Lehrperson eingetragen. Nutze unterdessen das Lernvideo am Beamer.','note'));}
+function askText(title,question,check){
+ show(title,'DEINE ANTWORT');
+ body.append(el('p',question,'large-question'));
+ const form=el('form','', 'tutorial-answer'),input=document.createElement('input'),status=el('p','','feedback bad');
+ input.type='text';input.inputMode='numeric';input.autocomplete='off';input.placeholder='Ergebnis eingeben';input.required=true;input.setAttribute('aria-label','Deine Antwort');
+ const submit=el('button','Prüfen','primary');submit.type='submit';form.append(input,submit);body.append(form,status);
+ form.onsubmit=ev=>{ev.preventDefault();engine.audio.unlock();if(check(input.value)){modal.close();}else{engine.audio.play('error');status.textContent='Noch nicht richtig. Versuche es erneut.';input.select();}};
+ input.focus();
+}
+function tutorialPC(){
+ if(!ctx.completed.has('pc')&&!ctx.require('pc'))return;
+ show('PC-Recherche','MATHE-LEXIKON');
+ body.append(el('p','Suche nach «Würfel», um im Mathe-Lexikon Informationen zu finden.'));
+ const form=el('form','','tutorial-answer'),input=document.createElement('input'),submit=el('button','Suchen','primary'),results=el('div','','research-results');
+ input.type='search';input.placeholder='Suchbegriff eingeben';input.required=true;input.autocomplete='off';input.setAttribute('aria-label','Suchbegriff');submit.type='submit';form.append(input,submit);
+ const back=btn('Zurück ins Labor',()=>modal.close());
+ body.append(form,results,back);
+ form.onsubmit=ev=>{
+  ev.preventDefault();engine.audio.unlock();const found=searchResearch(input.value);results.replaceChildren();
+  if(!found.length){results.append(el('p','Kein Treffer. Versuche es mit «Würfel».','note'));engine.audio.play('error');return;}
+  found.forEach(item=>{const card=el('article','','panel');card.append(el('h3',item.title),el('p',item.body));results.append(card);});
+  if(found.some(x=>x.id==='cube')&&!ctx.completed.has('pc')){
+   ctx.done('pc');results.append(el('p','✓ Recherche erfolgreich. Kehre ins Labor zurück.','feedback'));
+  }
+ };
+ if(level.schabi){const a=el('a','Schabi-Lernmaterial zusätzlich öffnen');a.href=level.schabi;a.target='_blank';a.rel='noopener noreferrer';body.append(a);}
+ input.focus();
+}
+function pc(){
+ if(ctx?.tutorial){tutorialPC();return;}
+ show('Schabi-Lernstation','LERNMATERIAL');
+ if(level.schabi){const a=el('a','Schabi in neuem Tab öffnen');a.href=level.schabi;a.target='_blank';a.rel='noopener noreferrer';const frame=document.createElement('iframe');frame.src=level.schabi;frame.title='Schabi-Lernseite';body.append(frame,a);}else body.append(el('p','Die Schabi-Adresse wird später von der Lehrperson eingetragen. Nutze unterdessen das Lernvideo am Beamer.','note'));
+}
 function installMedia(){
  const e=engine;
  // Eine echte Projektionsfläche und der Projektor im Raum, keine Video-Popups.
  const g=new T.Group();g.position.set(0,0,7.9);g.rotation.y=Math.PI;e.add(g,{solid:false});
  const s=screen(g,4.8,2.7,0,2.45,.09,(c,w,h)=>{text(c,'LERNVIDEO',w/2,h*.38,h*.13);text(c,'▶ Am Beamer starten',w/2,h*.65,h*.09,'#9be6c1');});
  video=document.createElement('video');video.src=level.video;video.playsInline=true;video.preload='metadata';video.volume=.7;
+ const mediaCtx=ctx;video.addEventListener('playing',()=>{if(mediaCtx.active&&mediaCtx===ctx&&mediaCtx.tutorial&&mediaCtx.current()==='video')mediaCtx.done('video');});
  videoTexture=new T.VideoTexture(video);videoTexture.colorSpace=T.SRGBColorSpace;const original=s.mesh.material.map;
  function power(){e.audio.unlock();if(video.paused){s.mesh.material.map=videoTexture;s.mesh.material.needsUpdate=true;video.play().catch(()=>toast('Video konnte nicht gestartet werden.'));}else video.pause();}
  e.register(s.mesh,{interactive:true,solid:false,hoverHint:'Lernvideo starten / pausieren',onClick:power});
@@ -47,9 +104,9 @@ function installMedia(){
  button(e,g,1.45,.87,.15,.85,.32,'Aus',()=>{video.pause();s.mesh.material.map=original;s.mesh.material.needsUpdate=true;});
  const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,5.6);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
  e.wallMedia={powerOff(){video?.pause();}};
- const p=table(e,4.6,-7,0,'Schabi · Lernstation',2.5);
- const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,h)=>{text(c,'SCHABI',w/2,h*.36,h*.27);text(c,'Klicke für Lernmaterial',w/2,h*.75,h*.12,'#a2e5c5');});
- p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:'Schabi öffnen'});
+ const p=table(e,4.6,-7,0,ctx.tutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
+ const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,h)=>{text(c,ctx.tutorial?'RECHERCHE':'SCHABI',w/2,h*.36,h*.24);text(c,ctx.tutorial?'Mathe-Lexikon öffnen':'Klicke für Lernmaterial',w/2,h*.75,h*.12,'#a2e5c5');});
+ p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:ctx.tutorial?'PC-Recherche öffnen':'Schabi öffnen'});
 }
 function win(){
  won=true;const next=CAMPAIGNS[campaign].levels[index+1];show('Level erfolgreich abgeschlossen!','ESCAPEROOM '+(campaign+1));$('closeModal').hidden=true;
@@ -60,4 +117,4 @@ function win(){
 function leave(){engine?.stop();cleanup();$('game').hidden=true;$('home').hidden=false;$('code').value='';}
 $('closeModal').onclick=()=>modal.close();modal.addEventListener('cancel',e=>{if(won)e.preventDefault()});modal.addEventListener('close',()=>{if(!modal.open&&engine){engine.dialogOpen=false;engine.syncHUD();}$('closeModal').hidden=false;});
 $('leaveBtn').onclick=()=>{if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
-$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt eine gehaltene Karte oder ein SOMA-Teil zurück.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen. Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Richtige Lösungen werden sofort akustisch bestätigt. Sind alle Stationen gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};
+$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt ein SOMA-Teil oder einen Tutorial-Gegenstand frei ab; Bruchkarten werden zur Ablage zurückgelegt.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen. Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Richtige Lösungen werden sofort akustisch bestätigt. Sind alle Stationen gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};
