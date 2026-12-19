@@ -1,4 +1,4 @@
-# Escape the Maths · v0.6.0
+# Escape the Maths · v0.6.1
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -157,3 +157,11 @@ Update-ZIP über v0.5.0 entpacken; die vorhandenen Video- und Three.js-Dateien b
 - Das Eimerlabor bleibt ein unskaliertes Abmessrätsel mit Wasserhahn, Ausguss und Prüfgefäss.
 - Level 2: wechselnde Primzahlgruppen, Primfaktorzerlegungen, Teilbarkeit, ggT-Verpackung, kgV-Zahnradpaare und Transferaufgaben.
 - Noch spielbar: die drei Tutorials und die ersten zwei Mathematiklevels des Grundlagenlabors; weitere 28 Mathematiklevels bleiben geplant.
+
+## v0.6.1 – Tangram: freies Gehen und magnetische Einrastvorschau
+
+- Nur Tangramteile und die flache Tangram-Bauplatte blockieren die Spielfigur nicht mehr. Die Teile bleiben gegeneinander, gegenüber der Bauplatte und anderen Körpern solide. Alle SOMA-Teile und SOMA-Kollisionen bleiben unverändert.
+- Tangramteile können jederzeit wieder aufgenommen werden, auch wenn mehrere lose Teile aufeinanderliegen. Ein blockierender loser Stapel wird beim Greifen von oben nach unten angehoben; danach wirkt die normale Schwerkraft. Bereits vorhandene Überschneidungen zwischen Tangramteilen können beim Greifen in eine freie Position aufgelöst werden.
+- Magnetischer Kantenfang an sämtlichen sichtbaren Umrisskanten sowie an eingerasteten oder frei auf dem Feld liegenden Tangramteilen. Eckpunkte müssen nicht übereinstimmen; man kann ein Teil entlang einer Kante verschieben.
+- Ein grüner Umriss zeigt die geometrisch mögliche Einrastposition vor dem Klick (keine Lösungshilfe anhand eines festen Lösungsschlüssels). Er verschwindet beim Drehen, Ablegen oder ausserhalb der gültigen Positionen.
+- Auch nach vollständigem Tangramabschluss bleiben die Teile beweglich; das bereits gelöste Rätsel wird nicht zurückgesetzt und der Abschlussjingle wird nicht wiederholt. Im Tutorial zählt der Abschluss erst, wenn die Tangram-Aufgabe an der Reihe ist.

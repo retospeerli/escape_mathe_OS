@@ -788,7 +788,7 @@ export class LabEngine {
     const r=v(Math.cos(this.yaw),0,-Math.sin(this.yaw));
     const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar(WALK_SPEED*dt);
     const pos=this.camera.position, before=pos.clone(), edge=this.roomHalf-.14-PLAYER_RADIUS;
-    const physical=this.obstacles(null,{player:false}).filter(b=>b.min.y<EYE+.10&&b.max.y>.03);
+    const physical=this.obstacles(null,{player:false,walking:true}).filter(b=>b.min.y<EYE+.10&&b.max.y>.03);
     // Auch die Spielerfigur kann Festkörper nicht durchqueren.
     const blocked=(x,z)=>{
       // Runder Spielerkörper gegen sichtbare Tischgrundrisse: keine unsichtbaren Eckquader.
@@ -1000,19 +1000,25 @@ export class LabEngine {
     for(let n=b;n;n=n.parent)if(n===a)return true;
     return false;
   }
-  obstacles(obj,{player=true}={}) {
+  // Durchlaufbare Dekor-/Flachkörper sind nur für die Spielerfigur frei.
+  // Die Festkörper untereinander, insbesondere SOMA, bleiben unverändert.
+  walkThrough(node) {
+    for(let n=node;n;n=n.parent)if(n.userData.walkThrough)return true;
+    return false;
+  }
+  obstacles(obj,{player=true,walking=false,ignore=null}={}) {
     // Alle sichtbaren, physischen Bauteile werden live erfasst, auch
     // solche, die nach dem Aufbau des Tischs angefügt wurden.
     const list=[];
     if(this.mainTable.visible)list.push(...this.meshBounds(this.mainTable));
     this.levelRoot.updateWorldMatrix(true,true);
     this.levelRoot.traverse(node=>{
-      if(!this.physicalMesh(node)||(obj&&this.related(obj,node)))return;
+      if(!this.physicalMesh(node)||(obj&&this.related(obj,node))||(walking&&this.walkThrough(node))||(ignore&&[...ignore].some(n=>this.related(n,node))))return;
       const b=this.meshBox(node);if(!b.isEmpty())list.push(b);
     });
     // Den gesamten Bewegungsraum eines gerade rotierenden Körpers schützen.
-    for(const [_,rot] of this.rotations)if(!obj||!this.related(obj,rot.owner))list.push(rot.reserve.clone());
-    if(player&&this.camera){
+    for(const [_,rot] of this.rotations)if((!obj||!this.related(obj,rot.owner))&&!(walking&&this.walkThrough(rot.owner))&&!(ignore&&[...ignore].some(n=>this.related(n,rot.owner))))list.push(rot.reserve.clone());
+    if(player&&this.camera&&!(obj&&this.walkThrough(obj))){
       const p=this.camera.position,r=PLAYER_RADIUS;
       list.push(new THREE.Box3(v(p.x-r,0,p.z-r),v(p.x+r,EYE+.10,p.z+r)));
     }
@@ -1065,12 +1071,13 @@ export class LabEngine {
   }
   // Ein mehrteiliger, geprüfter Weg z.B. vor einer Kartenhalterung.
   // Bei blockiertem Zwischenstück bleibt das Objekt an der Ausgangspose.
-  snapPath(obj,waypoints) {
+  snapPath(obj,waypoints,apply=true) {
     const original=obj.position.clone();
     for(const point of waypoints){
       const delta=point.clone().sub(obj.getWorldPosition(v()));
       if(!this.snapDelta(obj,delta,true)){obj.position.copy(original);obj.updateWorldMatrix(true,true);return false;}
     }
+    if(!apply){obj.position.copy(original);obj.updateWorldMatrix(true,true);}
     return true;
   }
   placement(obj,o,x,z,preferTable=false) {

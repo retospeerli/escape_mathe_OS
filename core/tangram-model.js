@@ -48,3 +48,40 @@ export function outline(polys){
  }
  return [...segments.values()];
 }
+
+// Magnetischer Kantenfang, ausschliesslich an sichtbaren Rand-/Teil-Kanten.
+// Eine Ecke darf auf einer beliebigen Stelle einer Kante liegen. Parallele
+// Kanten können so auch ohne deckungsgleiche Eckpunkte einrasten.
+export function magneticShifts(poly,edges,offset=[0,0],radius=.63){
+ const unique=new Map(),pEdges=poly.map((p,i)=>[p,poly[(i+1)%poly.length]]);
+ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+ const project=(p,a,b)=>{
+  const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;
+  const t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l)):0;
+  return [a[0]+t*dx,a[1]+t*dy];
+ };
+ // Bei geometrisch möglicher freier Belegung wird die nächstliegende
+ // Kantenposition bevorzugt; Raster und freie Lage bleiben als Alternativen.
+ const add=(v,kind)=>{
+  const distance=Math.hypot(...v);if(distance>radius)return;
+  const key=v.map(n=>Math.round(n*1e7)).join(',');
+  const rank=kind==='vertex'?0:kind==='edge'?.08:kind==='grid'?.27:.45;
+  const score=distance+rank;const old=unique.get(key);
+  if(!old||score<old.score)unique.set(key,{shift:v,distance,score,kind});
+ };
+ add([0,0],'free');
+ for(const a of poly){
+  for(const [b,c] of edges){
+   add(sub(b,a),'vertex');add(sub(c,a),'vertex');
+   add(sub(project(a,b,c),a),'edge');
+  }
+  for(const step of [1,.5]){
+   const snap=a.map((v,i)=>Math.round((v+offset[i])/step)*step-offset[i]-v);
+   add(snap,'grid');add([snap[0],0],'grid');add([0,snap[1]],'grid');
+  }
+ }
+ for(const [a,b] of edges)for(const q of [a,b])for(const [p,r] of pEdges)add(sub(q,project(q,p,r)),'edge');
+ // Exakt passende Ausgangslagen nicht durch eine kleine zusätzliche
+ // Rasterbewegung stören. Sonst wirkt der Magnet bis zum gewählten Radius.
+ return [...unique.values()].sort((a,b)=>a.score-b.score||a.distance-b.distance);
+}

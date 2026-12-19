@@ -12,7 +12,7 @@ export const tutorialSteps=[
  {id:'shapes',name:'Flächen benennen',instruction:'Gehe zu den Flächen. Ordne jeder Form die passende beschriftete Tafel zu.'},
  {id:'mental',name:'Kopfrechnen',instruction:'Klicke auf die Kreidetafel. Berechne die Aufgabe im Kopf und gib das Ergebnis ein.'},
  {id:'mc',name:'Multiple Choice',instruction:'Gehe zum Multiple-Choice-Tisch und klicke auf die richtige Antwort.'},
- {id:'tangram',name:'Tangram',instruction:'Lege alle sieben Tangramteile in den Umriss auf der Bauplatte. Q/E drehen um 45°, R/F und T/G drehen durch die anderen Raumachsen. Hebe ein Teil zum Drehen an.'},
+ {id:'tangram',name:'Tangram',instruction:'Lege alle sieben Tangramteile in den Umriss auf der Bauplatte. Q/E drehen um 45°, R/F und T/G drehen durch die anderen Raumachsen. Grüner Umriss: Das Teil passt geometrisch an diese Stelle. Klicke zum Einrasten. Du kannst Teile jederzeit wieder aufnehmen.'},
  {id:'soma',name:'SOMA-Würfel',instruction:'Baue den SOMA-Würfel in der Raummitte fertig. Greife, drehe und bewege die Teile mit Maus und Mausrad. Klicke zum Einrasten oder Rechtsklick zum freien Ablegen.'}
 ];
 export const TUTORIAL_NUMBERS=[1740200,1005740,2004010,1075004,1705400];
