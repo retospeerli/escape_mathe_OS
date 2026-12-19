@@ -1,4 +1,4 @@
-# Escape the Maths · v0.1.0
+# Escape the Maths · v0.2.0
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -10,19 +10,21 @@ Für lokale Tests ist ein HTTP-Server nötig, da der Browser JavaScript-Module v
 
 ## Entwicklungsstand
 - Escaperoom 1, Level 1 und 2: spielbar, je sechs Pflichtstationen.
-- Escaperooms 2 und 3 und die übrigen Level sind im Menü als Planung gekennzeichnet und nicht spielbar.
-- Das separate SOMA-Tutorial bleibt für die nächste Ausbaustufe vorgesehen; derzeit wird die Bedienung direkt zu Beginn erklärt.
+- **Alle drei Escaperooms beginnen mit dem vollständig spielbaren SOMA-Tutorial (Level 0).** Dieses Tutorial zählt nicht zu den zehn Mathematiklevels.
+- Die übrigen Mathematiklevels sind als Planung gekennzeichnet. Nach erfolgreichem Tutorial erhält der Spieler den individuellen Code für Level 1 seiner Kampagne; bei den noch nicht entwickelten Leveln gilt er für ein späteres Update.
 - Jedes Level besitzt eine PC-Station und eine Projektionswand mit einem lokalen Lernvideo. Die enthaltenen Lernvideos sind von uns erstellte, stumme Erklärfolien mit Text und Formeln.
 - Das Spiel speichert keine persönlichen Daten auf einem Server. Individuelle Codes sind mit Vigenère verschlüsselt (das Verfahren aus «Die sechs Schlüssel»); GitHub Pages bleibt eine clientseitige Anwendung, daher ist die Codierung keine echte Sicherheitsbarriere.
 - Beim Verlassen eines unvollständigen Levels beginnt dieses beim nächsten Start neu. Die Zugangscodes gelten für spätere Versionen weiter, solange die Schlüsselwörter unverändert bleiben.
 
 ## Bedienung
 WASD oder Pfeiltasten: gehen/seitwärts; Maus: drehen; Leertaste: springen; E oder Klick: eine Station in Reichweite öffnen. ESC gibt den Mauszeiger frei. Über die Stationsliste kann eine Station direkt erreicht werden. Mit Touch: Pfeiltasten rechts unten und Ziehen für die Blickrichtung.
-Nach jeder vollständig gelösten Station wird der Arbeitsfortschritt aktualisiert. Ausgang erst nach allen sechs Stationen. Lernvideos und PC sind Hilfsmittel, keine automatisch als gelöst gewerteten Stationen.
+Nach jeder vollständig gelösten Station wird der Arbeitsfortschritt aktualisiert. Ausgang erst nach allen Pflichtstationen: im Tutorial nach dem vollständig gelösten SOMA-Würfel, in den beiden Mathematiklevels nach allen sechs Stationen. Lernvideos und PC sind Hilfsmittel, keine automatisch als gelöst gewerteten Stationen.
+Beim SOMA-Tisch: Freies Teil anklicken, mit X/Y/Z um 90° drehen (Shift: Gegenrichtung), mit A/D, R/F, W/S auf den Achsen verschieben. Die grüne Vorschau kennzeichnet eine gültige Rasterposition, die rote einen Konflikt. Mit Enter bei Fokus auf die Werkbank oder der Schaltfläche einrasten; mit Rücktaste oder Schaltfläche zurücklegen. Maus ziehen: Ansicht drehen; Mausrad: zoomen. Zwei Teile bleiben fixiert. Beim erneuten Start werden zwei andere Teile oder Positionen aus einer zufällig berechneten, gültigen Gesamtlösung ausgewählt. Es zählt jede vollständige, überschneidungsfreie Lösung.
+
 Brüche als Zähler/Nenner eingeben (z. B. 2/3). Bei entsprechenden Anweisungen müssen sie vollständig gekürzt sein. Rückmeldung und Tipp erlauben Lernen aus Fehlern.
 
 ## Anpassung durch die Lehrperson
-In `config.js` sind alle 30 Level angelegt. Pro verfügbarer Ebene:
+In `config.js` sind alle 30 Mathematiklevels und das gemeinsame Tutorial angelegt. Die Tutorial-Konfiguration wird für jede Kampagne als eigenes Objekt erzeugt. Pro verfügbarer Ebene:
 - `schabi: ''` durch die gewünschte vollständige HTTPS-Adresse ersetzen. Falls Schabi die Einbettung blockiert, gibt es einen Link zum Browser-Tab.
 - `video: 'assets/videos/01-brueche.mp4'`: MP4-Datei (H.264) später durch eigene Videos ersetzen; Dateinamen in der Konfiguration anpassen. Für eine unverzerrte Projektion möglichst 16:9.
 - Schlüsselwörter (`word`) nicht ändern, wenn bereits Codes ausgegeben wurden.
@@ -32,6 +34,7 @@ In `config.js` sind alle 30 Level angelegt. Pro verfügbarer Ebene:
 
 | Level | Escaperoom 1 – Primarschulrepetition | Escaperoom 2 – Sek 1–2 | Escaperoom 3 – Gymivorbereitung |
 |---|---|---|---|
+| 0 | SOMA-Würfel (Tutorial) | SOMA-Würfel (Tutorial) | SOMA-Würfel (Tutorial) |
 | 1 | Bruchlabor (spielbar) | Rationale Zahlen | Brüche und Zahlen im Transfer |
 | 2 | Primzahlenlabor (spielbar) | Potenzen und Zahlenstrukturen | Terme und Potenzen |
 | 3 | Dezimalzahlen, Rechengesetze | Terme und Variablen | Gleichungen, Textprobleme |
@@ -56,3 +59,14 @@ Dieser Testzugang dient der Erprobung, nicht der Weitergabe an Lernende.
 - Level 2: falscher Zugangscode abgewiesen; richtiger Code akzeptiert; Primzahlentafel, Primfaktorbaum, Zahnradgetriebe und Verpackungsmaschine erfolgreich gelöst; Rechen- und Transferstation geöffnet.
 - Beide lokalen Videos in der 3D-Wandprojektion wiedergegeben.
 - Noch kein Test auf einem realen Mobilgerät oder über dein GitHub-Repository.
+
+## SOMA-Farbvorlage
+Die drei ebenen Vierlinge (grünes T, gelbes L, oranges Z), der rote Dreiling, die zwei räumlich chiralen Vierlinge (Blau und Weiss) sowie der schwarze Eckvierling entsprechen dem Farbschema der Vorlage von Kallmeyer/Friedrich. Geometrien werden ausschliesslich durch echte Drehungen geändert, nie gespiegelt. Referenzfoto aller sieben Einzelteile: https://www.friedrich-verlag.de/shop/media/catalog/product/1/2/12062-4.jpg (Produkt 12062 / EAN 4250344920625).
+Alle Farben sind im Modul `core/soma-model.js` fest definiert. Es werden keine Produktfotos im Spiel verwendet.
+
+## Verifizierter Stand v0.2.0
+- 200 zufällig erzeugte SOMA-Startstellungen auf Lösbarkeit getestet.
+- 90°-Drehungen, exakte 27-Zellen-Überdeckung, sieben unterschiedliche Formen, fixierte Teile und Kollisionsprüfung automatisiert getestet.
+- Alle früheren mathematischen Unit-Tests bestehen unverändert.
+- Browser-Test: vollständiger SOMA-Durchlauf in allen drei Kampagnen, jeweils eigener Level-1-Code; Kampagne 1 wechselt direkt ins Bruchlabor.
+- Zusätzlicher Browser-Test: Steuerung über Tastatur und Wiedergabe des lokalen Tutorialvideos auf der Projektionswand. Kein JavaScript-Fehler beobachtet.

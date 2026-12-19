@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {roomSoma} from '../components/soma-geometry.js';
 export {T};
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 export function mat(c,roughness=.76,metalness=.06){return new T.MeshStandardMaterial({color:c,roughness,metalness})}
@@ -34,13 +35,21 @@ export class World {
   for(const x of [-5.8,0,5.8])for(const z of [-4.5,1,5.4]){box(g,3.4,.08,.42,x,4.67,z,new T.MeshBasicMaterial({color:0xf6f4df}));const l=new T.PointLight(0xfff5de,19,13,1.65);l.position.set(x,4.28,z);s.add(l)}
   const light=new T.DirectionalLight(0xfff4e0,1.7);light.position.set(-4,7,2);light.castShadow=true;light.shadow.camera.left=-11;light.shadow.camera.right=11;light.shadow.camera.top=11;light.shadow.camera.bottom=-11;light.shadow.mapSize.set(1536,1536);light.shadow.bias=-.0002;s.add(light);
   // Wandtafel/Beamer: Originalvideo als Textur auf der Leinwand.
-  box(g,5.6,3.2,.1,0,2.7,-7.27,0x3b5059);this.screen=box(g,5.2444,2.95,.08,0,2.7,-7.17,new T.MeshBasicMaterial({color:0xeaf0e9}));this.screenIdle=label(g,this.level.name.toUpperCase()+'\nLERNVIDEO · BEAMER',5.12,2.85,0,2.7,-7.105,0,'#112f3b','#a5ead4');this.mark('video','Lernvideo am Beamer',this.screen,0,-1.65,0);
+  box(g,5.6,3.2,.1,0,2.7,-7.27,0x3b5059);this.screen=box(g,5.2444,2.95,.08,0,2.7,-7.17,new T.MeshBasicMaterial({color:0xeaf0e9}));this.screenIdle=label(g,this.level.name.toUpperCase()+'\nLERNVIDEO · BEAMER',5.12,2.85,0,2.7,-7.105,0,'#112f3b','#a5ead4');this.mark('video','Lernvideo am Beamer',this.screen,0,this.level.soma?-3.7:-1.65,0);
   box(g,.18,.65,.18,0,4.43,-1.7,0x67767b);box(g,.62,.3,.7,0,4.04,-1.7,0xeaece5);const lens=cylinder(g,.095,.095,.06,0,4.05,-2.08,0x153949);lens.rotation.x=Math.PI/2;
   // Computerstation und Ausgang.
   const pc=new T.Group();pc.position.set(-5.9,0,6.05);pc.rotation.y=Math.PI;s.add(pc);table(pc,3.4,1.7);box(pc,1.26,.73,.11,0,1.61,-.24,0x182d36);label(pc,'SCHABI\nLERNSTATION',1.13,.61,0,1.61,-.17,0,'#194936','#c2f1e1');box(pc,.19,.32,.16,0,1.19,-.21,0x283f45);box(pc,.88,.06,.32,0,1.08,.28,0x34454b);this.mark('pc','PC · Schabi',pc,-5.9,4.25,Math.PI);this.colliders.push([-7.65,-4.15,5.15,6.95]);
   box(g,2.35,3.45,.19,0,1.73,7.27,0x273f47);this.door=box(g,2.06,3.12,.13,0,1.58,7.13,0x79948b);label(g,'AUSGANG',1.8,.45,0,3.58,7.05,Math.PI,'#174e3d','#ddffe9');const keypad=box(g,.3,.52,.12,1.42,1.55,7.06,0x172e37);this.doorLED=box(g,.16,.06,.02,1.42,1.69,6.99,new T.MeshBasicMaterial({color:0xff715e}));this.mark('exit','Ausgangstür',this.door,0,5.4,Math.PI);this.mark('exit','Ausgangstür',keypad,0,5.4,Math.PI);
   // Drei Arbeitstische pro Seite, gut begehbare Mittelachse.
-  stations.forEach((st,i)=>{
+  if(this.level.soma){
+   const a=new T.Group();s.add(a);table(a,8.1,5.6);
+   box(a,2.12,.09,2.12,0,1.105,0,0x2d5359);
+   const model=roomSoma(this.level.soma,.60);model.root.position.y=1.17;a.add(model.root);this.updateSoma=model.update;
+   box(a,2.45,.43,.10,0,.73,2.80,0x18323d);
+   label(a,'SOMA-WÜRFEL',2.3,.34,0,.73,2.86,0,'#18323d','#e8f2ed');
+   const led=box(a,.22,.06,.05,1.02,.56,2.86,new T.MeshBasicMaterial({color:0xf6ca72}));
+   this.mark('soma','SOMA-Würfel',a,0,4.2,0,led);this.colliders.push([-4.1,4.1,-2.84,2.84]);
+  }else stations.forEach((st,i)=>{
    const left=i<3,x=left?-6.45:6.45,z=[-4.25,-.65,2.95][i%3],rot=left?Math.PI/2:-Math.PI/2;
    const a=new T.Group();a.position.set(x,0,z);a.rotation.y=rot;s.add(a);table(a,3.0,1.75);prop(a,st.id,this.level.accent);
    box(a,2.73,.66,.1,0,1.63,-.76,0x18323d);label(a,st.name.toUpperCase(),2.6,.57,0,1.63,-.695,0,'#18323d','#fff3d1');
@@ -52,9 +61,10 @@ export class World {
   label(g,'ESCAPE THE MATHS',4.8,.65,5.8,3.65,7.31,Math.PI,'#294c56','#eaefdd');
  }
  mark(id,name,obj,x,z,yaw,led){obj.userData.station=id;this.targets.push(obj);if(!this.items[id])this.items[id]={id,name,x,z,yaw,led}}
+ syncSoma(){if(this.updateSoma){this.updateSoma();this.renderer.shadowMap.needsUpdate=true}}
  setDone(id){this.items[id]?.led?.material.color.setHex(0x4bffaf)}
  unlock(){this.doorLED.material.color.setHex(0x4bffaf)}
- focus(id){const p=this.items[id];if(!p)return;this.camera.position.set(p.x,1.72,p.z);this.yaw=p.yaw;this.pitch=id==='exit'?-.05:id==='video'?.17:-.105;this.jump=0;this.vy=0;this.camera.rotation.set(this.pitch,this.yaw,0);this.renderer.render(this.scene,this.camera)}
+ focus(id){const p=this.items[id];if(!p)return;this.camera.position.set(p.x,1.72,p.z);this.yaw=p.yaw;this.pitch=id==='exit'?-.05:id==='video'?.17:id==='soma'?-.09:-.105;this.jump=0;this.vy=0;this.camera.rotation.set(this.pitch,this.yaw,0);this.renderer.render(this.scene,this.camera)}
  setVideo(video){const tx=new T.VideoTexture(video);tx.colorSpace=T.SRGBColorSpace;this.screen.material.map=tx;this.screen.material.color.setHex(0xffffff);this.screen.material.needsUpdate=true;this.screenIdle.visible=false}
  clearVideo(){this.screen.material.map?.dispose();this.screen.material.map=null;this.screen.material.color.setHex(0xeaf0e9);this.screen.material.needsUpdate=true;this.screenIdle.visible=true}
  bind(){

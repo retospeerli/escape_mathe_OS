@@ -1,0 +1,71 @@
+// Kanonische SOMA-Geometrien. Farb/Form-Zuordnung: Kallmeyer/Friedrich,
+// Produkt 12062 (EAN 4250344920625), Foto aller sieben Einzelteile.
+// https://www.friedrich-verlag.de/shop/media/catalog/product/1/2/12062-4.jpg
+// Die Farben gehören zur Geometrie und werden niemals vertauscht.
+export const PIECES=Object.freeze([
+ {id:'red',name:'Rot',color:0xdf151a,cells:[[0,0,0],[1,0,0],[0,1,0]]},
+ {id:'green',name:'Grün',color:0x14ad42,cells:[[0,0,0],[1,0,0],[2,0,0],[1,0,1]]},
+ {id:'blue',name:'Blau',color:0x0963cf,cells:[[0,0,0],[0,1,0],[1,0,0],[0,1,-1]]},
+ {id:'white',name:'Weiss',color:0xf1f1e9,cells:[[0,0,0],[0,1,0],[1,0,0],[0,1,1]]},
+ {id:'yellow',name:'Gelb',color:0xf4d200,cells:[[0,0,0],[1,0,0],[2,0,0],[2,1,0]]},
+ {id:'black',name:'Schwarz',color:0x16191c,cells:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]]},
+ {id:'orange',name:'Orange',color:0xff8618,cells:[[0,0,0],[1,0,0],[1,1,0],[2,1,0]]}
+]);
+const FULL=(1<<27)-1;
+const key=c=>c.join(',');
+const sorted=a=>[...a].sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
+export function normalize(cells){const mins=[0,1,2].map(i=>Math.min(...cells.map(p=>p[i])));return sorted(cells.map(p=>p.map((v,i)=>v-mins[i])))}
+export const shapeKey=cells=>normalize(cells).map(key).join(';');
+export function turn(cells,axis,direction=1){const n=direction<0?3:1;let result=cells;for(let i=0;i<n;i++)result=result.map(([x,y,z])=>axis==='x'?[x,-z,y]:axis==='y'?[z,y,-x]:[-y,x,z]);return normalize(result)}
+export function orientations(cells){const first=normalize(cells),q=[first],seen=new Set([shapeKey(first)]);for(let i=0;i<q.length;i++)for(const axis of ['x','y','z']){const next=turn(q[i],axis),k=shapeKey(next);if(!seen.has(k)){seen.add(k);q.push(next)}}return q}
+export const ORIENTATIONS=Object.fromEntries(PIECES.map(p=>[p.id,orientations(p.cells)]));
+export const dimensions=cells=>[0,1,2].map(i=>1+Math.max(...cells.map(p=>p[i])));
+export function translated(cells,anchor){return cells.map(p=>p.map((v,i)=>v+anchor[i]))}
+export function maskOf(cells){let mask=0;for(const [x,y,z] of cells){if(![x,y,z].every(v=>Number.isInteger(v)&&v>=0&&v<3))return null;const bit=1<<(x+3*y+9*z);if(mask&bit)return null;mask|=bit}return mask}
+export function makePlacement(id,cells,anchor){
+ if(!ORIENTATIONS[id]?.some(c=>shapeKey(c)===shapeKey(cells)))return null;
+ const oriented=normalize(cells),position=translated(oriented,anchor),mask=maskOf(position);if(mask===null)return null;return {id,cells:oriented,anchor:[...anchor],mask}
+}
+const PLACEMENTS=PIECES.flatMap(p=>ORIENTATIONS[p.id].flatMap(c=>{
+ const d=dimensions(c),result=[];for(let x=0;x<=3-d[0];x++)for(let y=0;y<=3-d[1];y++)for(let z=0;z<=3-d[2];z++)result.push(makePlacement(p.id,c,[x,y,z]));return result
+}));
+const BY_CELL=Array.from({length:27},(_,i)=>PLACEMENTS.filter(p=>p.mask&(1<<i)));
+function shuffled(array,random){const a=[...array];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// Exakte Überdeckung aller 27 Rasterzellen; ausschliesslich echte Drehungen.
+export function solve(fixed={},random=Math.random){
+ let mask=0,used=new Set(),result={};
+ for(const [id,p] of Object.entries(fixed)){
+  const valid=makePlacement(id,p.cells,p.anchor);if(!valid||mask&valid.mask)return null;mask|=valid.mask;used.add(id);result[id]=valid
+ }
+ function visit(occupied){
+  if(occupied===FULL)return used.size===7;
+  let candidates=null;
+  for(let i=0;i<27;i++){
+   if(occupied&(1<<i))continue;
+   const options=BY_CELL[i].filter(p=>!used.has(p.id)&&!(p.mask&occupied));
+   if(!options.length)return false;
+   if(!candidates||options.length<candidates.length)candidates=options;if(candidates.length===1)break;
+  }
+  for(const p of shuffled(candidates,random)){result[p.id]=p;used.add(p.id);if(visit(occupied|p.mask))return true;used.delete(p.id);delete result[p.id]}
+  return false
+ }
+ return visit(mask)?result:null
+}
+export function createSoma(random=Math.random){
+ const answer=solve({},random);if(!answer)throw Error('SOMA: keine Lösung gefunden');
+ const fixed=shuffled(PIECES.map(p=>p.id),random).slice(0,2);
+ const initial=Object.fromEntries(fixed.map(id=>[id,answer[id]]));
+ return {fixed,placements:{...initial},initial,selected:null,draft:null}
+}
+export function canPlace(state,id,cells,anchor){
+ if(state.fixed.includes(id))return {ok:false,reason:'Dieses Teil ist fest vorgegeben.'};
+ const p=makePlacement(id,cells,anchor);if(!p)return {ok:false,reason:'Das Teil liegt ausserhalb des Würfelrasters.'};
+ for(const [other,pos] of Object.entries(state.placements))if(id!==other&&(pos.mask&p.mask))return {ok:false,reason:'Hier ist bereits ein anderes Teil im Weg.'};
+ return {ok:true,placement:p}
+}
+export function place(state,id,cells,anchor){
+ const check=canPlace(state,id,cells,anchor);if(check.ok)state.placements[id]=check.placement;return check
+}
+export function remove(state,id){if(state.fixed.includes(id))return false;delete state.placements[id];return true}
+export function reset(state){state.placements={...state.initial};state.selected=null;state.draft=null}
+export function isSolved(state){let mask=0;for(const p of PIECES){const v=state.placements[p.id];if(!v)return false;const a=makePlacement(p.id,v.cells,v.anchor);if(!a||a.mask&mask)return false;mask|=a.mask}return mask===FULL}
