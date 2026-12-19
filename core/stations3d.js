@@ -5,7 +5,7 @@ export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 export function panel(root,w,h,x,y,z,draw,background='#112b38'){
  const c=document.createElement('canvas');c.width=Math.ceil(w*420);c.height=Math.ceil(h*420);const ctx=c.getContext('2d');
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
- const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));mesh.position.set(x,y,z);root.add(mesh);
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));mesh.position.set(x,y,z);mesh.userData.noCollider=true;root.add(mesh);
  const render=(fn=draw)=>{ctx.fillStyle=background;ctx.fillRect(0,0,c.width,c.height);fn?.(ctx,c.width,c.height);tex.needsUpdate=true;};render();return {mesh,render,ctx};
 }
 export function text(ctx,value,x,y,size=48,color='#f4f7f5',align='center',maxWidth){
@@ -29,17 +29,38 @@ export function button(engine,g,x,y,z,w,h,label,fn,{color='#e6ece8',ink='#18323d
  const p=panel(group,w-.035,h-.035,0,0,.045,null,color);
  function set(v=label,bg=color,fg=ink){p.render((c,W,H)=>text(c,v,W/2,H/2,Math.min(H*.62,W*.29),fg,'center',W*.90));p.ctx.canvas; if(bg!==color){p.render((c,W,H)=>{c.fillStyle=bg;c.fillRect(0,0,W,H);text(c,v,W/2,H/2,Math.min(H*.62,W*.29),fg,'center',W*.90);});}}
  set();
- engine.register(group,{solid:false,interactive:true,hoverHint:hint,onClick:fn});return {group,set};
+ engine.register(group,{solid:true,interactive:true,hoverHint:hint,onClick:fn});return {group,set};
 }
 export function screen(g,w,h,x,y,z,draw){
  const frame=box(w+.07,h+.07,.105,material(0x253641),x,y,z-.064);g.add(frame);return {...panel(g,w,h,x,y,z,draw),frame};
 }
 export function card(engine,g,x,y,z,n,d,options={}){
- const group=new T.Group();group.name='Bruchkarte '+n+'/'+d;group.userData.fraction=[n,d];group.position.set(x,y,z);g.add(group);group.add(box(.49,.64,.09,material(0xe6eee8)));
+ const group=new T.Group();group.name='Bruchkarte '+n+'/'+d;group.userData.fraction=[n,d];group.position.set(x,Math.max(y,.8+.32+.003),z);g.add(group);group.add(box(.49,.64,.09,material(0xe6eee8)));
  const p=panel(group,.455,.605,0,0,.05,null,'#edf4ed');p.render((c,w,h)=>fraction(c,n,d,w/2,h/2,h*.25,'#16404b'));
  g.updateMatrixWorld(true);engine.levelRoot.attach(group);const home={pos:group.position.clone(),q:group.quaternion.clone()};
- const reset=()=>{group.position.copy(home.pos);group.quaternion.copy(home.q);};
- engine.register(group,{draggable:true,solid:false,hoverHint:'Bruchkarte aufnehmen',puzzleCarry(obj,e){obj.position.copy(e.ray.ray.at(Math.min(1.0,e.carryDistance),V())).add(V(0,-.35,0));obj.quaternion.copy(e.camera.quaternion);},onGrab:()=>options.onGrab?.(group),onHeldPlace:()=>options.onPlace?.(group,n,d,reset),onCancelCarry:()=>{reset();options.onCancel?.(group);}});return {group,reset,home,n,d};
+ let mounted=true;
+ const reset=()=>{if(!engine.tryPose(group,home.pos,home.q))return false;mounted=true;return true;};
+ const mount=position=>{
+   const delta=position.clone().sub(group.position);
+   if(!engine.snapDelta(group,delta,true)){
+     // Eine bereits befestigte Nachbarkarte darf nicht durchquert werden:
+     // im Freiraum vor der Tafel anheben, seitlich verschieben, dann einsetzen.
+     const a=g.worldToLocal(group.getWorldPosition(V())),b=g.worldToLocal(position.clone());
+     const way=(x,y,z)=>g.localToWorld(V(x,y,z));
+     let ok=false;
+     paths: for(const z of [.18,.40,.05])for(const height of [1.94,2.10,2.24]){
+       if(engine.snapPath(group,[way(a.x,height,z),way(b.x,height,z),way(b.x,b.y,z),position])){ok=true;break paths;}
+     }
+     if(!ok)return false;
+   }
+   mounted=true;return true;
+ };
+ engine.register(group,{draggable:true,solid:true,compoundCollider:true,hoverHint:'Bruchkarte aufnehmen',
+   isMounted:()=>mounted,
+   carryTarget(obj,e){return e.ray.ray.at(Math.min(1.15,e.carryDistance),V()).add(V(0,-.35,0));},
+   onGrab:()=>{if(options.onGrab?.(group)===false)return false;mounted=false;return true;},
+   onHeldPlace:()=>options.onPlace?.(group,n,d,reset,mount),
+   onCarryLost:reset,onCancelCarry:()=>{if(!reset())return false;options.onCancel?.(group);return true;}});return {group,reset,mount,home,n,d};
 }
 export function later(ctx,fn,ms=650){const id=setTimeout(()=>{ctx.timers.delete(id);if(ctx.active)fn()},ms);ctx.timers.add(id);}
 export function stationFinish(ctx,id,board,headline='Station gelöst'){

@@ -45,7 +45,7 @@ function installMedia(){
  button(e,g,-.49,.87,.15,.85,.32,'−10 s',()=>{video.currentTime=Math.max(0,video.currentTime-10)});
  button(e,g,.49,.87,.15,.85,.32,'+10 s',()=>{if(Number.isFinite(video.duration))video.currentTime=Math.min(video.duration,video.currentTime+10)});
  button(e,g,1.45,.87,.15,.85,.32,'Aus',()=>{video.pause();s.mesh.material.map=original;s.mesh.material.needsUpdate=true;});
- const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,5.6);e.add(projector,{solid:false});e.register(projector,{interactive:true,solid:false,onClick:power,hoverHint:'Beamer ein / aus'});
+ const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,5.6);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
  e.wallMedia={powerOff(){video?.pause();}};
  const p=table(e,4.6,-7,0,'Schabi · Lernstation',2.5);
  const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,h)=>{text(c,'SCHABI',w/2,h*.36,h*.27);text(c,'Klicke für Lernmaterial',w/2,h*.75,h*.12,'#a2e5c5');});

@@ -1,4 +1,4 @@
-# Escape the Maths · v0.3.0
+# Escape the Maths · v0.3.1
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -25,7 +25,7 @@ Die 3D-Engine stammt aus Reto Speerlis eigenem Projekt **Escape the Lab / Optik-
 - Mausrad: Entfernung eines gehaltenen Teils ändern.
 - Aufgaben bleiben im 3D-Raum. Die Stationsliste zeigt nur den Fortschritt; kein Teleportieren.
 - Nach einer richtigen Antwort ertönt die originale akustische Rückmeldung. Die nächste Teilaufgabe folgt automatisch. Sobald alle Stationen gelöst sind öffnet sich die echte Ausgangstür. Der Spieler muss hindurchgehen; danach erscheint der personalisierte Code.
-- SOMA: zwei durch den exakten Solver erzeugte feste Teile; fünf freie Teile aufnehmen, drehen, mit Maus und Mausrad zum Raster bewegen. Eine grüne Vorschau zeigt korrektes Einrasten, Rot eine Überschneidung. Linksklick setzt gültig ein, Rechtsklick legt zurück.
+- SOMA: zwei durch den exakten Solver erzeugte feste Teile; fünf freie Teile aufnehmen, drehen, mit Maus und Mausrad zum Raster bewegen. Eine grüne Vorschau zeigt korrektes Einrasten, Rot eine Überschneidung. Linksklick rastet nur bei freiem Einführweg und freier Zielposition ein, Rechtsklick legt zurück (nur wenn der Ablageplatz frei ist). Zum Drehen das Teil frei anheben.
 - Lernvideo: an der Wand starten, pausieren, ±10 Sekunden und ausschalten. Schabi-PC öffnet die definierte Webseite.
 - Für diese Desktop-Steuerung wird ein PC oder Laptop mit Maus, Tastatur und WebGL empfohlen (wie beim Optik-Labor).
 
@@ -78,7 +78,7 @@ Dieser Testzugang dient der Erprobung, nicht der Weitergabe an Lernende.
 - Noch kein Test auf einem realen Mobilgerät oder über dein GitHub-Repository.
 
 ## SOMA-Farbvorlage
-Die drei ebenen Vierlinge (grünes T, gelbes L, oranges Z), der rote Dreiling, die zwei räumlich chiralen Vierlinge (Blau und Weiss) sowie der schwarze Eckvierling entsprechen dem Farbschema der Vorlage von Kallmeyer/Friedrich. Geometrien werden ausschliesslich durch echte Drehungen geändert, nie gespiegelt. Referenzfoto aller sieben Einzelteile: https://www.friedrich-verlag.de/shop/media/catalog/product/1/2/12062-4.jpg (Produkt 12062 / EAN 4250344920625).
+Die drei ebenen Vierlinge (grünes T, gelbes L, oranges Z), der weisse Dreiling, die zwei räumlich chiralen Vierlinge (Blau und Rot) sowie der schwarze Eckvierling entsprechen der vom Nutzer korrigierten Farbzuordnung. Geometrien werden ausschliesslich durch echte Drehungen geändert, nie gespiegelt. Referenzfoto aller sieben Einzelteile: https://www.friedrich-verlag.de/shop/media/catalog/product/1/2/12062-4.jpg (Produkt 12062 / EAN 4250344920625).
 Alle Farben sind im Modul `core/soma-model.js` fest definiert. Es werden keine Produktfotos im Spiel verwendet.
 
 ## Historische Tests v0.2.0 (vor Engine-Wechsel)
@@ -95,3 +95,14 @@ Alle Farben sind im Modul `core/soma-model.js` fest definiert. Es werden keine P
 - Browser-Praxistests: alle zehn Zuordnungen, drei Sortierrunden, sechs Kürzungs-, sechs Erweiterungs- und sechs Rechenaufgaben sowie alle drei Eimerrätsel über die 3D-Interaktionen abgeschlossen. Beim SOMA wurden alle fünf freien Teile mit den Greif-/Dreh-/Einrastbefehlen platziert und die Ausgangstür entriegelt. Die Kameraposition wurde im automatisierten Test gesetzt; die Spielersteuerung und das neue Spielgefühl sollten zusätzlich auf dem eigenen Schulgerät erprobt werden.
 - Separater Browser-Test: alle sechs Stationen des Primzahlenlabors über die tatsächlichen 3D-Tasten und Modelle gelöst, durch die geöffnete Tür gegangen und die Codeanzeige erreicht; keine JavaScript-Fehler im Test.
 - Der lokale MP4-Beamer wurde in Chromium gestartet; das Video lief auf der 3D-Projektionsfläche ohne Fehler.
+
+
+## v0.3.1 – Physik- und Farbkorrektur
+- Rot und Weiss sind in der SOMA-Geometrie vertauscht: der Dreiling ist weiss, der zweite chirale Vierling rot.
+- Alle physischen Teile sind Festkörper, auch beim Greifen, bei schneller Bewegung, beim Drehen und beim Fallen. Auch die Spielerfigur kollidiert mit physischen Gegenständen. Beschriftungen, Wasseranimationen und die transparente SOMA-Vorschau sind reine Darstellung, keine Festkörper.
+- Die Kollision prüft beim SOMA jedes einzelne Voxel, nicht den gesamten umgebenden Quader. Damit bleiben Aussparungen benutzbar.
+- Die zwei Startteile und alle korrekt eingerasteten Teile sind fixiert und fallen nicht herunter. Beim erneuten Greifen wird die Fixierung aufgehoben.
+- Die Startstellung wird auf eine physisch montierbare Lösung mit freiem Einführweg geprüft. Eingesetzte Teile werden nur bei gültiger Belegung und kollisionsfreiem Einführweg eingerastet.
+- Karten bleiben ebenfalls Festkörper und rasten nur auf einem freien, kollisionsgeprüften Weg ein. Blockierte Rückgabeziele werden abgewiesen.
+- Physikregressionen: Stapeln unter Schwerkraft, grosse Bewegungen gegen dünne Hindernisse, Zwischenstellungen bei Drehungen, hohle Teilformen, Kollisionsprüfung unregistrierter Festkörper, Kartenmontage und vollständiger SOMA-Aufbau.
+- Im Browser wurden sieben kollisionsfreie SOMA-Startteile, der blockierte Versuch eines Überschneidens und die stabilen fixierten Teile geprüft. Die zehn Zuordnungen und alle drei Sortierrunden des Bruchlabors wurden mit der neuen Kollisionslogik gelöst. Alle 19 automatisierten Tests bestanden.

@@ -3,7 +3,7 @@ export const names=['Brüche zuordnen','Brüche ordnen','Brüche kürzen','Brüc
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const reduce=(n,d)=>[n/gcd(n,d),d/gcd(n,d)];
 function aim(e,g,z){const normal=V(0,0,1).applyQuaternion(g.getWorldQuaternion(new T.Quaternion()));const point=g.localToWorld(V(0,0,z));e.setRay();const p=e.ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(normal,point),V());if(!p||p.distanceTo(e.camera.position)>e.interactionReach)return null;return g.worldToLocal(p);}
-function erase(e,cards){for(const c of cards){e.objects.delete(c.group);c.group.removeFromParent();c.group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});}}
+function erase(e,cards){for(const c of cards){e.objects.delete(c.group);e.solids.delete(c.group);e.falling.delete(c.group);c.group.removeFromParent();c.group.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});}}
 function matching(ctx,g){
  const e=ctx.engine,board=screen(g,3.6,1.32,0,1.83,-.55),slot=screen(g,.68,.72,1.12,1.83,-.52);
  const tasks=shuffle([[1,2],[1,3],[2,3],[1,4],[3,4],[2,5],[3,5],[4,5],[5,6],[3,8]]).map(([n,d],i)=>({n,d,kind:i%2?'rect':'circle',factor:i%3===0?2:1}));let i=0,cards=[],busy=false;
@@ -16,10 +16,10 @@ function matching(ctx,g){
    text(c,'Karte rechts einsetzen',w*.41,h*.91,h*.067,'#bbd5d7');
   });
   const candidates=shuffle([[t.n,t.d],...shuffle(tasks.filter(x=>x.n*t.d!==t.n*x.d)).slice(0,3).map(x=>[x.n,x.d])]);
-  candidates.forEach(([n,d],j)=>cards.push(card(e,g,-1.35+j*.90,1.13,.28,n,d,{onGrab:()=>!busy,onPlace:(obj,a,b,reset)=>{
-   if(busy)return false;const p=aim(e,g,-.46);if(!p||Math.abs(p.x-1.12)>.45||Math.abs(p.y-1.83)>.42){reset();return true;}
-   if(a*t.d!==t.n*b){e.audio.play('error');ctx.feedback?.('Dieser Bruch passt nicht zum Modell.');reset();return true;}
-   obj.position.copy(g.localToWorld(V(1.12,1.83,-.44)));obj.quaternion.copy(g.getWorldQuaternion(new T.Quaternion()));busy=true;e.audio.play('confirm');
+  candidates.forEach(([n,d],j)=>cards.push(card(e,g,-1.35+j*.90,1.13,.28,n,d,{onGrab:()=>!busy,onPlace:(obj,a,b,reset,mount)=>{
+   if(busy)return false;const p=aim(e,g,-.46);if(!p||Math.abs(p.x-1.12)>.45||Math.abs(p.y-1.83)>.42){return reset();}
+   if(a*t.d!==t.n*b){e.audio.play('error');ctx.feedback?.('Dieser Bruch passt nicht zum Modell.');return reset();}
+   if(!mount(g.localToWorld(V(1.12,1.83,-.44)))){e.audio.play('error');ctx.feedback?.('Der Steckplatz ist blockiert. Hebe die Karte etwas an.');return false;}busy=true;e.audio.play('confirm');
    if(i===9){slot.mesh.visible=false;slot.frame.visible=false;cards.forEach(c=>c.group.visible=false);stationFinish(ctx,'f0',board);return true;}
    later(ctx,()=>{i++;draw();});return true;
   }})));
@@ -33,10 +33,10 @@ function ordering(ctx,g){
  function draw(){
   if(cards.length)erase(e,cards);cards=[];placed.fill(null);busy=false;
   board.render((c,w,h)=>{text(c,'Ordne von klein nach gross',w/2,h*.105,h*.10);text(c,'kleinster   →   grösster',w/2,h*.22,h*.07,'#b0d1d5');text(c,'Runde '+(i+1)+' / '+rounds.length,w/2,h*.95,h*.07,'#b0d1d5');});
-  shuffle(rounds[i]).forEach(([n,d],j)=>{let C;C=card(e,g,xs[j],1.11,.28,n,d,{onGrab:()=>{if(busy)return false;const k=placed.indexOf(C);if(k>=0)placed[k]=null;return true;},onPlace:(obj,a,b,reset)=>{
+  shuffle(rounds[i]).forEach(([n,d],j)=>{let C;C=card(e,g,xs[j],1.11,.28,n,d,{onGrab:()=>{if(busy)return false;const k=placed.indexOf(C);if(k>=0)placed[k]=null;return true;},onPlace:(obj,a,b,reset,mount)=>{
    const p=aim(e,g,-.45);const k=p?xs.findIndex(x=>Math.abs(p.x-x)<.34&&Math.abs(p.y-1.75)<.43):-1;
-   if(k<0){reset();return true;}if(placed[k])placed[k].reset();
-   placed[k]=C;obj.position.copy(g.localToWorld(V(xs[k],1.75,-.43)));obj.quaternion.copy(g.getWorldQuaternion(new T.Quaternion()));
+   if(k<0){return reset();}if(placed[k]){if(!placed[k].reset()){e.audio.play('error');return false;}placed[k]=null;}
+   if(!mount(g.localToWorld(V(xs[k],1.75,-.43)))){e.audio.play('error');ctx.feedback?.('Der Steckplatz ist blockiert. Hebe die Karte etwas an.');return false;}placed[k]=C;
    if(placed.every(Boolean)){
     if(placed.every((v,l)=>l===0||placed[l-1].n*v.d<v.n*placed[l-1].d)){
      e.audio.play('confirm');busy=true;if(i===rounds.length-1){slots.forEach(s=>{s.mesh.visible=false;s.frame.visible=false});cards.forEach(c=>c.group.visible=false);stationFinish(ctx,'f1',board);return true;}later(ctx,()=>{i++;draw()});
@@ -59,22 +59,22 @@ function buckets(ctx,g){
   const shell=new T.Mesh(new T.CylinderGeometry(.34,.34,1,32,1,true),glass);shell.position.y=.50;root.add(shell);
   const bottom=new T.Mesh(new T.CylinderGeometry(.35,.35,.055,32),material(0x4c6a74));bottom.position.y=.03;root.add(bottom);
   const rim=new T.Mesh(new T.TorusGeometry(.34,.023,8,32),material(0xaacdd1));rim.rotation.x=Math.PI/2;rim.position.y=1;root.add(rim);
-  const fluid=new T.Mesh(new T.CylinderGeometry(.319,.319,1,32),waterMat.clone());fluid.scale.y=.001;fluid.position.y=.055;root.add(fluid);water.push(fluid);
+  const fluid=new T.Mesh(new T.CylinderGeometry(.319,.319,1,32),waterMat.clone());fluid.userData.noCollider=true;fluid.scale.y=.001;fluid.position.y=.055;root.add(fluid);water.push(fluid);
   const marks=new T.Group();root.add(marks);vessels.push({root,shell,rim,marks});
   const lab=panel(g,.84,.29,xs[j],.95,.55,null,'#173946');labels.push(lab);
-  e.register(root,{solid:false,interactive:true,hoverHint:j<2?'Eimer anklicken, dann Ziel wählen':'Gemessene Menge hierhin giessen',onClick:()=>select(j)});
+  e.register(root,{solid:true,interactive:true,hoverHint:j<2?'Eimer anklicken, dann Ziel wählen':'Gemessene Menge hierhin giessen',onClick:()=>select(j)});
   e.register(lab.mesh,{solid:false,interactive:true,hoverHint:j<2?'Eimer auswählen / umfüllen':'Prüfgefäss',onClick:()=>select(j)});
  }
  // Hahn und Ablauf sind reale Bedienobjekte am vorderen Rand.
  const faucet=new T.Group();faucet.position.set(-1.55,1.04,-.54);g.add(faucet);
  faucet.add(box(.08,.65,.08,material(0xa2b6b7),0,.37,0),box(.38,.08,.08,material(0xa2b6b7),.15,.68,0),box(.08,.20,.08,material(0xa2b6b7),.30,.59,0));
  const fillBtn=button(e,g,-1.36,.87,.83,.83,.22,'Hahn',()=>act('fill'),{hint:'Gewählten Eimer bis zum Rand füllen'});
- e.register(faucet,{solid:false,interactive:true,hoverHint:'Gewählten Eimer füllen',onClick:()=>act('fill')});
+ e.register(faucet,{solid:true,interactive:true,hoverHint:'Gewählten Eimer füllen',onClick:()=>act('fill')});
  const drain=button(e,g,0,.87,.83,.83,.22,'Ablauf',()=>act('empty'),{hint:'Gewählten Eimer vollständig entleeren'});
  button(e,g,1.36,.87,.83,.83,.22,'Reset',()=>{if(!busy){values=[0,0];chosen=-1;draw();}});
- const stream=new T.Mesh(new T.CylinderGeometry(.036,.036,1,12),waterMat.clone());stream.visible=false;g.add(stream);
+ const stream=new T.Mesh(new T.CylinderGeometry(.036,.036,1,12),waterMat.clone());stream.visible=false;stream.userData.noCollider=true;g.add(stream);
  const cap=j=>j===0?jugRounds[round].A:j===1?jugRounds[round].B:jugRounds[round].D;
- const refresh=()=>{const r=jugRounds[round];vessels.forEach((v,j)=>{const h=cap(j)/r.D*.91+.10;v.shell.scale.y=h;v.shell.position.y=h/2;v.rim.position.y=h;v.marks.clear();for(let k=1;k<=cap(j);k++){const mark=box(k===cap(j)?.18:.10,.009,.008,material(0xc6e2e2),-.17,.05+k/r.D*.91,.312);v.marks.add(mark);}});};
+ const refresh=()=>{const r=jugRounds[round];vessels.forEach((v,j)=>{const h=cap(j)/r.D*.91+.10;v.shell.scale.y=h;v.shell.position.y=h/2;v.rim.position.y=h;v.marks.clear();for(let k=1;k<=cap(j);k++){const mark=box(k===cap(j)?.18:.10,.009,.008,material(0xc6e2e2),-.17,.05+k/r.D*.91,.312);mark.userData.noCollider=true;v.marks.add(mark);}});};
  function draw(msg=''){
   const r=jugRounds[round];board.render((c,w,h)=>{text(c,'Miss exakt '+fmt(r.target,r.D)+' des Ganzen ab',w/2,h*.24,h*.20,'white','center',w*.94);text(c,'Eimer anklicken → Hahn / anderer Eimer / Ablauf',w/2,h*.55,h*.104,'#b8dbe0');text(c,msg||('Runde '+(round+1)+' / '+jugRounds.length),w/2,h*.83,h*.12,msg?'#f1d19b':'#aad7dd');});
   labels.forEach((p,j)=>p.render((c,w,h)=>{if(chosen===j){c.fillStyle='#33795d';c.fillRect(0,0,w,h);}text(c,j<2?('Eimer '+(j===0?'A':'B')+' · max '+fmt(cap(j),r.D)):'Prüfgefäss · 1',w/2,h*.25,h*.20,'#f2f7f6');text(c,j<2?fmt(values[j],r.D):'Ziel '+fmt(r.target,r.D),w/2,h*.72,h*.37,'#9fe5bd');}));

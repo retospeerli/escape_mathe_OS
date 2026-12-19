@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PIECES,ORIENTATIONS,normalize,shapeKey,turn,createSoma,solve,canPlace,place,remove,reset,isSolved} from '../core/soma-model.js';
+import {PIECES,ORIENTATIONS,normalize,shapeKey,turn,createSoma,assemblyPath,solve,canPlace,place,remove,reset,isSolved} from '../core/soma-model.js';
 import {CAMPAIGNS} from '../config.js';
 import {token} from '../core/crypto.js';
 
@@ -14,6 +14,7 @@ test('Sieben verschiedene, zusammenhängende SOMA-Teile: 27 Würfel, alle Farben
  assert.equal(PIECES.length,7);assert.equal(PIECES.reduce((n,p)=>n+p.cells.length,0),27);
  assert.equal(PIECES.filter(p=>p.cells.length===3).length,1);
  assert.equal(new Set(PIECES.map(p=>p.color)).size,7);
+ assert.equal(PIECES.find(p=>p.id==='white').cells.length,3);assert.equal(PIECES.find(p=>p.id==='white').color,0xf1f1e9);assert.equal(PIECES.find(p=>p.id==='red').cells.length,4);assert.equal(PIECES.find(p=>p.id==='red').color,0xdf151a);
  const rotations=new Set();
  for(const p of PIECES){
   const cells=normalize(p.cells);
@@ -22,7 +23,7 @@ test('Sieben verschiedene, zusammenhängende SOMA-Teile: 27 Würfel, alle Farben
   assert.equal(reached.size,cells.length);
   for(const r of ORIENTATIONS[p.id]){assert.ok(!rotations.has(shapeKey(r)));rotations.add(shapeKey(r))}
  }
- assert.ok(!ORIENTATIONS.blue.some(o=>shapeKey(o)===shapeKey(PIECES.find(p=>p.id==='white').cells)));
+ assert.ok(!ORIENTATIONS.blue.some(o=>shapeKey(o)===shapeKey(PIECES.find(p=>p.id==='red').cells)));
 });
 test('90°-Drehungen: vier Schritte ergeben exakt die Originalform; keine Spiegelung',()=>{
  for(const p of PIECES)for(const axis of ['x','y','z']){
@@ -34,7 +35,7 @@ test('90°-Drehungen: vier Schritte ergeben exakt die Originalform; keine Spiege
 test('200 zufällige Startstellungen: zwei feste Teile, garantiert lösbar; alle exakten Lösungen akzeptiert',()=>{
  const pairSet=new Set();
  for(let i=0;i<200;i++){
-  const state=createSoma();assert.equal(state.fixed.length,2);assert.equal(Object.keys(state.placements).length,2);
+  const state=createSoma();assert.equal(state.fixed.length,2);assert.equal(assemblyPath(state.assemblySolution,state.fixed).length,5);assert.equal(Object.keys(state.placements).length,2);
   pairSet.add([...state.fixed].sort().join(','));
   const locked=state.fixed[0],p=state.placements[locked];
   assert.equal(remove(state,locked),false);assert.equal(place(state,locked,p.cells,p.anchor).ok,false);

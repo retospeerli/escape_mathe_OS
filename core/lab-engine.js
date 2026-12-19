@@ -584,6 +584,7 @@ export class LabEngine {
     if(o.rotatable&&(!Number.isFinite(o.rotationStep)||o.rotationStep<=0||o.rotationStep>=180)){
       throw new RangeError('rotationStep muss in Grad angegeben werden: 0 < rotationStep < 180');
     }
+    if(o.draggable)o.solid=true;
     this.objects.set(object,o);
     if(o.solid)this.solids.add(object);else this.solids.delete(object);
     return object;
@@ -782,10 +783,11 @@ export class LabEngine {
     const r=v(Math.cos(this.yaw),0,-Math.sin(this.yaw));
     const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar(WALK_SPEED*dt);
     const pos=this.camera.position, before=pos.clone(), edge=this.roomHalf-.14-PLAYER_RADIUS;
-    // Ausschliesslich Raum und Tisch blockieren den Spieler, niemals Level-Gegenstände.
+    const physical=this.obstacles(null,{player:false}).filter(b=>b.min.y<EYE+.10&&b.max.y>.03);
+    // Auch die Spielerfigur kann Festkörper nicht durchqueren.
     const blocked=(x,z)=>{
       // Runder Spielerkörper gegen sichtbare Tischgrundrisse: keine unsichtbaren Eckquader.
-      if([...(this.mainTable.visible?[this.mainTableBounds()]:[]),...this.furniture].some(b=>{
+      if([...(this.mainTable.visible?[this.mainTableBounds()]:[]),...this.furniture,...physical].some(b=>{
         const dx=x-clamp(x,b.min.x,b.max.x),dz=z-clamp(z,b.min.z,b.max.z);
         return dx*dx+dz*dz<PLAYER_RADIUS*PLAYER_RADIUS;
       }))return true;
@@ -861,7 +863,7 @@ export class LabEngine {
         else if(o?.draggable&&!this.isRotating(obj)){this.select(obj);this.grab(obj);}
         else if(o?.interactive){this.select(obj);this.audio.play('click');o.onClick?.(obj,this);}
         else this.select(obj);
-      } else if(e.button===2&&this.held&&o?.onCancelCarry){o.onCancelCarry(obj,this);this.held=null;this.select(null);this.audio.play('drop');} else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
+      } else if(e.button===2&&this.held&&o?.onCancelCarry){if(this.isRotating(obj))return;if(o.onCancelCarry(obj,this)!==false){this.held=null;this.select(null);this.audio.play('drop');}else this.audio.play('error');} else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
       this.updateCrosshair();
     });
     document.addEventListener('mousemove',e=>{
@@ -921,20 +923,36 @@ export class LabEngine {
     obj.updateWorldMatrix(true,true);
     return new THREE.Box3().setFromObject(this.objects.get(obj)?.boundsMesh||obj,!!this.objects.get(obj)?.boundsMesh);
   }
-  // Einzelne sichtbare Bauteile statt einer grossen Hüllbox um leere Luft.
+  // Physische Meshes sind standardmässig Festkörper. Nur explizite
+  // visuelle Hilfen (Beschriftungen, Wasser, Vorschau) haben noCollider.
+  physicalMesh(node) {
+    if(!node.isMesh)return false;
+    for(let n=node;n;n=n.parent)if(!n.visible||n.userData.noCollider)return false;
+    return true;
+  }
+  meshBox(node) {
+    if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+    return node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
+  }
   meshBounds(obj) {
     obj.updateWorldMatrix(true,true);const parts=[];
-    obj.traverse(n=>{if(!n.isMesh||n.userData.noCollider)return;
-      if(!n.geometry.boundingBox)n.geometry.computeBoundingBox();
-      const b=n.geometry.boundingBox.clone().applyMatrix4(n.matrixWorld);
-      if(!b.isEmpty())parts.push(b);
-    });return parts;
+    obj.traverse(n=>{if(this.physicalMesh(n)){const b=this.meshBox(n);if(!b.isEmpty())parts.push(b);}});
+    return parts;
   }
   collisionBoxes(obj) {
-    return this.objects.get(obj)?.compoundCollider?this.meshBounds(obj):[this.bounds(obj)];
+    const o=this.objects.get(obj);
+    return this.meshBounds(o?.boundsMesh||obj);
   }
   validObject(obj,obstacles=this.obstacles(obj)) {
     return this.collisionBoxes(obj).every(b=>this.validBounds(b,obstacles));
+  }
+  // Explizites Zurücklegen/Montieren: Zielpose muss vollständig frei sein.
+  // Kein bewegtes Objekt kann durch diese Funktion in einen Körper versetzt werden.
+  tryPose(obj,position,quaternion=obj.quaternion) {
+    const oldP=obj.position.clone(),oldQ=obj.quaternion.clone();
+    obj.position.copy(position);obj.quaternion.copy(quaternion);obj.updateWorldMatrix(true,true);
+    if(this.validObject(obj))return true;
+    obj.position.copy(oldP);obj.quaternion.copy(oldQ);obj.updateWorldMatrix(true,true);return false;
   }
   grab(obj) {
     if(!this.withinReach(obj)||this.isRotating(obj))return;
@@ -969,17 +987,21 @@ export class LabEngine {
     for(let n=b;n;n=n.parent)if(n===a)return true;
     return false;
   }
-  obstacles(obj) {
-    const list=[...(this.mainTable.visible?this.meshBounds(this.mainTable):[]),...this.furnitureParts];
-    for(const other of (this.objects.get(obj)?.solid===false?[]:this.solids)){
-      if(this.related(obj,other))continue;
-      // Nur die oberste solide Gruppe verwenden (z.B. Lampe samt Schalter).
-      let nested=false;
-      for(let n=other.parent;n;n=n.parent)if(this.solids.has(n)&&!this.related(obj,n)){nested=true;break;}
-      if(nested)continue;
-      const b=this.rotations.get(other)?.reserve?.clone()||this.bounds(other);
-      const childReserve=this.rotations.get(this.objects.get(other)?.rotationTarget)?.reserve;if(childReserve)b.union(childReserve);
-      if(!b.isEmpty()){if(this.objects.get(other)?.compoundCollider&&!childReserve&&!this.rotations.has(other))list.push(...this.collisionBoxes(other));else list.push(b);}
+  obstacles(obj,{player=true}={}) {
+    // Alle sichtbaren, physischen Bauteile werden live erfasst, auch
+    // solche, die nach dem Aufbau des Tischs angefügt wurden.
+    const list=[];
+    if(this.mainTable.visible)list.push(...this.meshBounds(this.mainTable));
+    this.levelRoot.updateWorldMatrix(true,true);
+    this.levelRoot.traverse(node=>{
+      if(!this.physicalMesh(node)||(obj&&this.related(obj,node)))return;
+      const b=this.meshBox(node);if(!b.isEmpty())list.push(b);
+    });
+    // Den gesamten Bewegungsraum eines gerade rotierenden Körpers schützen.
+    for(const [_,rot] of this.rotations)if(!obj||!this.related(obj,rot.owner))list.push(rot.reserve.clone());
+    if(player&&this.camera){
+      const p=this.camera.position,r=PLAYER_RADIUS;
+      list.push(new THREE.Box3(v(p.x-r,0,p.z-r),v(p.x+r,EYE+.10,p.z+r)));
     }
     return list;
   }
@@ -989,28 +1011,53 @@ export class LabEngine {
     return ['x','y','z'].every(k=>b.min[k]>=room.min[k]-CONTACT_EPS&&b.max[k]<=room.max[k]+CONTACT_EPS)
       &&!obstacles.some(other=>this.overlaps(b,other));
   }
-  // Swept AABB je Achse: auch grosse Bewegungen können kein Hindernis überspringen.
-  moveSolid(obj,delta) {
-    const parts=this.collisionBoxes(obj), b=this.bounds(obj), obstacles=this.obstacles(obj), room=this.roomLimits(), moved=v();
-    const axes=delta.y>0?['y','x','z']:['x','z','y'];
+  // Kontinuierliche, achsweise Kollisionsprüfung: kein Tunneln selbst
+  // bei grossen Zeitschritten, schnellem Umsehen oder Mausradbewegungen.
+  translationPlan(obj,delta,obstacles=this.obstacles(obj),axes=delta.y>0?['y','x','z']:['x','z','y']) {
+    const parts=this.collisionBoxes(obj),b=this.bounds(obj),room=this.roomLimits(),moved=v();
     for(const axis of axes){
       const amount=delta[axis];if(Math.abs(amount)<CONTACT_EPS)continue;
-      let d=amount>0?Math.min(amount,Math.max(0,room.max[axis]-b.max[axis])):
-        Math.max(amount,Math.min(0,room.min[axis]-b.min[axis]));
+      let d=amount>0?Math.min(amount,Math.max(0,room.max[axis]-b.max[axis])):Math.max(amount,Math.min(0,room.min[axis]-b.min[axis]));
       for(const part of parts)for(const other of obstacles){
         const lateral=['x','y','z'].filter(k=>k!==axis);
         if(!lateral.every(k=>part.max[k]>other.min[k]+CONTACT_EPS&&part.min[k]<other.max[k]-CONTACT_EPS))continue;
         if(d>0&&part.max[axis]<=other.min[axis]+CONTACT_EPS)d=Math.min(d,Math.max(0,other.min[axis]-part.max[axis]));
         else if(d<0&&part.min[axis]>=other.max[axis]-CONTACT_EPS)d=Math.max(d,Math.min(0,other.max[axis]-part.min[axis]));
         else if(this.overlaps(part,other)){
-          // Bei fehlerhaft platzierten Startobjekten nur Bewegung aus der Überlappung zulassen.
           const bc=(part.min[axis]+part.max[axis])/2,oc=(other.min[axis]+other.max[axis])/2;
           if((bc-oc)*d<=0)d=0;
         }
       }
-      if(d){const shift=v();shift[axis]=d;this.translateWorld(obj,shift);b.translate(shift);for(const part of parts)part.translate(shift);moved[axis]=d;}
+      if(d){const shift=v();shift[axis]=d;b.translate(shift);for(const part of parts)part.translate(shift);moved[axis]=d;}
     }
     return moved;
+  }
+  moveSolid(obj,delta) {
+    const moved=this.translationPlan(obj,delta);
+    if(moved.lengthSq()>0)this.translateWorld(obj,moved);
+    return moved;
+  }
+  // Einrasten nur über einen freien Weg und in eine freie Endposition.
+  snapDelta(obj,delta,apply=false) {
+    const obstacles=this.obstacles(obj),orders=[['y','x','z'],['y','z','x'],['x','z','y'],['z','x','y'],['x','y','z'],['z','y','x']];
+    if(!this.collisionBoxes(obj).every(b=>this.validBounds(b.clone().translate(delta),obstacles)))return false;
+    for(const order of orders){
+      const moved=this.translationPlan(obj,delta,obstacles,order);
+      if(moved.distanceToSquared(delta)<=CONTACT_EPS*CONTACT_EPS){
+        if(apply)this.translateWorld(obj,delta);return true;
+      }
+    }
+    return false;
+  }
+  // Ein mehrteiliger, geprüfter Weg z.B. vor einer Kartenhalterung.
+  // Bei blockiertem Zwischenstück bleibt das Objekt an der Ausgangspose.
+  snapPath(obj,waypoints) {
+    const original=obj.position.clone();
+    for(const point of waypoints){
+      const delta=point.clone().sub(obj.getWorldPosition(v()));
+      if(!this.snapDelta(obj,delta,true)){obj.position.copy(original);obj.updateWorldMatrix(true,true);return false;}
+    }
+    return true;
   }
   placement(obj,o,x,z,preferTable=false) {
     const b=this.bounds(obj),size=b.getSize(v()),rx=size.x/2,rz=size.z/2;
@@ -1024,7 +1071,12 @@ export class LabEngine {
   moveHeld(final=false) {
     const obj=this.held;if(!obj||this.isRotating(obj))return;
     const o=this.objects.get(obj);if(!o)return;
-    this.setRay();if(o.puzzleCarry){o.puzzleCarry(obj,this);return;}const b=this.bounds(obj),center=b.getCenter(v()),size=b.getSize(v());
+    this.setRay();const b=this.bounds(obj),center=b.getCenter(v()),size=b.getSize(v());
+    if(o.carryTarget){
+      const target=o.carryTarget(obj,this);if(target)this.moveSolid(obj,target.clone().sub(center));
+      if(!this.withinReach(obj)){this.held=null;if(!o.onCarryLost?.(obj,this))this.falling.set(obj,{velocity:0,o});return;}
+      o.onMove?.(obj,this);return;
+    }
     let desired=this.ray.ray.at(this.carryDistance,v());
     const surface=this.aimedSurface(o);
     if(surface){
@@ -1102,7 +1154,7 @@ export class LabEngine {
   }
   rotate(obj,mode) {
     const o=this.objects.get(obj);
-    if(this.state!=='playing'||!o?.rotatable||!this.withinReach(obj)||this.isRotating(obj)||this.falling.has(obj))return false;
+    if(this.state!=='playing'||!o?.rotatable||!this.withinReach(obj)||this.isRotating(obj)||this.falling.has(obj)||(o.rotateOnlyHeld&&this.held!==obj))return false;
     // Auch ältere Aufrufer von 'away' verwenden jetzt eine feste Raumachse.
     if(mode==='away')mode='F';
     if(o.onTurnCommand)return !!o.onTurnCommand(mode,obj,this);
@@ -1128,7 +1180,7 @@ export class LabEngine {
     for(let i=1;i<=samples;i++){
       this.rotationPose(obj,a,i/samples);
       const bounds=this.bounds(owner);a.reserve.union(bounds);
-      if(!(o.puzzleCarry&&this.held===owner)&&!this.validObject(owner,obstacles)){valid=false;break;}
+      if(!this.validObject(owner,obstacles)){valid=false;break;}
     }
     obj.position.copy(a.position);obj.quaternion.copy(a.local);obj.updateWorldMatrix(true,true);a.o.onRotationPose?.(owner,this);
     if(!valid){this.audio.play('key');return false;}
@@ -1150,7 +1202,7 @@ export class LabEngine {
       a.elapsed+=dt*1000;
       const t=clamp(a.elapsed/ROTATION_MS,0,1), smooth=t*t*(3-2*t);
       this.rotationPose(obj,a,smooth);
-      if(!(a.o.puzzleCarry&&this.held===a.owner)&&!this.validObject(a.owner)){
+      if(!this.validObject(a.owner)){
         obj.position.copy(a.position);obj.quaternion.copy(a.local);obj.updateWorldMatrix(true,true);a.o.onRotationPose?.(a.owner,this);
         this.rotations.delete(obj);this.audio.play('key');continue;
       }

@@ -1,5 +1,5 @@
 // Hier lassen sich Schabi-Adressen und lokale Videos pro Raum eintragen.
-export const VERSION='0.3.0';
+export const VERSION='0.3.1';
 const room=(name,word,topic)=>({name,word,topic,available:false});
 export const CAMPAIGNS=[
  {name:'Grundlagenlabor',age:'Übergang Primarschule → Sekundarschule',focus:'Repetition Primarschulstoff · sichere Grundlagen',levels:[

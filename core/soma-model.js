@@ -1,12 +1,12 @@
 // Kanonische SOMA-Geometrien. Farb/Form-Zuordnung: Kallmeyer/Friedrich,
 // Produkt 12062 (EAN 4250344920625), Foto aller sieben Einzelteile.
 // https://www.friedrich-verlag.de/shop/media/catalog/product/1/2/12062-4.jpg
-// Die Farben gehören zur Geometrie und werden niemals vertauscht.
+// Farbkorrektur nach der Vorlage des Nutzers: Dreiling weiss, chiraler Vierling rot.
 export const PIECES=Object.freeze([
- {id:'red',name:'Rot',color:0xdf151a,cells:[[0,0,0],[1,0,0],[0,1,0]]},
+ {id:'white',name:'Weiss',color:0xf1f1e9,cells:[[0,0,0],[1,0,0],[0,1,0]]},
  {id:'green',name:'Grün',color:0x14ad42,cells:[[0,0,0],[1,0,0],[2,0,0],[1,0,1]]},
  {id:'blue',name:'Blau',color:0x0963cf,cells:[[0,0,0],[0,1,0],[1,0,0],[0,1,-1]]},
- {id:'white',name:'Weiss',color:0xf1f1e9,cells:[[0,0,0],[0,1,0],[1,0,0],[0,1,1]]},
+ {id:'red',name:'Rot',color:0xdf151a,cells:[[0,0,0],[0,1,0],[1,0,0],[0,1,1]]},
  {id:'yellow',name:'Gelb',color:0xf4d200,cells:[[0,0,0],[1,0,0],[2,0,0],[2,1,0]]},
  {id:'black',name:'Schwarz',color:0x16191c,cells:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]]},
  {id:'orange',name:'Orange',color:0xff8618,cells:[[0,0,0],[1,0,0],[1,1,0],[2,1,0]]}
@@ -51,11 +51,42 @@ export function solve(fixed={},random=Math.random){
  }
  return visit(mask)?result:null
 }
+// Physische Aufbaufolge: in umgekehrter Reihenfolge kann jedes freie
+// Teil parallel zu einer Raumachse aus dem Würfel herausgezogen werden.
+// Nach unten ist der Tisch im Weg. So wird kein "verschachtelter", nur
+// mathematisch lösbarer Start mit zwei fixierten Teilen erzeugt.
+export function assemblyPath(solution,fixed){
+ const remaining=new Set(Object.keys(solution)),dirs=[[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
+ function visit(){
+  if(remaining.size===fixed.length)return [];
+  for(const id of [...remaining]){
+   if(fixed.includes(id))continue;
+   const p=solution[id],cells=translated(p.cells,p.anchor),others=new Set();
+   for(const other of remaining)if(other!==id)for(const c of translated(solution[other].cells,solution[other].anchor))others.add(key(c));
+   for(const dir of dirs){
+    let free=true;
+    for(let step=1;step<=3;step++)if(cells.some(c=>others.has(key(c.map((v,j)=>v+step*dir[j]))))){free=false;break;}
+    if(!free)continue;
+    remaining.delete(id);const rest=visit();remaining.add(id);
+    if(rest)return [...rest,{id,dir}];
+   }
+  }
+  return null;
+ }
+ return visit();
+}
 export function createSoma(random=Math.random){
- const answer=solve({},random);if(!answer)throw Error('SOMA: keine Lösung gefunden');
- const fixed=shuffled(PIECES.map(p=>p.id),random).slice(0,2);
- const initial=Object.fromEntries(fixed.map(id=>[id,answer[id]]));
- return {fixed,placements:{...initial},initial,selected:null,draft:null}
+ const ids=PIECES.map(p=>p.id);
+ for(let attempt=0;attempt<40;attempt++){
+  const answer=solve({},attempt===0?random:Math.random);if(!answer)continue;
+  const pairs=shuffled(ids.flatMap((id,i)=>ids.slice(i+1).map(other=>[id,other])),random);
+  for(const fixed of pairs){
+   if(!assemblyPath(answer,fixed))continue;
+   const initial=Object.fromEntries(fixed.map(id=>[id,answer[id]]));
+   return {fixed,placements:{...initial},initial,selected:null,draft:null,assemblySolution:answer};
+  }
+ }
+ throw Error('SOMA: keine physisch montierbare Startstellung gefunden');
 }
 export function canPlace(state,id,cells,anchor){
  if(state.fixed.includes(id))return {ok:false,reason:'Dieses Teil ist fest vorgegeben.'};
