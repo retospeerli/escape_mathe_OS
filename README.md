@@ -1,4 +1,4 @@
-# Escape the Maths · v0.2.0
+# Escape the Maths · v0.3.0
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -16,12 +16,29 @@ Für lokale Tests ist ein HTTP-Server nötig, da der Browser JavaScript-Module v
 - Das Spiel speichert keine persönlichen Daten auf einem Server. Individuelle Codes sind mit Vigenère verschlüsselt (das Verfahren aus «Die sechs Schlüssel»); GitHub Pages bleibt eine clientseitige Anwendung, daher ist die Codierung keine echte Sicherheitsbarriere.
 - Beim Verlassen eines unvollständigen Levels beginnt dieses beim nächsten Start neu. Die Zugangscodes gelten für spätere Versionen weiter, solange die Schlüsselwörter unverändert bleiben.
 
-## Bedienung
-WASD oder Pfeiltasten: gehen/seitwärts; Maus: drehen; Leertaste: springen; E oder Klick: eine Station in Reichweite öffnen. ESC gibt den Mauszeiger frei. Über die Stationsliste kann eine Station direkt erreicht werden. Mit Touch: Pfeiltasten rechts unten und Ziehen für die Blickrichtung.
-Nach jeder vollständig gelösten Station wird der Arbeitsfortschritt aktualisiert. Ausgang erst nach allen Pflichtstationen: im Tutorial nach dem vollständig gelösten SOMA-Würfel, in den beiden Mathematiklevels nach allen sechs Stationen. Lernvideos und PC sind Hilfsmittel, keine automatisch als gelöst gewerteten Stationen.
-Beim SOMA-Tisch: Freies Teil anklicken, mit X/Y/Z um 90° drehen (Shift: Gegenrichtung), mit A/D, R/F, W/S auf den Achsen verschieben. Die grüne Vorschau kennzeichnet eine gültige Rasterposition, die rote einen Konflikt. Mit Enter bei Fokus auf die Werkbank oder der Schaltfläche einrasten; mit Rücktaste oder Schaltfläche zurücklegen. Maus ziehen: Ansicht drehen; Mausrad: zoomen. Zwei Teile bleiben fixiert. Beim erneuten Start werden zwei andere Teile oder Positionen aus einer zufällig berechneten, gültigen Gesamtlösung ausgewählt. Es zählt jede vollständige, überschneidungsfreie Lösung.
+## Bedienung – Engine des Optik-Labors
+Die 3D-Engine stammt aus Reto Speerlis eigenem Projekt **Escape the Lab / Optik-Labor**, übernommen mit lokalen Anpassungen für mathematische Karten, SOMA-Raster und Wassergefässe.
+- WASD oder Pfeiltasten: gehen und seitwärts bewegen (4 m/s).
+- Maus: umsehen, erster Klick ins Labor aktiviert die Maussteuerung. ESC gibt den Zeiger frei.
+- Linksklick: Gegenstand greifen, bedienen oder einsetzen. Rechtsklick: gehaltene Karte oder SOMA-Teil zurücklegen.
+- Q/E, R/F, T/G: um die drei Raumachsen in 90°-Schritten drehen; Leertaste und Ctrl sind zusätzliche Drehbefehle.
+- Mausrad: Entfernung eines gehaltenen Teils ändern.
+- Aufgaben bleiben im 3D-Raum. Die Stationsliste zeigt nur den Fortschritt; kein Teleportieren.
+- Nach einer richtigen Antwort ertönt die originale akustische Rückmeldung. Die nächste Teilaufgabe folgt automatisch. Sobald alle Stationen gelöst sind öffnet sich die echte Ausgangstür. Der Spieler muss hindurchgehen; danach erscheint der personalisierte Code.
+- SOMA: zwei durch den exakten Solver erzeugte feste Teile; fünf freie Teile aufnehmen, drehen, mit Maus und Mausrad zum Raster bewegen. Eine grüne Vorschau zeigt korrektes Einrasten, Rot eine Überschneidung. Linksklick setzt gültig ein, Rechtsklick legt zurück.
+- Lernvideo: an der Wand starten, pausieren, ±10 Sekunden und ausschalten. Schabi-PC öffnet die definierte Webseite.
+- Für diese Desktop-Steuerung wird ein PC oder Laptop mit Maus, Tastatur und WebGL empfohlen (wie beim Optik-Labor).
 
-Brüche als Zähler/Nenner eingeben (z. B. 2/3). Bei entsprechenden Anweisungen müssen sie vollständig gekürzt sein. Rückmeldung und Tipp erlauben Lernen aus Fehlern.
+## Bruchlabor – Level 1
+1. Zehn verschiedene Brüche gemischt mit Kreis- und Rechteckmodellen zuordnen: Bruchkarte greifen und in den Steckplatz einsetzen.
+2. Brüche ordnen: drei Runden mit je fünf Karten; links kleinster Bruch, rechts grösster Bruch.
+3. Brüche kürzen: sechs Aufgaben über das 3D-Tastenfeld; vollständig kürzen.
+4. Brüche erweitern: sechs Aufgaben am Tastenfeld mit vorgegebenem Faktor oder Nenner.
+5. Bruchrechnen: sechs Additions- und Subtraktionsaufgaben.
+6. Eimerlabor: drei Bruchmengen exakt abmessen. Eimer wählen, Hahn, anderen Eimer oder Ablauf anklicken. Das Prüfgefäss akzeptiert nur die richtige Menge aus einem Eimer. Wasserstände und Umfüllanimationen sind räumlich modelliert.
+
+## Primzahlenlabor – Level 2
+Primzahlentafeln bis 100, Primfaktorzerlegung durch wiederholte Division, Teilbarkeitsfragen, ggT mit Verpackungsmodell, kgV am drehbaren Zahnradgetriebe und Anwendungsaufgaben mit Bruchrepetition. Alle Antworten im Raum über bedienbare Knöpfe und Tasten. Die mathematischen Inhalte bauen auf den Grundlagen des Bruchlabors auf.
 
 ## Anpassung durch die Lehrperson
 In `config.js` sind alle 30 Mathematiklevels und das gemeinsame Tutorial angelegt. Die Tutorial-Konfiguration wird für jede Kampagne als eigenes Objekt erzeugt. Pro verfügbarer Ebene:
@@ -54,7 +71,7 @@ Testcode für die Lehrperson: Spielername **Mathetest**, Level 2, Code **siehe A
 `node --input-type=module -e "import {token} from './core/crypto.js'; import {CAMPAIGNS} from './config.js'; console.log(token(CAMPAIGNS[0].levels[1],'Mathetest'))"`
 Dieser Testzugang dient der Erprobung, nicht der Weitergabe an Lernende.
 
-## Verifizierter Stand v0.1.0
+## Historische Tests v0.1.0 (vor Engine-Wechsel)
 - Automatisierter Chromium-Test: kompletter Durchlauf Level 1 (alle sechs Stationen), korrekte Codefreigabe und Übergang zu Level 2.
 - Level 2: falscher Zugangscode abgewiesen; richtiger Code akzeptiert; Primzahlentafel, Primfaktorbaum, Zahnradgetriebe und Verpackungsmaschine erfolgreich gelöst; Rechen- und Transferstation geöffnet.
 - Beide lokalen Videos in der 3D-Wandprojektion wiedergegeben.
@@ -64,9 +81,17 @@ Dieser Testzugang dient der Erprobung, nicht der Weitergabe an Lernende.
 Die drei ebenen Vierlinge (grünes T, gelbes L, oranges Z), der rote Dreiling, die zwei räumlich chiralen Vierlinge (Blau und Weiss) sowie der schwarze Eckvierling entsprechen dem Farbschema der Vorlage von Kallmeyer/Friedrich. Geometrien werden ausschliesslich durch echte Drehungen geändert, nie gespiegelt. Referenzfoto aller sieben Einzelteile: https://www.friedrich-verlag.de/shop/media/catalog/product/1/2/12062-4.jpg (Produkt 12062 / EAN 4250344920625).
 Alle Farben sind im Modul `core/soma-model.js` fest definiert. Es werden keine Produktfotos im Spiel verwendet.
 
-## Verifizierter Stand v0.2.0
+## Historische Tests v0.2.0 (vor Engine-Wechsel)
 - 200 zufällig erzeugte SOMA-Startstellungen auf Lösbarkeit getestet.
 - 90°-Drehungen, exakte 27-Zellen-Überdeckung, sieben unterschiedliche Formen, fixierte Teile und Kollisionsprüfung automatisiert getestet.
 - Alle früheren mathematischen Unit-Tests bestehen unverändert.
 - Browser-Test: vollständiger SOMA-Durchlauf in allen drei Kampagnen, jeweils eigener Level-1-Code; Kampagne 1 wechselt direkt ins Bruchlabor.
 - Zusätzlicher Browser-Test: Steuerung über Tastatur und Wiedergabe des lokalen Tutorialvideos auf der Projektionswand. Kein JavaScript-Fehler beobachtet.
+
+## v0.3.0
+- Originalsteuerung des Optik-Labors, direkte 3D-Aufgaben statt Stationsdialoge.
+- Exakte mathematische Tests inklusive Erreichbarkeit aller Bruch-Eimerziele und Mengenerhaltung beim Umfüllen.
+- Die noch geplanten 28 Mathematiklevels bleiben unverändert.
+- Browser-Praxistests: alle zehn Zuordnungen, drei Sortierrunden, sechs Kürzungs-, sechs Erweiterungs- und sechs Rechenaufgaben sowie alle drei Eimerrätsel über die 3D-Interaktionen abgeschlossen. Beim SOMA wurden alle fünf freien Teile mit den Greif-/Dreh-/Einrastbefehlen platziert und die Ausgangstür entriegelt. Die Kameraposition wurde im automatisierten Test gesetzt; die Spielersteuerung und das neue Spielgefühl sollten zusätzlich auf dem eigenen Schulgerät erprobt werden.
+- Separater Browser-Test: alle sechs Stationen des Primzahlenlabors über die tatsächlichen 3D-Tasten und Modelle gelöst, durch die geöffnete Tür gegangen und die Codeanzeige erreicht; keine JavaScript-Fehler im Test.
+- Der lokale MP4-Beamer wurde in Chromium gestartet; das Video lief auf der 3D-Projektionsfläche ohne Fehler.
