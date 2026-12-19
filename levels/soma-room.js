@@ -1,8 +1,9 @@
 import {T,V,box,material,panel,text} from '../core/stations3d.js';
+import {fresh} from '../core/run-variation.js';
 import {pieceMesh} from '../components/soma-geometry.js';
 import {PIECES,createSoma,normalize,dimensions,canPlace,place,remove,isSolved,SOMA_TARGETS} from '../core/soma-model.js';
 export function buildSoma(ctx,{center=[0,0],compact=false,figure='cube'}={}){
- const target=SOMA_TARGETS[figure],e=ctx.engine,state=createSoma(Math.random,target),s=.50,base=.045,dims=target.dims,origin=V(center[0]-(dims[0]-1)*s/2,s*.5+base,center[1]-(dims[2]-1)*s/2),root=e.levelRoot;
+ const target=SOMA_TARGETS[figure],e=ctx.engine,state=fresh(ctx,'soma-start-'+figure,()=>createSoma(Math.random,target),undefined,v=>JSON.stringify(Object.entries(v.initial).sort(([a],[b])=>a.localeCompare(b)))),s=Math.max(...target.dims)>4?.42:.50,base=.045,dims=target.dims,origin=V(center[0]-(dims[0]-1)*s/2,s*.5+base,center[1]-(dims[2]-1)*s/2),root=e.levelRoot;
  e.setMainTableVisible(false);
  // Flache, solide Bauplatte, mit neutralem Umriss des Würfels.
  const plate=box(dims[0]*s+.08,base,dims[2]*s+.08,material(0x385355),center[0],base/2,center[1]);plate.name='SOMA-Bauplatte';e.add(plate);

@@ -1,4 +1,5 @@
 import {T,V,box,material,panel,text} from '../core/stations3d.js';
+import {fresh,shuffle} from '../core/run-variation.js';
 import {TANGRAM_PARTS,FIGURES,area,fits,outline,shapeBounds} from '../core/tangram-model.js';
 const HEIGHT=.095,BOARD=.045,SCALE=.52;
 const centerOf=p=>p.reduce((a,b)=>[a[0]+b[0]/p.length,a[1]+b[1]/p.length],[0,0]);
@@ -8,6 +9,7 @@ function flatGeometry(poly,height){
 }
 export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
  const e=ctx.engine,def=FIGURES[figure],b=shapeBounds(def.polys),offset=[(b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2];
+ if(['cat','bird'].includes(figure))scale=Math.min(scale,2.75/Math.max(b.maxX-b.minX,b.maxZ-b.minZ));
  const polys=def.polys.map(p=>p.map(([x,z])=>[x-offset[0],z-offset[1]])),rim=outline(polys),placed=new Map(),pieces=[];let solved=false;
  const root=new T.Group();root.name='Bauplatte Tangram · '+def.name;root.position.set(center[0],0,center[1]);e.add(root);
  const width=(b.maxX-b.minX)*scale+.20,depth=(b.maxZ-b.minZ)*scale+.20;
@@ -36,6 +38,7 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
  const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(lines,3));root.add(new T.LineSegments(lineGeo,new T.LineBasicMaterial({color:0xeaf2cd,depthTest:true})));
  const marker=panel(root,Math.min(width,2.3),.20,0,BOARD+.009,depth/2+.13,(c,w,h)=>text(c,'TANGRAM · '+def.name,w/2,h/2,h*.60),'#233e45');marker.mesh.rotation.x=-Math.PI/2;marker.mesh.userData.ignoreRay=true;
  const row=depth/2+1.42,homes=[[-1.65,-row],[0,-row],[1.65,-row],[-1.6,row],[-.1,row],[1.4,row],[-1.55,row+1.05]];
+ const homeOrder=ctx.fresh&&scale<.40?fresh(ctx,'tangram-homes',()=>shuffle(homes)):homes;
  const toLocal=p=>[(p.x-center[0])/scale,(p.z-center[1])/scale];
  const isFlat=m=>Math.abs(V(0,1,0).applyQuaternion(m.quaternion).y)>1-1e-6;
  const worldPoly=(m,loc,pos=m.position)=>loc.map(([x,z])=>toLocal(V(x,0,z).applyQuaternion(m.quaternion).add(pos)));
@@ -58,7 +61,7 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
   const c=centerOf(part.poly),loc=part.poly.map(([x,z])=>[(x-c[0])*scale,(z-c[1])*scale]);
   const m=new T.Mesh(flatGeometry(loc,HEIGHT),material(part.color));m.userData.convexPrism={polygon:loc,height:HEIGHT};m.name='Tangramteil';m.userData.tangramPart=part.id;
   m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:0x273037,transparent:true,opacity:.6})));m.castShadow=true;m.receiveShadow=true;
-  const [x,z]=homes[i];m.position.set(center[0]+x,HEIGHT/2,center[1]+z);e.add(m);let mounted=false;
+  const [x,z]=homeOrder[i];m.position.set(center[0]+x,HEIGHT/2,center[1]+z);e.add(m);let mounted=false;
   e.register(m,{draggable:true,rotatable:true,solid:true,rotateOnlyHeld:true,rotationStep:45,boundsMesh:m,hoverHint:'Tangramteil aufnehmen · Q/E drehen, R/F oder T/G wenden',
    isMounted:()=>mounted,
    onGrab:()=>{if(solved||ctx.require?.('tangram')===false)return false;placed.delete(part.id);mounted=false;ctx.tangramProgress?.(placed.size);return true;},
@@ -82,5 +85,7 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
    }});
   pieces.push({id:part.id,mesh:m,loc,c,part});
  });
+ // Startdrehungen variieren ebenfalls, jedoch nur bei freier Position.
+ if(ctx.fresh){const turns=fresh(ctx,'tangram-turns',()=>pieces.map(()=>Math.floor(Math.random()*8)));for(let i=0;i<pieces.length;i++){const m=pieces[i].mesh;const q=new T.Quaternion().setFromAxisAngle(V(0,1,0),turns[i]*Math.PI/4);e.tryPose(m,m.position.clone(),q);}}
  return {figure,def,center,scale,offset,root,polys,rim,pieces,placed};
 }

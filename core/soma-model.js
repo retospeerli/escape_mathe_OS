@@ -29,7 +29,10 @@ export function voxelTarget(id,name,cells){
 const range=n=>Array.from({length:n},(_,i)=>i);
 export const SOMA_TARGETS={
  cube:voxelTarget('cube','Würfel',range(3).flatMap(y=>range(3).flatMap(x=>range(3).map(z=>[x,y,z])))),
- stairs:voxelTarget('stairs','Treppe',range(3).flatMap(y=>range(4-y).flatMap(x=>range(3).map(z=>[x,y,z]))))
+ stairs:voxelTarget('stairs','Treppe',range(3).flatMap(y=>range(4-y).flatMap(x=>range(3).map(z=>[x,y,z])))),
+ chair:voxelTarget('chair','Stuhl',range(3).flatMap(x=>range(3).flatMap(z=>range(z===0?5:2).map(y=>[x,y,z])))),
+ bathtub:voxelTarget('bathtub','Badewanne',range(5).flatMap(x=>range(3).flatMap(z=>range(z===1&&x>0&&x<4?1:2).map(y=>[x,y,z])))),
+ diamond:voxelTarget('diamond','Diamant',range(3).flatMap(x=>range(3).flatMap(z=>range(5-x-z).map(y=>[x,y,z]))))
 };
 const DEFAULT=SOMA_TARGETS.cube;
 export function maskOf(cells,target=DEFAULT){let mask=0;for(const c of cells){if(!c.every(Number.isInteger))return null;const index=target.index.get(key(c));if(index===undefined)return null;const bit=1<<index;if(mask&bit)return null;mask|=bit}return mask}

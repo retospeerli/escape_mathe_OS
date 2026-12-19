@@ -1,4 +1,6 @@
 import {T,V,box,material,panel,screen,button,text,later,stationFinish} from '../core/stations3d.js';
+import {fresh} from '../core/run-variation.js';
+import {jugTasks} from '../core/task-variation.js';
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 export const jugRounds=[{D:12,A:4,B:7,target:3},{D:8,A:3,B:5,target:4},{D:12,A:5,B:8,target:2}];
 export const fmt=(n,d)=>{const g=gcd(n,d)||1,a=n/g,b=d/g;return b===1?''+a:a+'/'+b;};
@@ -11,6 +13,7 @@ export function jugTransfer(values,caps,kind,src,dst){
  return result;
 }
 export function buildJugs(ctx,g){
+ const rounds=fresh(ctx,'f5',jugTasks,jugRounds);
  const e=ctx.engine,board=screen(g,3.65,.94,0,2.45,-.62),radius=.255;
  const title=g.children.find(n=>n.isMesh&&n.userData.noCollider&&Math.abs(n.position.y-2.55)<.01);if(title)title.position.y=3.08;
  let round=0,values=[0,0,0],visual=[0,0,0],busy=false,streamTime=0,flow=null,vessels=[],fillDwell=0,lastFill=-1;
@@ -26,12 +29,12 @@ export function buildJugs(ctx,g){
  panel(g,.80,.19,-1.38,1.99,-.68,(c,w,h)=>text(c,'WASSERHAHN',w/2,h/2,h*.52));
  panel(g,.68,.19,0,1.12,-.72,(c,w,h)=>text(c,'AUSGUSS',w/2,h/2,h*.55));
  const stream=new T.Mesh(new T.CylinderGeometry(.028,.042,1,12),waterMat.clone());stream.visible=false;stream.userData.noCollider=true;e.add(stream,{solid:false});
- const roundDef=()=>jugRounds[round],caps=()=>{const r=roundDef();return [r.A,r.B,r.D];};
+ const roundDef=()=>rounds[round],caps=()=>{const r=roundDef();return [r.A,r.B,r.D];};
  function draw(msg=''){
   const r=roundDef();board.render((c,w,h)=>{text(c,'Miss exakt '+fmt(r.target,r.D)+' l ab',w/2,h*.18,h*.20,'white','center',w*.96);
    text(c,'Gefäss am Hahn abstellen · zum Giessen kippen (R/F, T/G)',w/2,h*.47,h*.105,'#bedee1','center',w*.96);
    text(c,'Über den Ausguss entleeren · am Schluss Prüfgefäss prüfen',w/2,h*.64,h*.103,'#bedee1','center',w*.96);
-   text(c,msg||'Runde '+(round+1)+' / '+jugRounds.length,w/2,h*.85,h*.105,msg?'#f2c987':'#abd6df');});
+   text(c,msg||'Runde '+(round+1)+' / '+rounds.length,w/2,h*.85,h*.105,msg?'#f2c987':'#abd6df');});
  }
  function removeVessels(){for(const v of vessels){e.objects.delete(v.root);e.solids.delete(v.root);e.falling.delete(v.root);v.root.removeFromParent();v.root.traverse(o=>{o.geometry?.dispose();if(o.material&&o.material!==glass&&o.material!==steel&&o.material!==dark&&o.material!==waterMat){o.material.map?.dispose();o.material.dispose();}});}vessels=[];}
  function makeVessels(){
@@ -64,7 +67,7 @@ export function buildJugs(ctx,g){
  function check(){
   if(flow||busy||!values[2])return;
   if(values[2]!==roundDef().target){e.audio.play('error');draw('Noch nicht genau. Entleere das Prüfgefäss und versuche es erneut.');return;}
-  busy=true;if(round===jugRounds.length-1){stationFinish(ctx,'f5',board);return;}e.audio.play('confirm');draw('✓ Genau richtig!');
+  busy=true;if(round===rounds.length-1){stationFinish(ctx,'f5',board);return;}e.audio.play('confirm');draw('✓ Genau richtig!');
   later(ctx,()=>{round++;values=[0,0,0];visual=[0,0,0];busy=false;fillDwell=0;lastFill=-1;makeVessels();},1000);
  }
  button(e,g,1.25,1.55,-.52,1.02,.28,'Prüfen',check,{hint:'Erst die abgemessene Gesamtmenge im Prüfgefäss prüfen'});

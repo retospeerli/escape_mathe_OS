@@ -1,4 +1,4 @@
-# Escape the Maths · v0.5.0
+# Escape the Maths · v0.6.0
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -142,3 +142,18 @@ Alle Farben sind im Modul `core/soma-model.js` fest definiert. Es werden keine P
 - Tragbare Eimer, Wasserhahn, Ausguss, Kippen, sichtbarer Wasserstrahl und exakte ganzzahlige Bruchmengen im Modell.
 - 29 automatisierte Tests bestanden: 3 Tangram-Umrisse mit realen Festkörpern, austauschbare gleich grosse Dreiecke, SOMA-Würfel und -Treppe, vollständige statt einzelner Körper-/Flächenbewertung, exakte Eimer-Zustände bei tatsächlicher räumlicher Platzierung und Kippen.
 - Chromium/WebGL: Level 0, 1 und 2 geladen; Tutorialvideo tatsächlich abgespielt; zentrale Bauplatten und Wasserlabor gerendert, drei Eimer als greifbare, drehbare Festkörper geprüft; keine JavaScript-Fehler. Der vollständige manuelle Durchgang mit Maus wurde in dieser Version nicht auf dem Schulgerät geprüft.
+
+## v0.6.0 – Variable Aufgaben und experimentelles Bruchlabor
+
+Update-ZIP über v0.5.0 entpacken; die vorhandenen Video- und Three.js-Dateien bleiben unverändert. Username-/Vigenère-Codes unverändert.
+
+- Bei jedem neuen Spielstart werden sämtliche verfügbaren Mathematikstationen neu generiert. Die letzten Aufgabensätze pro Station und Raum werden lokal gespeichert, nicht mit dem Spielernamen verknüpft. Kleine Figurenpools wiederholen sich erst nach Ausschöpfung; einzelne Werte dürfen innerhalb neuer Aufgabenkombinationen wieder vorkommen.
+- Tutorial weiterhin für alle drei Escaperooms mit SOMA-Würfel (zwei wechselnde feste Teile), variablem Tangram, veränderlichen Zahlentafeln, Körper- und Flächenreihenfolgen, Kopfrechnung und MC.
+- SOMA-Ziele: Würfel, Treppe, Stuhl, Badewanne, Diamant. Jedes Ziel enthält genau 27 Rasterzellen. Aus den Nutzervorlagen sind Stuhl, Badewanne und Diamant als neutrale, geprüfte 3D-Umrisse aufgenommen; die SOMA-Farben bleiben unverändert. Tangram-Pool: Quadrat, Flügel, Stufenfigur, Katze und Vogel (die letzten zwei nach den hochgeladenen Tierfiguren). Weitere Figuren sind noch nicht modelliert.
+- Bruchlabor: zehn gemischte Kreis-/Rechteckmodelle, drei Sortierrunden, sechs Kürzungsaufgaben mit Flächen auf der Wandtafel, sechs Erweiterungen, sechs Kreisadditionsexperimente, drei Eimerrätsel, drei Sätze mit gleichwertigen Bruchkarten und vier Reagenzglasexperimente.
+- Gleichwertige Brüche: drei der sechs physischen Karten auswählen; erst wenn alle Plätze besetzt sind, wird ausgewertet. Falsche Karten können wieder herausgenommen werden. Drei bleiben übrig.
+- Kuchenblech: zwei beschriftete Kreissegmente aufnehmen, Q/E drehen und in beliebiger freier Rasterlage einrasten lassen; erst danach Bruchsumme vollständig gekürzt auf der Tafel eingeben.
+- Reagenzglas: Gefässe aufnehmen, mit Mausrad Abstand anpassen, R/F oder T/G zum Kippen. Giesse oberhalb der Öffnung. Die Skala zeigt den Anteil des Ganzen, farbige Volumenschichten steigen getrennt an. Bei Subtraktion das kleine Glas genau bis zum Rand füllen und den Rest eingeben. Die Animation visualisiert Volumen diskret anhand exakter Bruchwerte; kein vollwertiger Flüssigkeitsphysik-Simulator.
+- Das Eimerlabor bleibt ein unskaliertes Abmessrätsel mit Wasserhahn, Ausguss und Prüfgefäss.
+- Level 2: wechselnde Primzahlgruppen, Primfaktorzerlegungen, Teilbarkeit, ggT-Verpackung, kgV-Zahnradpaare und Transferaufgaben.
+- Noch spielbar: die drei Tutorials und die ersten zwei Mathematiklevels des Grundlagenlabors; weitere 28 Mathematiklevels bleiben geplant.

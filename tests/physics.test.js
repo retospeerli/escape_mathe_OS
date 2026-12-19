@@ -56,7 +56,7 @@ test('Bruchkarte ist solide, korrekt montiert und bleibt ohne Durchfallen in der
 });
 // Einfügefolge in einem echten Spielraum, mit den tatsächlichen Voxel-Meshes,
 // geprüften Drehungen sowie Snap- und Gravitationstest (ohne WebGL-Renderer).
-for(const figure of ['cube','stairs'])test('SOMA '+figure+': reale Teile kollidieren, alle fünf können physisch eingefügt werden und bleiben fest',()=>{
+for(const figure of ['cube','stairs','chair','bathtub','diamond'])test('SOMA '+figure+': reale Teile kollidieren, alle fünf können physisch eingefügt werden und bleiben fest',()=>{
  const e=engine();let won=false;const state=buildSoma({engine:e,updates:[],done:()=>{won=true;}},{figure});e.camera.position.set(7,1.7,7);
  const movable=[...e.objects.keys()].filter(o=>o.userData.part&&e.objects.get(o).draggable);
  assert.equal(movable.length,5);for(const obj of [...e.objects.keys()].filter(o=>o.userData.part))assert.ok(e.validObject(obj),obj.name+' kollidiert beim Start');
@@ -64,7 +64,7 @@ for(const figure of ['cube','stairs'])test('SOMA '+figure+': reale Teile kollidi
  // der Spieler sie beim Bauen oberhalb des Würfels an.
  const staged=new Set(movable);
  for(let i=0;i<movable.length;i++){const m=movable[i],o=e.objects.get(m),mounted=o.isMounted;o.isMounted=()=>staged.has(m)||mounted();assert.ok(e.tryPose(m,V(-5+i*2.2,2.65,3),new T.Quaternion()));}
- const dirs=[['Q',V(0,1,0)],['R',V(1,0,0)],['T',V(0,0,1)]],scale=.5,origin=V(-(state.target.dims[0]-1)*scale/2,scale/2+.045,-(state.target.dims[2]-1)*scale/2);
+ const dirs=[['Q',V(0,1,0)],['R',V(1,0,0)],['T',V(0,0,1)]],scale=Math.max(...state.target.dims)>4?.42:.50,origin=V(-(state.target.dims[0]-1)*scale/2,scale/2+.045,-(state.target.dims[2]-1)*scale/2);
  for(const {id,dir} of assemblyPath(state.assemblySolution,state.fixed)){
   const m=movable.find(m=>m.userData.part===id),p=PIECES.find(p=>p.id===id),cells=normalize(p.cells),goal=state.assemblySolution[id],o=e.objects.get(m);
   staged.delete(m);o.onGrab();e.held=m;
@@ -141,7 +141,7 @@ test('Tutorial: Zahlen, Körper und Flächen werden über die physische Halterun
 import {buildTangram} from '../levels/tangram-room.js';
 import {FIGURES,area,overlap,fits,TANGRAM_PARTS} from '../core/tangram-model.js';
 import {buildJugs,jugRounds,jugStep,jugTransfer} from '../levels/jugs-room.js';
-test('Tangram: drei echte 7-Teil-Umrisse, freie geometrische Belegung statt Teil-ID',()=>{
+test('Tangram: echte 7-Teil-Umrisse, freie geometrische Belegung statt Teil-ID',()=>{
  for(const f of Object.values(FIGURES)){
   assert.equal(f.polys.reduce((sum,p)=>sum+area(p),0),16);
   for(let i=0;i<7;i++){assert.equal(area(f.polys[i]),area(TANGRAM_PARTS[i].poly));assert.ok(fits(f.polys[i],f.polys,f.polys.filter((_,j)=>i!==j)));}
@@ -231,4 +231,67 @@ test('Bruch- und Primzahlenlabor: zentrale Bauplatten und Tische ohne Kollision 
   else{buildTangram(ctx,{figure:'step',center:[-2.4,0]});buildSoma(ctx,{figure:'stairs',center:[2.15,0],compact:true});}
   for(const [obj,o] of e.objects)if(o.draggable)assert.ok(e.validObject(obj),'Level '+n+' '+obj.name);
  }
+});
+import {buildCake,buildLiquid} from '../levels/fraction-experiments.js';
+import {freshFactory} from '../core/run-variation.js';
+import {SOMA_TARGETS} from '../core/soma-model.js';
+test('Kuchenblech: zwei reale Kreissegmente ohne Überlappung einrasten, erst danach die Summe prüfen',()=>{
+ const e=engine(),g=table(e,0,0,0,'Kuchen'),sounds=[],completed=[];e.audio.play=x=>sounds.push(x);let query;
+ const ctx={engine:e,updates:[],done:x=>completed.push(x),timers:new Set(),active:false,feedback(){},askText:(title,q,check)=>query=check,fresh:(k,make)=>k==='f4'?[{D:8,a:2,b:2}]:make()};
+ e.camera.position.set(0,1.7,2.2);
+ const lab=buildCake(ctx,g),r=lab.rounds[0],a=lab.pieces[0],b=lab.pieces[1],dest=lab.center(),q=new T.Quaternion();
+ for(const p of lab.pieces)assert.ok(e.validObject(p.mesh));
+ const place=(p,rot)=>{const o=e.objects.get(p.mesh);o.onGrab();e.held=p.mesh;assert.ok(e.tryPose(p.mesh,dest.clone().add(V(0,.35,0)),rot));const found=o.onHeldPlace();e.held=null;return found;};
+ assert.equal(place(a,q),true);assert.equal(lab.placed.size,1);assert.equal(place(b,q),undefined);assert.equal(lab.placed.size,1);assert.ok(!sounds.includes('confirm'));
+ assert.equal(place(b,new T.Quaternion().setFromAxisAngle(V(0,1,0),-Math.PI/2)),true);assert.equal(lab.placed.size,2);
+ assert.ok(e.validObject(a.mesh));assert.ok(e.validObject(b.mesh));
+ e.objects.get(lab.board.mesh).onClick();assert.equal(query('4/8'),false);assert.equal(query('1/2'),true);assert.deepEqual(completed,['f4']);
+});
+for(const sub of [false,true])test('Flüssigkeit: '+(sub?'Subtraktion mit Rest':'Addition mit zwei Farbschichten')+' per physischem Kippen',()=>{
+ const e=engine(),g=table(e,0,0,0,'Glas'),completed=[];let query;
+ const ctx={engine:e,updates:[],done:x=>completed.push(x),timers:new Set(),active:false,feedback(){},askText:(title,q,check)=>query=check,fresh:(k,make)=>k==='f7'?[{D:4,a:sub?3:1,b:1,sub}]:make()};
+ const lab=buildLiquid(ctx,g),dst=lab.vessels.at(-1),tilt=new T.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
+ e.camera.position.set(0,1.7,3);for(const v of lab.vessels)assert.ok(e.validObject(v.root),v.root.name);
+ for(const v of lab.vessels.slice(0,-1)){
+  const initial=v.root.position.clone(),q=v.root.quaternion.clone(),open=lab.opening(dst);
+  // physisch oberhalb der Öffnung: tiefster Rand des gekippten Quellgefässes
+  const pos=V(open.x,open.y+v.r+.13,open.z-v.height);
+  assert.ok(e.tryPose(v.root,pos,tilt),'kippen '+v.root.name);e.held=v.root;
+  for(let i=0;i<60;i++)lab.update(.04);
+  e.held=null;assert.ok(e.tryPose(v.root,initial,q));assert.equal(lab.flow,null);
+ }
+ assert.equal(dst.layers.reduce((s,v)=>s+v.n,0),sub?1:2);
+ if(sub)assert.equal(lab.vessels[0].layers[0].n,2);
+ else assert.equal(new Set(dst.layers.map(l=>l.c)).size,2);
+ e.objects.get(lab.board.mesh).onClick();assert.equal(query('2/4'),false);assert.equal(query('1/2'),true);assert.deepEqual(completed,['f7']);
+});
+test('Wechselnde Spielstarts: alle bewegten Objekte in Tutorial und Laboren kollisionsfrei',()=>{
+ const fresh=freshFactory('test',null);
+ for(let i=0;i<12;i++){
+  for(const mode of ['tutorial','fractions','primes']){
+   const e=engine(),ctx={engine:e,updates:[],done(){},require:()=>true,timers:new Set(),active:false,feedback(){},fresh,askText(){}};
+   if(mode==='tutorial')buildTutorial(ctx);
+   else if(mode==='fractions'){buildFractions(ctx);buildTangram(ctx,{figure:['cat','bird','square','wing','step'][i%5]});}
+   else{buildPrimes(ctx);buildTangram(ctx,{figure:['cat','bird','square','wing','step'][i%5],center:[-2.4,0]});buildSoma(ctx,{figure:Object.keys(SOMA_TARGETS)[i%5],center:[2.15,0],compact:true});}
+   e.camera.position.set(0,1.7,4.4);
+   for(const [obj,opt] of e.objects)if(opt.draggable)assert.ok(e.validObject(obj),mode+' '+i+' '+obj.name);
+  }
+ }
+});
+test('Gleichwertige Brüche: drei physische Tafeln, drei Distraktoren, Auswertung erst vollständig',()=>{
+ const e=engine(),sounds=[],completed=[];e.audio.play=x=>sounds.push(x);
+ const task={target:[1,2],cards:[[1,3],[2,4],[1,2],[3,8],[4,8],[3,5]]};
+ const ctx={engine:e,updates:[],done:x=>completed.push(x),timers:new Set(),active:false,feedback(){},fresh:(key,make)=>key==='f6'?[task]:make()};
+ const eq=buildFractions(ctx).equal,g=eq.board.mesh.parent;
+ function put(c,k){
+  const obj=c.group,opt=e.objects.get(obj);opt.onGrab();e.held=obj;
+  const pt=g.localToWorld(V((k-1)*.75,1.68,-.45));e.camera.position.copy(g.localToWorld(V((k-1)*.75,1.70,1.75)));
+  const direction=pt.clone().sub(e.camera.position).normalize();e.yaw=Math.atan2(-direction.x,-direction.z);e.pitch=Math.asin(direction.y);e.applyView();
+  if(opt.onHeldPlace()!==true){e.moveHeld();assert.equal(opt.onHeldPlace(),true);}
+  e.held=null;
+ }
+ put(eq.cards[0],0);put(eq.cards[1],1);assert.ok(!sounds.includes('error'));assert.equal(completed.length,0);
+ put(eq.cards[2],2);assert.ok(sounds.includes('error'));assert.equal(completed.length,0);
+ const wrong=eq.cards[0];e.objects.get(wrong.group).onGrab();assert.ok(wrong.reset());
+ put(eq.cards[4],0);assert.deepEqual(completed,['f6']);
 });

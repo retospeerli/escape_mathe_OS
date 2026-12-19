@@ -90,4 +90,4 @@ export function keypad(ctx,g,id,tasks,{fractionMode=true,title='Antwort'}={}){
  const keys=['1','2','3','4','5','6','7','8','9','0','C','⌫',...(fractionMode?['/']:[]),'✓'];
  keys.forEach((k,j)=>button(e,g,-1.52+(j%7)*.505,1.28-Math.floor(j/7)*.29,.13,.45,.26,k,()=>input(k),{hint:'Taste '+k,color:k==='✓'?'#b9f1cb':'#e6ece8'}));draw();
 }
-export function shuffle(a){return [...a].sort(()=>Math.random()-.5);}
+export {shuffle} from './run-variation.js';

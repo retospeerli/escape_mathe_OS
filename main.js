@@ -1,3 +1,6 @@
+import {freshFactory,pick} from './core/run-variation.js';
+import {FIGURES} from './core/tangram-model.js';
+import {SOMA_TARGETS} from './core/soma-model.js';
 import {CAMPAIGNS} from './config.js';
 import {clean,token} from './core/crypto.js';
 import {LabEngine,THREE as T} from './core/lab-engine.js';
@@ -6,7 +9,7 @@ import {buildFractions,names as fractions} from './levels/fractions-room.js';
 import {buildPrimes,names as primes} from './levels/primes-room.js';
 import {buildSoma} from './levels/soma-room.js';
 import {buildTangram} from './levels/tangram-room.js';
-import {buildTutorial,tutorialSteps,searchResearch} from './levels/tutorial-room.js';
+import {buildTutorial,tutorialSteps,searchResearch,RESEARCH} from './levels/tutorial-room.js';
 const $=id=>document.getElementById(id),modal=$('modal'),body=$('modalBody');
 let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,video=null,videoTexture=null,toastTimer;
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
@@ -26,10 +29,10 @@ function start(i){
  try{
   if(!engine)engine=new LabEngine($('world'),{onWin:win,onTask:(step,msg)=>toast(msg)});
   engine.resetRoom();engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
-  const tutorial=i===-1,puzzles=tutorial?[]:level.puzzles||[{id:'soma'}],mathNames=i===0?fractions:primes,
+  const fresh=freshFactory(campaign+':'+i),tutorial=i===-1,puzzles=tutorial?[]:(level.puzzles||[{id:'soma'}]).map(p=>{const figure=fresh(p.id+'-figure',()=>pick(p.id==='soma'?['stairs','chair','bathtub','diamond']:['square','wing','step','cat','bird']));return {...p,figure,label:(p.id==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}),mathNames=i===0?fractions:primes,
         names=tutorial?tutorialSteps.map(s=>s.name):[...mathNames,...puzzles.map(p=>p.id==='soma'?'SOMA · '+(p.label||'Würfel'):'Tangram · '+(p.label||'Bauplatte'))],
         ids=tutorial?tutorialSteps.map(s=>s.id):[...mathNames.map((_,j)=>(i===0?'f':'p')+j),...puzzles.map(p=>p.id)];
-  ctx={engine,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
+  ctx={engine,fresh,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
    current(){return ids.find(id=>!this.completed.has(id));},
    require(id){if(!tutorial)return true;if(this.completed.has(id))return false;if(this.current()===id)return true;toast('Zuerst: '+names[ids.indexOf(this.current())]);return false;},
    somaProgress(n){this.somaCount=n;updateTask();},
@@ -50,7 +53,7 @@ function updateTask(){
  if(!ctx?.tutorial){block.hidden=true;return;}
  const id=ctx.current(),step=tutorialSteps.find(s=>s.id===id);block.hidden=false;
  $('tutorialTaskTitle').textContent=step?'Aufgabe '+(ctx.completed.size+1)+' / '+ctx.ids.length+' · '+step.name:'Tutorial abgeschlossen';
- $('tutorialTaskText').textContent=step?step.instruction+(id==='soma'?' ('+ctx.somaCount+' / 7 Teile eingesetzt)':id==='tangram'?' ('+ctx.tangramCount+' / 7 Teile eingesetzt)':''):'Gehe durch die offene Ausgangstür.';
+ $('tutorialTaskText').textContent=step?(id==='pc'?step.instruction.replace('Würfel',ctx.researchTarget.title):step.instruction)+(id==='soma'?' ('+ctx.somaCount+' / 7 Teile eingesetzt)':id==='tangram'?' ('+ctx.tangramCount+' / 7 Teile eingesetzt)':''):'Gehe durch die offene Ausgangstür.';
 }
 function update(){
  $('progress').textContent=ctx.completed.size+' / '+ctx.ids.length+' gelöst';
@@ -64,7 +67,7 @@ function askText(title,question,check){
  show(title,'DEINE ANTWORT');
  body.append(el('p',question,'large-question'));
  const form=el('form','', 'tutorial-answer'),input=document.createElement('input'),status=el('p','','feedback bad');
- input.type='text';input.inputMode='numeric';input.autocomplete='off';input.placeholder='Ergebnis eingeben';input.required=true;input.setAttribute('aria-label','Deine Antwort');
+ input.type='text';input.inputMode=question.includes('/')||question.includes('Bruch')?'text':'numeric';input.autocomplete='off';input.placeholder='Ergebnis eingeben';input.required=true;input.setAttribute('aria-label','Deine Antwort');
  const submit=el('button','Prüfen','primary');submit.type='submit';form.append(input,submit);body.append(form,status);
  form.onsubmit=ev=>{ev.preventDefault();engine.audio.unlock();if(check(input.value)){modal.close();}else{engine.audio.play('error');status.textContent='Noch nicht richtig. Versuche es erneut.';input.select();}};
  input.focus();
@@ -72,16 +75,17 @@ function askText(title,question,check){
 function tutorialPC(){
  if(!ctx.completed.has('pc')&&!ctx.require('pc'))return;
  show('PC-Recherche','MATHE-LEXIKON');
- body.append(el('p','Suche nach «Würfel», um im Mathe-Lexikon Informationen zu finden.'));
+ const target=ctx.researchTarget||RESEARCH[0];
+ body.append(el('p','Suche nach «'+target.title+'», um im Mathe-Lexikon Informationen zu finden.'));
  const form=el('form','','tutorial-answer'),input=document.createElement('input'),submit=el('button','Suchen','primary'),results=el('div','','research-results');
  input.type='search';input.placeholder='Suchbegriff eingeben';input.required=true;input.autocomplete='off';input.setAttribute('aria-label','Suchbegriff');submit.type='submit';form.append(input,submit);
  const back=btn('Zurück ins Labor',()=>modal.close());
  body.append(form,results,back);
  form.onsubmit=ev=>{
   ev.preventDefault();engine.audio.unlock();const found=searchResearch(input.value);results.replaceChildren();
-  if(!found.length){results.append(el('p','Kein Treffer. Versuche es mit «Würfel».','note'));engine.audio.play('error');return;}
+  if(!found.length){results.append(el('p','Kein Treffer. Versuche es mit «'+target.title+'».','note'));engine.audio.play('error');return;}
   found.forEach(item=>{const card=el('article','','panel');card.append(el('h3',item.title),el('p',item.body));results.append(card);});
-  if(found.some(x=>x.id==='cube')&&!ctx.completed.has('pc')){
+  if(found.some(x=>x.id===target.id)&&!ctx.completed.has('pc')){
    ctx.done('pc');results.append(el('p','✓ Recherche erfolgreich. Kehre ins Labor zurück.','feedback'));
   }
  };

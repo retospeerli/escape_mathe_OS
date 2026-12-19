@@ -1,5 +1,6 @@
 // Ein gemeinsames Gameplay-Tutorial in allen drei Escaperooms.
 import {T,V,box,material,table,screen,panel,button,text} from '../core/stations3d.js';
+import {fresh,rand,shuffle,pick} from '../core/run-variation.js';
 import {buildSoma} from './soma-room.js';
 import {buildTangram} from './tangram-room.js';
 
@@ -107,7 +108,7 @@ function numbersStation(ctx){
   }
   return true;
  }
- TUTORIAL_NUMBERS.forEach((n,i)=>cards.push(plaque(ctx,g,{id:n,label:numberLabel(n),x:xs[i],width:.80,height:.40,
+ fresh(ctx,'tutorial-numbers',()=>shuffle([...new Set(Array.from({length:20},()=>rand(1000000,9999999)))].slice(0,5)),TUTORIAL_NUMBERS).forEach((n,i)=>cards.push(plaque(ctx,g,{id:n,label:numberLabel(n),x:xs[i],width:.80,height:.40,
   active:()=>allowed(ctx,'numbers'),grab(c){const i=assigned.indexOf(c);if(i>=0)assigned[i]=null;draw();},place:placeCard})));
  return {g,cards,assigned,slots};
 }
@@ -132,7 +133,7 @@ function makeBody(kind,color){
 function bodiesStation(ctx){
  const e=ctx.engine,g=table(e,-6.25,-2.65,Math.PI/2,'KÖRPER BENENNEN',5.9),xs=xsFor(6,.92),done=new Set(),bodies=[],assigned=Array(6).fill(null);let locked=false;
  const heading=screen(g,5.55,.44,0,2.15,-.55);
- const order=[2,4,0,5,1,3],names=order.map(j=>TUTORIAL_BODIES[j]);
+ const names=fresh(ctx,'tutorial-body-labels',()=>shuffle(TUTORIAL_BODIES),[2,4,0,5,1,3].map(j=>TUTORIAL_BODIES[j]));
  const labels=names.map((spec,i)=>{
   const x=xs[i],pad=box(.79,.047,.64,material(0x52737c),x,.825,-.30);g.add(pad);
   return screen(g,.81,.36,x,1.63,-.65,(c,w,h)=>labelText(c,w,h,spec.name,'#eaf4f5'));
@@ -145,7 +146,7 @@ function bodiesStation(ctx){
   const way=(x,y,z)=>g.localToWorld(V(x,y,z)).add(offset);
   return e.snapPath(root,[way(a.x,2.05,.17),way(xs[k],2.05,.17),way(xs[k],2.05,-.30),dest.clone().add(offset)]);
  }
- TUTORIAL_BODIES.forEach((spec,i)=>{
+ fresh(ctx,'tutorial-bodies',()=>shuffle(TUTORIAL_BODIES),TUTORIAL_BODIES).forEach((spec,i)=>{
   const m=makeBody(spec.id,spec.color);m.name='Geometrischer Körper';m.userData.tutorialBody=spec.id;
   const b=new T.Box3().setFromObject(m);m.position.set(xs[i],.803-b.min.y,.51);g.add(m);g.updateMatrixWorld(true);e.levelRoot.attach(m);
   let mounted=false;
@@ -193,11 +194,11 @@ export function drawShape(c,w,h,id){
 function shapesStation(ctx){
  const g=table(ctx.engine,6.25,-2.65,-Math.PI/2,'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[],assigned=Array(7).fill(null);let locked=false;
  const heading=screen(g,5.98,.40,0,2.86,-.55);
- const order=[4,1,3,0,6,2,5],shapes=order.map(i=>TUTORIAL_SHAPES[i]);
+ const shapes=fresh(ctx,'tutorial-shape-models',()=>shuffle(TUTORIAL_SHAPES),[4,1,3,0,6,2,5].map(i=>TUTORIAL_SHAPES[i]));
  shapes.forEach((spec,i)=>screen(g,.77,.60,xs[i],1.98,-.53,(c,w,h)=>drawShape(c,w,h,spec.id)));
  const slots=shapes.map((s,i)=>screen(g,.77,.44,xs[i],1.42,-.53,(c,w,h)=>text(c,'Name hier',w/2,h/2,h*.21,'#a4bec7')));
  const draw=()=>countLine(heading,'Greife die Namen und ordne sie den Flächen zu',done.size,7);draw();
- TUTORIAL_SHAPES.forEach((spec,i)=>cards.push(plaque(ctx,g,{id:spec.id,label:spec.label,x:xs[i],width:.76,height:.42,
+ fresh(ctx,'tutorial-shape-labels',()=>shuffle(TUTORIAL_SHAPES),TUTORIAL_SHAPES).forEach((spec,i)=>cards.push(plaque(ctx,g,{id:spec.id,label:spec.label,x:xs[i],width:.76,height:.42,
   active:()=>!locked&&allowed(ctx,'shapes'),grab(c){const old=assigned.indexOf(c);if(old>=0)assigned[old]=null;done.delete(c.id);draw();},place(c){
    const k=targetIndex(e,g,xs,{y:1.56,dy:.46,dx:.39});
    if(k<0)return undefined;
@@ -211,11 +212,12 @@ function shapesStation(ctx){
  return {g,cards,shapes,done,slots,assigned};
 }
 function chalk(ctx,g){
+ const task=fresh(ctx,'tutorial-mental',()=>{const a=rand(23,98),b=rand(13,55),minus=a>b&&Math.random()<.5;return {question:a+(minus?' − ':' + ')+b,answer:minus?a-b:a+b}},MENTAL);
  const e=ctx.engine,p=screen(g,4.95,1.8,0,1.92,-.55),paint=result=>p.render((c,w,h)=>{
   c.fillStyle='#193a33';c.fillRect(0,0,w,h);
   c.fillStyle='#dae4d9';c.font='italic '+(h*.12)+'px "Segoe Print", "Comic Sans MS", cursive';c.textAlign='center';c.textBaseline='middle';c.fillText('Kopfrechnen',w/2,h*.18);
   c.font='italic bold '+(h*.29)+'px "Segoe Print", "Comic Sans MS", cursive';c.strokeStyle='#f0f1dd';c.lineWidth=1.5;c.fillStyle='#e8ebd8';
-  c.fillText(MENTAL.question+' = '+(result??'___'),w/2,h*.54,w*.94);
+  c.fillText(task.question+' = '+(result??'___'),w/2,h*.54,w*.94);
   // Feine, unregelmässige Kreidespuren statt digitaler Ergebnisanzeige.
   c.globalAlpha=.22;for(let i=0;i<210;i++){let x=(i*73.29)%w,y=30+(i*43.7)%(h-60);c.fillStyle='#e7ead7';c.fillRect(x,y,1.2,1.2);}c.globalAlpha=1;
   text(c,result===null?'Klicke auf die Tafel und tippe deine Antwort.':'✓ Richtig gerechnet',w/2,h*.88,h*.075,result===null?'#c5d7d0':okColor);
@@ -223,19 +225,20 @@ function chalk(ctx,g){
  paint(null);
  e.register(p.mesh,{interactive:true,solid:false,hoverHint:'Kopfrechnung eingeben',onClick:()=>{
   if(!allowed(ctx,'mental')||ctx.completed?.has('mental'))return;
-  ctx.askText('Kopfrechnen',MENTAL.question+' = ?',value=>{
-   if(!/^\s*\d+\s*$/.test(value)||Number(value)!==MENTAL.answer)return false;
-   paint(MENTAL.answer);ctx.done('mental');return true;
+  ctx.askText('Kopfrechnen',task.question+' = ?',value=>{
+   if(!/^\s*\d+\s*$/.test(value)||Number(value)!==task.answer)return false;
+   paint(task.answer);ctx.done('mental');return true;
   });
  }});
  return {p,paint};
 }
 function mc(ctx,g){
- const e=ctx.engine,p=screen(g,4.30,1.05,0,2.11,-.55,(c,w,h)=>{text(c,'MULTIPLE CHOICE',w/2,h*.18,h*.135,'#b4d9dc');text(c,MULTIPLE_CHOICE.question,w/2,h*.66,h*.21,'#fff','center',w*.96);});
+ const task=fresh(ctx,'tutorial-mc',()=>{const d=pick([2,3,4,5,9,10]),a=d*rand(4,18),opts=shuffle([a,a+1,a+d+1]);return {question:'Welche Zahl ist durch '+d+' teilbar?',options:opts.map(String),answer:opts.indexOf(a)}},MULTIPLE_CHOICE);
+ const e=ctx.engine,p=screen(g,4.30,1.05,0,2.11,-.55,(c,w,h)=>{text(c,'MULTIPLE CHOICE',w/2,h*.18,h*.135,'#b4d9dc');text(c,task.question,w/2,h*.66,h*.21,'#fff','center',w*.96);});
  let done=false;
- const buttons=MULTIPLE_CHOICE.options.map((label,i)=>button(e,g,-1.35+i*1.35,1.29,.06,1.22,.51,label,()=>{
+ const buttons=task.options.map((label,i)=>button(e,g,-1.35+i*1.35,1.29,.06,1.22,.51,label,()=>{
   if(done||!allowed(ctx,'mc'))return;
-  if(i!==MULTIPLE_CHOICE.answer){e.audio.play('error');ctx.feedback('Nicht richtig. Versuche es erneut.');return;}
+  if(i!==task.answer){e.audio.play('error');ctx.feedback('Nicht richtig. Versuche es erneut.');return;}
   done=true;buttons[i].set('✓ '+label,'#b4efcf','#194f34');ctx.done('mc');
  },{hint:'Antwort '+label}));
  return {p,buttons};
@@ -247,7 +250,7 @@ export function buildTutorial(ctx){
  const numbers=numbersStation(ctx),bodies=bodiesStation(ctx),shapes=shapesStation(ctx);
  const mental=chalk(ctx,table(ctx.engine,6.25,3.65,-Math.PI/2,'',5.20));
  const multiple=mc(ctx,table(ctx.engine,-4.40,-7,0,'',4.65));
- const tangram=buildTangram(ctx,{figure:'square',center:[-2.4,0]});
+ const tangram=buildTangram(ctx,{figure:fresh(ctx,'tangram-figure',()=>pick(['square','cat','bird']), 'square'),center:[-2.4,0]});
  const soma=buildSoma(ctx,{center:[2.15,0],compact:true});
  // First look toward the video, but outside interaction range: walk there.
  const e=ctx.engine;e.camera.position.set(0,1.7,4.35);e.yaw=Math.PI;e.pitch=.02;e.applyView();

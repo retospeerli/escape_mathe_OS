@@ -1138,7 +1138,7 @@ export class LabEngine {
     this.crosshair?.classList.remove('hand','holding','distant');this.setReachHint();
   }
   drop(obj,o) {
-    if(!o||!this.withinReach(obj)||this.isRotating(obj))return false;
+    if(!o||!this.withinReach(obj)||this.isRotating(obj)||o.canDrop?.(obj,this)===false)return false;
     // Kein Versetzen beim Loslassen: ab hier nur Schwerkraft und Kollisionen.
     const b=this.bounds(obj);
     const overTable=this.tableSurfaces().some(f=>b.max.x>f.min.x&&b.min.x<f.max.x&&b.max.z>f.min.z&&b.min.z<f.max.z);
@@ -1170,6 +1170,7 @@ export class LabEngine {
     const o=this.objects.get(obj);
     if(this.state!=='playing'||!o?.rotatable||!this.withinReach(obj)||this.isRotating(obj)||this.falling.has(obj)||(o.rotateOnlyHeld&&this.held!==obj))return false;
     // Auch ältere Aufrufer von 'away' verwenden jetzt eine feste Raumachse.
+    if(o.canRotate?.(obj,this)===false)return false;
     if(mode==='away')mode='F';
     if(o.onTurnCommand)return !!o.onTurnCommand(mode,obj,this);
     // Movable lamps are one rigid carry group; only their head is articulated.

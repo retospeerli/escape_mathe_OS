@@ -18,7 +18,9 @@ const copy=p=>p.map(q=>[...q]);
 export const FIGURES={
  square:{name:'Quadrat',polys:initial.map(copy)},
  wing:{name:'Flügel',polys:initial.map((p,i)=>i===0?[[0,0],[0,4],[-2,2]]:copy(p)).map(ccw)},
- step:{name:'Stufenfigur',polys:initial.map((p,i)=>i===2?[[0,0],[2,0],[2,-2]]:copy(p)).map(ccw)}
+ step:{name:'Stufenfigur',polys:initial.map((p,i)=>i===2?[[0,0],[2,0],[2,-2]]:copy(p)).map(ccw)},
+ cat:{name:'Katze',polys:[[[2,7],[2,3],[0,5]],[[2,7],[4,5],[2,3]],[[4,7],[4,5],[2,7]],[[1,0],[1,2],[2,1]],[[1,2],[2,3],[3,2],[2,1]],[[2,1],[3,2],[3,0]],[[7,6],[5,6],[4,7],[6,7]]].map(ccw)},
+ bird:{name:'Vogel',polys:[[[2,5],[2,9],[4,7]],[[4,9],[6,7],[4,5]],[[2,2],[2,0],[0,2]],[[4,7],[4,5],[3,6]],[[2,5],[3,6],[4,5],[3,4]],[[3,2],[2,1],[2,3]],[[3,2],[3,4],[2,5],[2,3]]].map(ccw)}
 };
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 export function intersection(subject,clip){
