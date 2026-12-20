@@ -763,6 +763,8 @@ export class LabEngine {
       return;
     }
     this.lockPending=true;
+    const attempt=(this.lockAttempt||0)+1;this.lockAttempt=attempt;
+    setTimeout(()=>{if(this.lockPending&&this.lockAttempt===attempt&&!this.locked)this.captureFailed();},1200);
     if(this.captureHint)this.captureHint.textContent='Ins Labor klicken, um die Maussteuerung zu aktivieren.';
     try {
       const result=this.canvas.requestPointerLock();
@@ -789,23 +791,45 @@ export class LabEngine {
     const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar(WALK_SPEED*dt);
     const pos=this.camera.position, before=pos.clone(), edge=this.roomHalf-.14-PLAYER_RADIUS;
     const physical=this.obstacles(null,{player:false,walking:true}).filter(b=>b.min.y<EYE+.10&&b.max.y>.03);
-    // Auch die Spielerfigur kann Festkörper nicht durchqueren.
-    const blocked=(x,z)=>{
-      // Runder Spielerkörper gegen sichtbare Tischgrundrisse: keine unsichtbaren Eckquader.
-      if([...(this.mainTable.visible?[this.mainTableBounds()]:[]),...this.furniture,...physical].some(b=>{
-        const dx=x-clamp(x,b.min.x,b.max.x),dz=z-clamp(z,b.min.z,b.max.z);
-        return dx*dx+dz*dz<PLAYER_RADIUS*PLAYER_RADIUS;
-      }))return true;
-      const gateHalf=DOOR_W/2-.12-PLAYER_RADIUS;
-      if(z < -edge && (!this.doorOpen||Math.abs(x)>gateHalf))return true;
-      // Geschlossenes Türblatt steht vor der Wand; der Spieler darf es nicht durchlaufen.
-      if(!this.doorOpen&&Math.abs(x)<DOOR_W/2+PLAYER_RADIUS&&z<DOOR_Z+this.doorShiftZ+.18+.11+PLAYER_RADIUS)return true;
-      return false;
+    // Feste Körper bleiben Hindernisse. Bestehende Kontaktfehler dürfen
+    // sich aber lösen: nur aus der Überlappung heraus, niemals tiefer hinein.
+    const boxes=[...(this.mainTable.visible?[this.mainTableBounds()]:[]),...this.furniture,...physical];
+    const solidBoxes=new Set(physical);
+    const clearance=(x,z,b)=>{
+      const dx=Math.max(b.min.x-x,0,x-b.max.x),dz=Math.max(b.min.z-z,0,z-b.max.z);
+      return dx||dz?(solidBoxes.has(b)?Math.max(dx,dz):Math.hypot(dx,dz))-PLAYER_RADIUS:
+        -Math.min(x-b.min.x,b.max.x-x,z-b.min.z,b.max.z-z)-PLAYER_RADIUS;
     };
+    const gateBlocked=(x,z)=>{
+      const gateHalf=DOOR_W/2-.12-PLAYER_RADIUS;
+      return z < -edge && (!this.doorOpen||Math.abs(x)>gateHalf)||
+        !this.doorOpen&&Math.abs(x)<DOOR_W/2+PLAYER_RADIUS&&z<DOOR_Z+this.doorShiftZ+.18+.11+PLAYER_RADIUS;
+    };
+    const canStep=(x,z,fromX,fromZ)=>!gateBlocked(x,z)&&boxes.every(b=>{
+      const c=clearance(x,z,b);return c>=-CONTACT_EPS||c>=clearance(fromX,fromZ,b)-CONTACT_EPS;
+    });
+    const zMin=this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge;
     const x=clamp(pos.x+step.x,-edge,edge);
-    if(!blocked(x,pos.z))pos.x=x;
-    const z=clamp(pos.z+step.z,this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge,edge);
-    if(!blocked(pos.x,z))pos.z=z;
+    if(canStep(x,pos.z,pos.x,pos.z))pos.x=x;
+    const z=clamp(pos.z+step.z,zMin,edge);
+    if(canStep(pos.x,z,pos.x,pos.z))pos.z=z;
+    // Falls mehrere bereits überlappende Teile den Spieler einklemmen:
+    // zur nächsten freien Stelle ausweichen, ohne neue Körper zu durchqueren.
+    if(pos.distanceToSquared(before)<1e-10&&boxes.some(b=>clearance(pos.x,pos.z,b)<-CONTACT_EPS)){
+      const initial=boxes.filter(b=>clearance(pos.x,pos.z,b)<-CONTACT_EPS);
+      const others=boxes.filter(b=>!initial.includes(b));
+      search:for(let radius=.05;radius<=1.8;radius+=.05)candidate:for(let i=0;i<16;i++){
+        const angle=Math.atan2(step.z,step.x)+i*Math.PI/8;
+        const nx=pos.x+radius*Math.cos(angle),nz=pos.z+radius*Math.sin(angle);
+        if(nx< -edge||nx>edge||nz<zMin||nz>edge||gateBlocked(nx,nz)||boxes.some(b=>clearance(nx,nz,b)<-CONTACT_EPS))continue;
+        const count=Math.ceil(radius/.04);
+        for(let j=1;j<=count;j++){
+          const px=pos.x+(nx-pos.x)*j/count,pz=pos.z+(nz-pos.z)*j/count;
+          if(gateBlocked(px,pz)||others.some(b=>clearance(px,pz,b)<-CONTACT_EPS))continue candidate;
+        }
+        pos.x=nx;pos.z=nz;break search;
+      }
+    }
     const delta=pos.clone().sub(before), df=delta.dot(f), ds=delta.dot(r);
     if(forward>0)this.motion.forward+=Math.max(0,df);
     if(forward<0)this.motion.back+=Math.max(0,-df);
@@ -857,22 +881,12 @@ export class LabEngine {
         const notice=o?.lockedHint?.();if(notice){this.showInteractionNotice(notice);return;}
       }
       if(e.button===0){
-        if(this.held){
-          if(this.isRotating(this.held))return;
-          const held=this.held, options=this.objects.get(held);
-          // Level-spezifische Halterungen: Ziel vor normalem Absetzen prüfen.
-          const mounted=options?.onHeldPlace?.(held,this);
-          if(mounted===true){this.held=null;this.falling.delete(held);this.audio.play('drop');}
-          else if(mounted!==false){this.moveHeld(true);if(this.held===held&&this.drop(held,options))this.held=null;}
-        }
+        if(this.held)this.placeHeld('left');
         else if(o?.draggable&&!this.isRotating(obj)){this.select(obj);this.grab(obj);}
         else if(o?.interactive){this.select(obj);this.audio.play('click');o.onClick?.(obj,this);}
         else this.select(obj);
       } else if(e.button===2&&this.held){
-        if(this.isRotating(obj))return;
-        if(o?.onCancelCarry){
-          if(o.onCancelCarry(obj,this)!==false){this.held=null;this.select(null);this.audio.play('drop');}else this.audio.play('error');
-        }else if(this.drop(obj,o)){this.held=null;this.select(null);}
+        this.placeHeld('right');
       } else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
       this.updateCrosshair();
     });
@@ -897,6 +911,9 @@ export class LabEngine {
     window.addEventListener('keydown',e=>{
       if(e.key==='Escape'&&this.museumProfile)this.closeMuseumProfile();
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
+      if(e.code==='KeyX'&&this.state==='playing'&&!this.dialogOpen&&this.objects.get(this.held)?.carryAssist){
+        e.preventDefault();if(!e.repeat)this.releaseCarry();return;
+      }
       if(!this.canMove||(!this.locked&&!this.museumProfile))return;
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
         e.preventDefault();this.keys.add(e.code);return;
@@ -926,7 +943,7 @@ export class LabEngine {
     this.crosshair.classList.toggle('holding',this.state==='playing'&&!!this.held);
     this.crosshair.classList.toggle('distant',distant);
     const options=!distant&&hit&&!hit.ride?this.objects.get(hit.object):null;
-    const notice=options?.lockedHint?.()||options?.hoverHint||'';
+    const notice=this.objects.get(this.held)?.carryAssist?'Linksklick einsetzen · Rechtsklick ablegen · X Griff lösen':options?.lockedHint?.()||options?.hoverHint||'';
     this.setReachHint(distant?'Zu weit entfernt – geh näher heran':notice|| (hit?.ride?`${hit.ride.name} · Linksklick zum Mitfahren`:''));
   }
   bounds(obj) {
@@ -969,9 +986,82 @@ export class LabEngine {
   grab(obj) {
     if(!this.withinReach(obj)||this.isRotating(obj))return;
     if(this.objects.get(obj)?.onGrab?.(obj,this)===false)return;
-    this.falling.delete(obj);this.held=obj;
+    this.falling.delete(obj);this.held=obj;this.pendingPlace=null;this.carryStall=0;this.lastRecovery=null;
+    if(this.objects.get(obj)?.carryAssist)this.recoverCarryOverlap(obj);
     this.carryDistance=clamp(this.bounds(obj).getCenter(v()).distanceTo(this.camera.position),.65,this.interactionReach-.15);
     this.audio.play('click');this.moveHeld();
+  }
+  placeHeld(mode='left') {
+    const obj=this.held;if(!obj)return;
+    const o=this.objects.get(obj);
+    if(this.isRotating(obj)){this.pendingPlace={obj,mode};return;}
+    this.pendingPlace=null;
+    if(mode==='left'){
+      const mounted=o?.onHeldPlace?.(obj,this);
+      if(mounted===true){this.held=null;this.falling.delete(obj);this.audio.play('drop');return;}
+      if(mounted===false)return;
+      this.moveHeld(true);
+      if(this.held===obj&&this.drop(obj,o))this.held=null;
+    }else if(o?.onCancelCarry){
+      if(o.onCancelCarry(obj,this)!==false){this.held=null;this.select(null);this.audio.play('drop');}else this.audio.play('error');
+    }else if(this.drop(obj,o)){this.held=null;this.select(null);}
+    else if(o?.carryAssist)this.releaseCarry();
+  }
+  releaseCarry() {
+    const obj=this.held,o=this.objects.get(obj);if(!o?.carryAssist)return false;
+    // Eine noch laufende Drehung auf dem letzten vollständigen Rasterwinkel abbrechen.
+    for(const [mesh,a] of this.rotations)if(a.owner===obj){
+      mesh.position.copy(a.position);mesh.quaternion.copy(a.local);mesh.updateWorldMatrix(true,true);
+      this.rotations.delete(mesh);this.recoverCarryOverlap(obj);
+      a.o.onRotationPose?.(obj,this);
+    }
+    this.pendingPlace=null;this.carryStall=0;this.held=null;
+    this.falling.set(obj,{velocity:0,o});this.select(null);
+    this.audio.play('release');o.onDrop?.(obj,this);return true;
+  }
+  recoverCarryOverlap(obj,obstacles=this.obstacles(obj)) {
+    const parts=this.collisionBoxes(obj),stuck=obstacles.filter(b=>parts.some(a=>this.overlaps(a,b)));
+    if(!stuck.length)return true;
+    const rest=obstacles.filter(b=>!stuck.includes(b)),bounds=this.bounds(obj);
+    const candidates=[v(0,Math.max(.02,...stuck.map(b=>b.max.y-bounds.min.y+.012)),0)];
+    for(const r of [.07,.15,.25,.4,.65,.9,1.25,1.7])for(let i=0;i<8;i++)candidates.push(v(r*Math.cos(i*Math.PI/4),0,r*Math.sin(i*Math.PI/4)));
+    for(const delta of candidates){
+      // Nur bereits überschneidende Körper beim Fluchtweg ausnehmen.
+      if(!parts.every(b=>this.validBounds(copyBounds(b,delta),obstacles)))continue;
+      if(this.translationPlan(obj,delta,rest).distanceToSquared(delta)>CONTACT_EPS*CONTACT_EPS)continue;
+      this.translateWorld(obj,delta);return true;
+    }
+    return false;
+  }
+  carryMove(obj,delta,final=false) {
+    const obstacles=this.obstacles(obj);
+    // Bei eingeschlossenen Teilen eine kollisionsfreie Trennung versuchen.
+    if(!this.validObject(obj,obstacles)){
+      const now=performance.now(),previous=this.lastRecovery;
+      if(!previous||previous.obj!==obj||now-previous.time>=200){
+        this.lastRecovery={obj,time:now};
+        if(this.recoverCarryOverlap(obj,obstacles))this.carryStall=0;
+      }
+      return;
+    }
+    if(delta.lengthSq()<1e-10)return;
+    let moved=this.translationPlan(obj,delta,obstacles);
+    if(moved.distanceToSquared(delta)>1e-8){
+      for(const order of [['y','x','z'],['x','z','y'],['z','x','y']]){
+        const alternative=this.translationPlan(obj,delta,obstacles,order);
+        if(alternative.distanceToSquared(delta)<moved.distanceToSquared(delta))moved=alternative;
+      }
+    }
+    if(moved.lengthSq()>1e-9){this.translateWorld(obj,moved);this.carryStall=0;}
+    else if(!final&&Math.hypot(delta.x,delta.z)>.08&&++this.carryStall>=4){
+      // Enger Kontakt: kleines, geprüftes Anheben hilft über eine Kante.
+      // Keine Teleportation und kein Sprung in den ursprünglichen Platz.
+      if(delta.y>-.65){
+        const lift=this.translationPlan(obj,v(0,.16,0),obstacles);
+        if(lift.y>.04)this.translateWorld(obj,lift);
+      }
+      this.carryStall=0;
+    }
   }
   // Aiming at an accessible floor/table surface previews a placement there.
   // Otherwise the object floats along the viewing ray at the selected distance.
@@ -1017,7 +1107,11 @@ export class LabEngine {
       const b=this.meshBox(node);if(!b.isEmpty())list.push(b);
     });
     // Den gesamten Bewegungsraum eines gerade rotierenden Körpers schützen.
-    for(const [_,rot] of this.rotations)if((!obj||!this.related(obj,rot.owner))&&!(walking&&this.walkThrough(rot.owner))&&!(ignore&&[...ignore].some(n=>this.related(n,rot.owner))))list.push(rot.reserve.clone());
+    for(const [_,rot] of this.rotations){
+      if((obj&&this.related(obj,rot.owner))||(ignore&&[...ignore].some(n=>this.related(n,rot.owner))))continue;
+      if(!walking)list.push(rot.reserve.clone());
+      else if(!this.walkThrough(rot.owner)&&rot.startParts)list.push(...rot.startParts);
+    }
     if(player&&this.camera&&!(obj&&this.walkThrough(obj))){
       const p=this.camera.position,r=PLAYER_RADIUS;
       list.push(new THREE.Box3(v(p.x-r,0,p.z-r),v(p.x+r,EYE+.10,p.z+r)));
@@ -1034,10 +1128,15 @@ export class LabEngine {
   // bei grossen Zeitschritten, schnellem Umsehen oder Mausradbewegungen.
   translationPlan(obj,delta,obstacles=this.obstacles(obj),axes=delta.y>0?['y','x','z']:['x','z','y']) {
     const parts=this.collisionBoxes(obj),b=this.bounds(obj),room=this.roomLimits(),moved=v();
+    // AABB-Breitphase für den gesamten Verschiebeweg: teure SAT-Prüfungen
+    // nur in der tatsächlichen Umgebung des getragenen oder fallenden Teils.
+    const area=new THREE.Box3();for(const part of parts){area.union(part);area.union(part.clone().translate(delta));}
+    const nearby=obstacles.filter(other=>area.intersectsBox(other));
     for(const axis of axes){
       const amount=delta[axis];if(Math.abs(amount)<CONTACT_EPS)continue;
       let d=amount>0?Math.min(amount,Math.max(0,room.max[axis]-b.max[axis])):Math.max(amount,Math.min(0,room.min[axis]-b.min[axis]));
-      for(const part of parts)for(const other of obstacles){
+      for(const part of parts)for(const other of nearby){
+        if(Math.max(part.max[axis],part.max[axis]+d)<other.min[axis]-CONTACT_EPS||Math.min(part.min[axis],part.min[axis]+d)>other.max[axis]+CONTACT_EPS)continue;
         const lateral=['x','y','z'].filter(k=>k!==axis);
         if(!lateral.every(k=>part.max[k]>other.min[k]+CONTACT_EPS&&part.min[k]<other.max[k]-CONTACT_EPS))continue;
         if(part.convex||other.convex){d=convexSweep(part,other,axis,d);continue;}
@@ -1058,8 +1157,8 @@ export class LabEngine {
     return moved;
   }
   // Einrasten nur über einen freien Weg und in eine freie Endposition.
-  snapDelta(obj,delta,apply=false) {
-    const obstacles=this.obstacles(obj),orders=[['y','x','z'],['y','z','x'],['x','z','y'],['z','x','y'],['x','y','z'],['z','y','x']];
+  snapDelta(obj,delta,apply=false,obstacles=this.obstacles(obj)) {
+    const orders=[['y','x','z'],['y','z','x'],['x','z','y'],['z','x','y'],['x','y','z'],['z','y','x']];
     if(!this.collisionBoxes(obj).every(b=>this.validBounds(copyBounds(b,delta),obstacles)))return false;
     for(const order of orders){
       const moved=this.translationPlan(obj,delta,obstacles,order);
@@ -1071,11 +1170,11 @@ export class LabEngine {
   }
   // Ein mehrteiliger, geprüfter Weg z.B. vor einer Kartenhalterung.
   // Bei blockiertem Zwischenstück bleibt das Objekt an der Ausgangspose.
-  snapPath(obj,waypoints,apply=true) {
+  snapPath(obj,waypoints,apply=true,obstacles=this.obstacles(obj)) {
     const original=obj.position.clone();
     for(const point of waypoints){
       const delta=point.clone().sub(obj.getWorldPosition(v()));
-      if(!this.snapDelta(obj,delta,true)){obj.position.copy(original);obj.updateWorldMatrix(true,true);return false;}
+      if(!this.snapDelta(obj,delta,true,obstacles)){obj.position.copy(original);obj.updateWorldMatrix(true,true);return false;}
     }
     if(!apply){obj.position.copy(original);obj.updateWorldMatrix(true,true);}
     return true;
@@ -1094,8 +1193,8 @@ export class LabEngine {
     const o=this.objects.get(obj);if(!o)return;
     this.setRay();const b=this.bounds(obj),center=b.getCenter(v()),size=b.getSize(v());
     if(o.carryTarget){
-      const target=o.carryTarget(obj,this);if(target)this.moveSolid(obj,target.clone().sub(center));
-      if(!this.withinReach(obj)){this.held=null;if(!o.onCarryLost?.(obj,this))this.falling.set(obj,{velocity:0,o});return;}
+      const target=o.carryTarget(obj,this);if(target){const delta=target.clone().sub(center);if(o.carryAssist)this.carryMove(obj,delta,final);else this.moveSolid(obj,delta);}
+      if(!this.withinReach(obj)){if(o.carryAssist){this.releaseCarry();return;}this.held=null;if(!o.onCarryLost?.(obj,this))this.falling.set(obj,{velocity:0,o});return;}
       o.onMove?.(obj,this);return;
     }
     let desired=this.ray.ray.at(this.carryDistance,v());
@@ -1137,11 +1236,11 @@ export class LabEngine {
     }
     this.moveSolid(obj,desired.sub(center));
     // Ein an einem Hindernis hängen gebliebenes Objekt nicht aus der Ferne festhalten.
-    if(!this.withinReach(obj)){this.held=null;if(!o.onCarryLost?.(obj,this))this.falling.set(obj,{velocity:0,o});return;}
+    if(!this.withinReach(obj)){if(o.carryAssist){this.releaseCarry();return;}this.held=null;if(!o.onCarryLost?.(obj,this))this.falling.set(obj,{velocity:0,o});return;}
     o.onMove?.(obj,this);
   }
   cancelPointer() {
-    this.held=null;this.keys.clear();this.select(null);
+    this.held=null;this.pendingPlace=null;this.carryStall=0;this.keys.clear();this.select(null);
     this.crosshair?.classList.remove('hand','holding','distant');this.setReachHint();
   }
   drop(obj,o) {
@@ -1193,7 +1292,7 @@ export class LabEngine {
     const to=new THREE.Quaternion().setFromAxisAngle(worldAxis,angle).multiply(from).normalize();
     const b=this.bounds(obj);
     const a={from,to,elapsed:0,center:b.getCenter(v()),bottom:b.min.y,o,mode,owner,
-      carried:this.held===owner,position:obj.position.clone(),local:obj.quaternion.clone(),reserve:this.bounds(owner).clone()};
+      carried:this.held===owner,position:obj.position.clone(),local:obj.quaternion.clone(),reserve:this.bounds(owner).clone(),startParts:this.collisionBoxes(owner)};
     const obstacles=this.obstacles(owner);
     // Vorprüfung aller Zwischenstellungen, nicht nur der 90°-Endstellung.
     // Der reservierte Raum verhindert, dass andere Objekte währenddessen hineinfallen.
@@ -1225,7 +1324,13 @@ export class LabEngine {
       const t=clamp(a.elapsed/ROTATION_MS,0,1), smooth=t*t*(3-2*t);
       this.rotationPose(obj,a,smooth);
       if(!this.validObject(a.owner)){
-        obj.position.copy(a.position);obj.quaternion.copy(a.local);obj.updateWorldMatrix(true,true);a.o.onRotationPose?.(a.owner,this);
+        obj.position.copy(a.position);obj.quaternion.copy(a.local);obj.updateWorldMatrix(true,true);
+        if(!this.validObject(a.owner)){
+          // Other bodies could not enter the reserved sweep. If the player
+          // approached it, recover the carried piece without resetting angles.
+          if(a.o.carryAssist)this.recoverCarryOverlap(a.owner);
+        }
+        a.o.onRotationPose?.(a.owner,this);
         this.rotations.delete(obj);this.audio.play('key');continue;
       }
       if(t===1){
@@ -1234,6 +1339,9 @@ export class LabEngine {
         else if(this.held===a.owner){this.held=null;this.falling.set(a.owner,{velocity:0,o:a.o});}
       }
     }
+    const pending=this.pendingPlace;
+    if(pending&&(!this.held||this.held!==pending.obj||this.state!=='playing'))this.pendingPlace=null;
+    else if(pending&&!this.dialogOpen&&!this.isRotating(pending.obj))this.placeHeld(pending.mode);
   }
   translateWorld(obj,delta) {
     if(!obj.parent){obj.position.add(delta);return;}

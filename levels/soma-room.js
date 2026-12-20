@@ -40,7 +40,7 @@ export function buildSoma(ctx,{center=[0,0],compact=false,figure='cube'}={}){
   if(state.fixed.includes(p.id)){const fixed=state.placements[p.id];const m=pieceMesh(p.id,fixed.cells,s);m.name='Fest '+p.name;m.position.copy(pos(fixed.anchor));e.register(m,{solid:true,compoundCollider:true});continue;}
   const cells=normalize(p.cells),m=pieceMesh(p.id,cells,s),d=dimensions(cells),[x,z]=homes[freeIndex++];m.position.set(x-(d[0]-1)*s/2,s*.973/2,z-(d[2]-1)*s/2);root.add(m);m.name=p.name;let placed=false;
   function count(){ctx.somaProgress?.(Object.keys(state.placements).length);}
-  e.register(m,{draggable:true,rotatable:true,solid:true,compoundCollider:true,rotateOnlyHeld:true,rotationStep:90,
+  e.register(m,{draggable:true,rotatable:true,solid:true,compoundCollider:true,carryAssist:true,rotateOnlyHeld:true,rotationStep:90,
    hoverHint:p.name+' · aufnehmen / drehen',isMounted:()=>placed,
    onGrab:()=>{if(done||ctx.require?.('soma')===false)return false;remove(state,p.id);placed=false;count();return true;},
    carryTarget:(obj,engine)=>engine.ray.ray.at(engine.carryDistance,V()),

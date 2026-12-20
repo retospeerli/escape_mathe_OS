@@ -52,6 +52,10 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
  function candidates(m,loc){
   if(!isFlat(m))return [];
   const p=worldPoly(m,loc),others=[...placed.values()];
+  // Magnetischer Fang ist lokal: ausserhalb der Bauplatte keine teuren
+  // geometrischen Kandidaten oder Wege berechnen.
+  const bound=shapeBounds([p]);
+  if(bound.maxX< -width/(2*scale)-.6||bound.minX>width/(2*scale)+.6||bound.maxZ< -depth/(2*scale)-.6||bound.minZ>depth/(2*scale)+.6)return [];
   // Auch frei abgelegte, flach auf dem Feld ruhende Teile bieten eine
   // Kante zum Andocken, selbst wenn sie nicht als eingesetzt zählen.
   for(const part of pieces)if(part.mesh!==m&&!placed.has(part.id)&&isFlat(part.mesh)&&Math.abs(part.mesh.position.y-(BOARD+HEIGHT/2))<.012){
@@ -70,11 +74,13 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
  // Der Kontrollweg von oben vermeidet, dass passende Teilkanten während
  // des Absenkens an einem bereits platzierten Teil hängenbleiben.
  function chooseCandidate(m,loc){
-  for(const cand of candidates(m,loc)){
+  const options=candidates(m,loc);if(!options.length)return null;
+  const obstacles=e.obstacles(m);
+  for(const cand of options){
    const delta=cand.pos.clone().sub(m.position);
-   if(e.snapDelta(m,delta))return {...cand,delta};
+   if(e.snapDelta(m,delta,false,obstacles))return {...cand,delta};
    const y=Math.max(m.position.y,BOARD+HEIGHT/2+.28),path=[V(m.position.x,y,m.position.z),V(cand.pos.x,y,cand.pos.z),cand.pos];
-   if(e.snapPath(m,path,false))return {...cand,path};
+   if(e.snapPath(m,path,false,obstacles))return {...cand,path};
   }
   return null;
  }
@@ -125,10 +131,19 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
   if(solved||placed.size!==7||ctx.tutorial&&ctx.current?.()!=='tangram')return;
   if(ctx.done('tangram')!==false)solved=true;
  }
- function updatePreview(){
+ let previewWait=0,lastMesh=null,lastPos=new T.Vector3(),lastQ=new T.Quaternion();
+ function updatePreview(dt){
   checkSolved();
   const p=pieces.find(p=>p.mesh===e.held);
-  if(!p||e.isRotating(p.mesh)){hidePreview();return;}
+  if(!p||e.isRotating(p.mesh)){hidePreview();previewWait=0;lastMesh=null;return;}
+  // Maximal 20 aufwendige Geometrieprüfungen pro Sekunde statt pro
+  // Renderframe; die tatsächliche Montage wird immer sofort neu geprüft.
+  previewWait-=dt??.05;
+  if(dt!==undefined&&lastMesh===p.mesh&&previewWait>0){
+   if(lastPos.distanceToSquared(p.mesh.position)>.14*.14||lastQ.angleTo(p.mesh.quaternion)>.05)hidePreview();
+   return;
+  }
+  previewWait=.05;lastMesh=p.mesh;lastPos.copy(p.mesh.position);lastQ.copy(p.mesh.quaternion);
   showPreview(chooseCandidate(p.mesh,p.loc));
  }
  TANGRAM_PARTS.forEach((part,i)=>{
@@ -136,7 +151,7 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
   const m=new T.Mesh(flatGeometry(loc,HEIGHT),material(part.color));m.userData.convexPrism={polygon:loc,height:HEIGHT};m.name='Tangramteil';m.userData.tangramPart=part.id;m.userData.walkThrough=true;
   m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:0x273037,transparent:true,opacity:.6})));m.castShadow=true;m.receiveShadow=true;
   const [x,z]=homeOrder[i];m.position.set(center[0]+x,HEIGHT/2,center[1]+z);e.add(m);let mounted=false;
-  e.register(m,{draggable:true,rotatable:true,solid:true,rotateOnlyHeld:true,rotationStep:45,boundsMesh:m,hoverHint:'Tangramteil aufnehmen · Q/E drehen, R/F oder T/G wenden',
+  e.register(m,{draggable:true,rotatable:true,solid:true,carryAssist:true,rotateOnlyHeld:true,rotationStep:45,boundsMesh:m,hoverHint:'Tangramteil aufnehmen · Q/E drehen, R/F oder T/G wenden',
    isMounted:()=>mounted,
    onGrab:()=>{placed.delete(part.id);mounted=false;hidePreview();ctx.tangramProgress?.(placed.size);liftForGrab(m);return true;},
    carryTarget:(obj,engine)=>{
@@ -144,6 +159,7 @@ export function buildTangram(ctx,{figure='square',center=[0,0],scale=SCALE}={}){
     if(point&&point.distanceTo(engine.camera.position)<=engine.interactionReach+.15&&Math.abs(point.x-center[0])<=width/2+.8&&Math.abs(point.z-center[1])<=depth/2+.8)return point.add(V(0,.32+engine.bounds(obj).getSize(V()).y/2,0));
     return ray.at(engine.carryDistance,V());
    },
+   onDrop:hidePreview,
    onHeldPlace:()=>{
     const cand=chooseCandidate(m,loc);hidePreview();
     if(!cand)return undefined; // frei ablegen, auch auf einem anderen Teil

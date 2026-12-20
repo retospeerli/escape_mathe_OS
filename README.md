@@ -1,4 +1,4 @@
-# Escape the Maths · v0.6.1
+# Escape the Maths · v0.6.2
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -24,7 +24,7 @@ Die 3D-Engine stammt aus Reto Speerlis eigenem Projekt **Escape the Lab / Optik-
 - Q/E, R/F, T/G: um die drei Raumachsen in 90°-Schritten drehen; Leertaste und Ctrl sind zusätzliche Drehbefehle.
 - Mausrad: Entfernung eines gehaltenen Teils ändern.
 - Aufgaben bleiben im 3D-Raum. Die Stationsliste zeigt nur den Fortschritt; kein Teleportieren.
-- Erst nach einer vollständig gelösten Teilaufgabe ertönt ein Pling; nach der letzten Teilaufgabe der Station ein kurzer Jingle; für das erfolgreiche Level gibt es eine eigene Fanfare. Drehung, Ablage und Aufprall haben passende Geräusche. Die nächste Teilaufgabe folgt automatisch. Sobald alle Stationen gelöst sind öffnet sich die echte Ausgangstür. Der Spieler muss hindurchgehen; danach erscheint der personalisierte Code.
+- Erst nach einer vollständig gelösten Teilaufgabe ertönt ein Pling; nach der letzten Teilaufgabe der Station ein kurzer Jingle; für das erfolgreiche Level gibt es eine eigene Fanfare. Drehung, Ablage und Aufprall haben passende Geräusche. Die nächste Teilaufgabe folgt automatisch. Sobald alle Stationen gelöst sind öffnet sich die echte Ausgangstür. Sobald alle Stationen gelöst sind, kann der Spieler den Zugangscode für das nächste Level bereits sichern. Nach dem Gang durch die Tür erscheint derselbe Code nochmals.
 - SOMA direkt auf dem Boden in der Raummitte: zwei durch den exakten Solver erzeugte feste Teile; fünf freie Teile aufnehmen, drehen, mit Maus und Mausrad zum Raster bewegen. Ein neutraler Umriss zeigt eine geometrisch passende Einrastposition. Linksklick rastet nur bei freiem Einführweg und freier Zielposition ein, Rechtsklick legt das Teil physisch an der aktuellen Position ab; die Drehung bleibt erhalten, kein Zurückspringen. Zum Drehen das Teil frei anheben.
 - Lernvideo: an der Wand starten, pausieren, ±10 Sekunden und ausschalten. Im Tutorial übst du die PC-Recherche mit dem integrierten Offline-Mathe-Lexikon; in den Mathematiklevels öffnet der Schabi-PC die definierte Webseite.
 - Für diese Desktop-Steuerung wird ein PC oder Laptop mit Maus, Tastatur und WebGL empfohlen (wie beim Optik-Labor).
@@ -165,3 +165,12 @@ Update-ZIP über v0.5.0 entpacken; die vorhandenen Video- und Three.js-Dateien b
 - Magnetischer Kantenfang an sämtlichen sichtbaren Umrisskanten sowie an eingerasteten oder frei auf dem Feld liegenden Tangramteilen. Eckpunkte müssen nicht übereinstimmen; man kann ein Teil entlang einer Kante verschieben.
 - Ein grüner Umriss zeigt die geometrisch mögliche Einrastposition vor dem Klick (keine Lösungshilfe anhand eines festen Lösungsschlüssels). Er verschwindet beim Drehen, Ablegen oder ausserhalb der gültigen Positionen.
 - Auch nach vollständigem Tangramabschluss bleiben die Teile beweglich; das bereits gelöste Rätsel wird nicht zurückgesetzt und der Abschlussjingle wird nicht wiederholt. Im Tutorial zählt der Abschluss erst, wenn die Tangram-Aufgabe an der Reihe ist.
+
+
+## v0.6.2 – Tutorial, Steuerung und Fortschrittscodes
+
+- In allen drei Tutorials immer das Tangram-Quadrat und der 3×3×3-SOMA-Würfel; Startanordnung, die zwei vorgegebenen SOMA-Teile und Mathematikaufgaben variieren wie bisher. Andere Figuren erst ab Level 1.
+- Festkörper bleiben solide. Beim Gehen kann man sich aus bereits vorhandenen Kontaktfehlern herausbewegen; Tangram bleibt begehbar, SOMA blockiert weiterhin. Gezielte, kollisionsgeprüfte Lösebewegungen beim Tragen; Einrastvorschau mit begrenzter Prüfungsfrequenz und Breitphasenfilter für Kollisionsprüfungen.
+- Ablagebefehle während einer Drehung werden nach der Drehung ausgeführt. Mit X lässt sich ein gehaltenes Tangram-/SOMA-Teil jederzeit loslassen, auch wenn die Maussteuerung vorübergehend deaktiviert ist. Keine Rückkehr zur Startposition.
+- Der Zugangscode wird anhand der **nächsten** sichtbaren Levelnummer ermittelt: Level 0 → 1, Level 1 → 2 usw. Nach erfolgreichem Lösen aller Aufgaben kann der Code bereits gesichert werden; nach dem Ausgang nochmals. Username und Vigenère-Schlüsselwörter bleiben unverändert. Mit demselben Namen, Escaperoom und Code beim entsprechenden nächsten Level einsteigen.
+- Update-ZIP über v0.6.1 entpacken.

@@ -250,8 +250,8 @@ export function buildTutorial(ctx){
  const numbers=numbersStation(ctx),bodies=bodiesStation(ctx),shapes=shapesStation(ctx);
  const mental=chalk(ctx,table(ctx.engine,6.25,3.65,-Math.PI/2,'',5.20));
  const multiple=mc(ctx,table(ctx.engine,-4.40,-7,0,'',4.65));
- const tangram=buildTangram(ctx,{figure:fresh(ctx,'tangram-figure',()=>pick(['square','cat','bird']), 'square'),center:[-2.4,0]});
- const soma=buildSoma(ctx,{center:[2.15,0],compact:true});
+ const tangram=buildTangram(ctx,{figure:'square',center:[-2.4,0]});
+ const soma=buildSoma(ctx,{figure:'cube',center:[2.15,0],compact:true});
  // First look toward the video, but outside interaction range: walk there.
  const e=ctx.engine;e.camera.position.set(0,1.7,4.35);e.yaw=Math.PI;e.pitch=.02;e.applyView();
  return {numbers,bodies,shapes,mental,multiple,soma,tangram};

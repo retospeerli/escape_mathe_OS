@@ -380,3 +380,43 @@ test('Kantenfang an frei oder eingerastet liegenden Tangramteilen funktioniert o
   assert.ok(Math.abs(b.mesh.position.z/r.scale-z)<1e-6,'Teil wurde nicht entlang der Kante belassen');
  }
 });
+
+test('Alle drei Tutorials: Quadrat und Würfel bleiben bei wechselnden Aufgabensätzen fix',()=>{
+ for(let c=0;c<3;c++)for(let i=0;i<4;i++){
+  const e=engine(),ctx={engine:e,updates:[],done(){},require:()=>true,feedback(){},fresh:freshFactory('tutorial-fixed-'+c,null),askText(){}};
+  const room=buildTutorial(ctx);
+  assert.equal(room.tangram.figure,'square');assert.equal(room.soma.target,SOMA_TARGETS.cube);
+  assert.equal(room.soma.fixed.length,2);
+ }
+});
+test('Spieler kann eine bereits vorhandene Überlappung verlassen, aber nicht durch ein neues SOMA-Hindernis laufen',()=>{
+ const e=engine();body(e,0,1,0,1,2,1);body(e,0,1,2,1,2,1);
+ e.camera.position.set(0,1.7,.10);e.doorOpen=false;e.doorShiftZ=0;e.motion={forward:0,back:0,left:0,right:0,look:0};e.keys.add('KeyS');
+ for(let i=0;i<35;i++)e.movePlayer(.05);
+ assert.ok(e.camera.position.z>=.5+.22-1e-6);
+ assert.ok(e.camera.position.z<=1.5-.22+1e-6);
+});
+test('Die volle Hüllbox einer Drehung blockiert den Spieler nicht, der echte Körper dagegen schon',()=>{
+ const e=engine(),m=body(e,3,1,0,1,2,1);
+ e.rotations.set(m,{owner:m,reserve:new T.Box3(V(-1,0,-1),V(4,2,1)),startParts:e.collisionBoxes(m)});
+ e.camera.position.set(0,1.7,1.8);e.doorOpen=false;e.doorShiftZ=0;e.motion={forward:0,back:0,left:0,right:0,look:0};e.keys.add('KeyW');
+ for(let i=0;i<30;i++)e.movePlayer(.05);
+ assert.ok(e.camera.position.z< -1.5);
+});
+test('Gehaltenes Teil aus vorhandener Kollision trennen, ohne anderes Hindernis zu durchqueren',()=>{
+ const e=engine(),m=body(e,0,.5,0,1,1,1,{draggable:true,carryAssist:true});
+ const block=body(e,0,.5,0,1,1,1),wall=body(e,.95,2,0,.2,4,3);
+ assert.ok(!e.validObject(m));assert.ok(e.recoverCarryOverlap(m));assert.ok(e.validObject(m));
+ assert.ok(e.validObject(block));assert.ok(e.validObject(wall));
+ e.carryMove(m,V(2,0,0));assert.ok(e.validObject(m));assert.ok(e.bounds(m).max.x<=.85+1e-6);
+});
+test('Rechtsklick während Drehung wird nach der Drehung ausgeführt; danach erneut greifen und loslassen',()=>{
+ const e=engine();e.selectionBox={visible:false,box:new T.Box3()};
+ const m=body(e,0,1,0,.6,.3,.3,{draggable:true,rotatable:true,rotationStep:90,carryAssist:true,carryTarget:()=>V(0,1,0)});
+ e.camera.position.set(0,1.7,1.6);e.held=m;
+ assert.ok(e.rotate(m,'Q'));e.placeHeld('right');assert.equal(e.held,m);assert.equal(e.pendingPlace.obj,m);
+ e.updateRotations(.4);assert.equal(e.held,null);assert.equal(e.pendingPlace,null);assert.ok(e.falling.has(m));
+ const q=m.quaternion.clone();e.grab(m);assert.equal(e.held,m);const pos=m.position.clone();
+ assert.ok(e.releaseCarry());assert.equal(e.held,null);assert.equal(e.rotations.size,0);near(m.position,pos);assert.ok(m.quaternion.angleTo(q)<1e-6);
+ for(let i=0;i<40;i++)e.updateGravity(.05);assert.ok(e.validObject(m));
+});
