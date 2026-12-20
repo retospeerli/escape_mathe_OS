@@ -420,3 +420,143 @@ test('Rechtsklick während Drehung wird nach der Drehung ausgeführt; danach ern
  assert.ok(e.releaseCarry());assert.equal(e.held,null);assert.equal(e.rotations.size,0);near(m.position,pos);assert.ok(m.quaternion.angleTo(q)<1e-6);
  for(let i=0;i<40;i++)e.updateGravity(.05);assert.ok(e.validObject(m));
 });
+
+// Die neuen Werkstätten werden durch die tatsächlichen Spiel-Callbacks
+// gelöst (keine direkten Aufrufe von ctx.done zum Bestehen einer Station).
+import {buildPrototype,stationInfo,correctNumber} from '../levels/prototype-room.js';
+import {STATIONS,LEVEL_STATIONS} from '../core/prototype-tasks.js';
+import {CAMPAIGNS} from '../config.js';
+import {lcm as testLCM,prime as testPrime} from '../core/math.js';
+
+function activate(e,b){assert.ok(b?.group,'3D-Bedienelement fehlt');e.objects.get(b.group).onClick(b.group,e);}
+function tick(ctx,count=35){for(let i=0;i<count;i++)for(const fn of ctx.updates)fn(.05);}
+function setDial(e,s,j,target){
+ activate(e,s.buttons['Regler '+(j+1)]);
+ const step=s.task.controls[j].step;
+ for(let loops=0;!Number.isNaN(s.view[j])&&Math.abs(s.view[j]-target)>1e-8&&loops<2000;loops++){
+  const diff=(target-s.view[j])/step,abs=Math.abs(diff),key=(diff>0?'+':'−')+(abs>=50?'50':abs>=10?'10':abs>=5?'5':'1');
+  activate(e,s.buttons[key]);
+ }
+ assert.equal(s.view[j],target,'Regler muss den Sollwert erreichen');
+}
+function temperaturePath(start,goal){
+ const seen=new Set([start]),q=[[start,[]]];
+ while(q.length){const [n,steps]=q.shift();if(n===goal)return steps;for(const [v,k] of [[n+5,'+5 °C'],[n-8,'−8 °C']])if(v>=-80&&v<=60&&!seen.has(v)){seen.add(v);q.push([v,[...steps,k]]);}}
+ throw Error('Temperatur nicht erreichbar');
+}
+function solveMachine(e,ctx,s,spec){
+ if(spec.kind==='tiles'){
+  assert.equal(s.pieces.length,4);
+  for(const [j,p] of s.pieces.entries()){
+   assert.ok(e.validObject(p.group),'Platte startet kollisionsfrei');
+   const o=e.objects.get(p.group);o.onGrab();e.held=p.group;assert.ok(p.put(j),'Platte '+j+' kann kollisionsfrei montiert werden');e.held=null;
+   assert.ok(e.validObject(p.group),'Platte nach Montage');
+  }
+ }else if(spec.kind==='grid'){
+  for(const point of s.tasks[0].points){const cell=s.pads.get(point.join(','));e.camera.position.copy(cell.pad.getWorldPosition(V())).setY(1.7);cell.choose();}
+  s.check();e.camera.position.set(0,1.7,-3);
+ }else if(spec.kind==='net'){
+  const t=s.tasks[0];activate(e,s.opt[(t.valid+1)%3]);activate(e,s.letters[t.letters.indexOf(t.opposite)]);s.check();tick(ctx);assert.equal(s.finished,false);
+  activate(e,s.opt[t.valid]);s.check();tick(ctx);
+ }else{
+  for(let i=0;i<s.tasks.length;i++){
+   assert.equal(s.round,i);
+   const t=s.task;
+   if(spec.kind==='balance'){
+    activate(e,s.buttons['Prüfen']);assert.equal(s.success,false);
+    for(let j=0;j<t.b;j++)activate(e,s.buttons['−1 beidseits']);
+    for(let j=0;j<t.c;j++)activate(e,s.buttons['−x beidseits']);
+    for(let j=0;j<t.x;j++)activate(e,s.buttons['x +']);
+    activate(e,s.buttons['Prüfen']);
+   }else if(spec.kind==='temperature'){
+    activate(e,s.buttons['Prüfen']);assert.equal(s.success,false);
+    for(const move of temperaturePath(t.start,t.target))activate(e,s.buttons[move]);
+    activate(e,s.buttons['Prüfen']);
+   }else if(t.controls){
+    t.targets.forEach((target,j)=>setDial(e,s,j,target));activate(e,s.buttons['Prüfen']);
+   }else{
+    activate(e,s.buttons['✓']);assert.equal(s.success,false);
+    for(const c of String(t.answer).replace('.',','))activate(e,s.buttons[c==='-'?'−':c]);
+    activate(e,s.buttons['✓']);
+   }
+   assert.ok(s.success,s.id+' '+t.question);tick(ctx);
+  }
+ }
+ assert.equal(s.finished,true,'Station vollständig gelöst '+s.id);
+}
+for(const campaign of CAMPAIGNS)for(const room of campaign.levels.filter(r=>LEVEL_STATIONS[r.module])){
+ test('Prototyp '+campaign.name+' · '+room.name+': sämtliche physischen Stationen komplett lösbar',()=>{
+  const e=engine(),completed=new Set();e.roomHalf=room.roomHalf;e.camera.position.set(0,1.7,-3);
+  const ctx={engine:e,updates:[],done:id=>completed.add(id),feedback(){},active:false,timers:new Set(),difficulty:campaign.difficulty,fresh:freshFactory('test-'+room.word,null)};
+  const stations=buildPrototype(ctx,room.module,campaign.difficulty),info=stationInfo(room.module);
+  assert.equal(stations.length,info.length);
+  for(let i=0;i<stations.length;i++){solveMachine(e,ctx,stations[i],STATIONS[info[i].key]);assert.ok(completed.has(info[i].id));}
+  assert.deepEqual([...completed].sort(),info.map(x=>x.id).sort());
+  // Prüfung auf nicht endliche Transformationen nach allen Animationen.
+  e.levelRoot.updateMatrixWorld(true);e.levelRoot.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite),o.name));
+ });
+}
+test('Neue Sieb- und Zugfahrplanstation reagieren auf richtige und falsche Lösungen',()=>{
+ const e=engine(),solved=new Set();e.roomHalf=10.5;const ctx={engine:e,updates:[],done:x=>solved.add(x),feedback(){},active:false,timers:new Set(),difficulty:2,fresh:freshFactory('prime-machines',null)};
+ const lab=buildPrimes(ctx);
+ lab.sieve.check();assert.equal(solved.has('p6'),false);lab.sieve.toggle(1);for(const p of [2,3,5,7])lab.sieve.stamp(p);
+ for(let n=1;n<=lab.sieve.limit;n++)assert.equal(lab.sieve.marked.has(n),!testPrime(n));
+ lab.sieve.check();assert.ok(solved.has('p6'));
+ for(const row of lab.train.ts){lab.train.check();assert.equal(lab.train.finished,false);lab.train.change(row.reduce(testLCM));lab.train.check();tick(ctx,35);}
+ assert.ok(solved.has('p7'));
+});
+test('Alle Prototypen erzeugen formal gültige Zahlen-, Regler- und Spezialaufgaben',()=>{
+ for(let d=0;d<3;d++)for(let i=0;i<300;i++)for(const [name,spec] of Object.entries(STATIONS)){
+  const t=spec.make(d);if(t.answer!==undefined)assert.ok(correctNumber(t.answer,t.answer),name+' '+t.answer);
+  if(t.controls){assert.equal(t.controls.length,t.targets.length);t.controls.forEach((c,j)=>{const n=t.targets[j];assert.ok(Number.isFinite(n)&&n>=c.min&&n<=c.max,name+' '+n+' ausserhalb '+c.min+'..'+c.max);assert.ok(Math.abs((n-c.min)/c.step-Math.round((n-c.min)/c.step))<1e-7,name+' Raster');});}
+  if(spec.kind==='temperature')assert.ok(temperaturePath(t.start,t.target).length>0);
+  if(spec.kind==='balance')assert.equal(t.a*t.x+t.b,t.c*t.x+t.k);
+ }
+});
+
+test('Jeder der 30 Mathelevel startet mit seinem vollständigen Raum und zentralem Puzzle ohne überlappende Greifobjekte',()=>{
+ for(const campaign of CAMPAIGNS)for(const [i,room] of campaign.levels.entries()){
+  const e=engine();e.roomHalf=room.roomHalf;e.camera.position.set(0,1.7,4.35);
+  const ctx={engine:e,updates:[],done(){},feedback(){},require:()=>true,active:false,timers:new Set(),difficulty:campaign.difficulty,fresh:freshFactory('full-start-'+room.word,null),askText(){}};
+  if(room.module==='fractions')buildFractions(ctx);else if(room.module==='primes')buildPrimes(ctx);else buildPrototype(ctx,room.module,campaign.difficulty);
+  for(const p of room.puzzles){
+   const center=room.puzzles.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];
+   if(p.id==='soma')buildSoma(ctx,{center,compact:room.puzzles.length===2,figure:'chair'});
+   else buildTangram(ctx,{center,figure:'bird'});
+  }
+  // All physical carry bodies must start with valid colliders against
+  // one another, the enlarged room and the new machine housings.
+  for(const [object,o] of e.objects)if(o.draggable)assert.ok(e.validObject(object),campaign.name+' '+room.name+' '+object.name+' kollidiert');
+  for(let a=0;a<e.furniture.length;a++)for(let b=a+1;b<e.furniture.length;b++){
+   assert.equal(e.overlaps(e.furniture[a],e.furniture[b]),false,campaign.name+' '+room.name+' überlappende Tische');
+  }
+ }
+});
+test('Grössere und normale Räume: Wandöffnungs-/Türposition bleibt exakt, Ausgang passt',()=>{
+ const e=engine();e.roomShellBase=[];const door=new T.Group();door.position.z=-8.26;e.portalParts=[{object:door,z:-8.26}];e.roomShell=[];
+ for(const h of [10.5,11,9.5,8.5]){
+  e.setRoomHalf(h);assert.equal(e.roomHalf,h);assert.ok(Math.abs(door.position.z-(-h+.24))<1e-6);
+  assert.equal(e.roomLimits().max.x,h-.15);
+ }
+});
+
+test('Neue 3D-Bedienelemente sind von der Spielerseite aus tatsächlich per Strahl anklickbar',()=>{
+ for(const module of Object.keys(LEVEL_STATIONS)){
+  const e=engine();e.roomHalf=11;e.rideTargets=new Map();
+  const ctx={engine:e,updates:[],done(){},feedback(){},timers:new Set(),active:false,difficulty:2};buildPrototype(ctx,module,2);
+  // Actual raycasting, not just direct callback invocation.
+  for(const [obj,o] of e.objects){
+   if(!o.interactive||obj.userData.walkThrough||obj.parent?.name==='Vier Quadranten')continue;
+   const p=obj.parent;if(!p||!p.name)continue;
+   if(!p.name.includes('Vier Quadranten')&&o.hoverHint?.startsWith('Koordinate ('))continue;
+   const center=obj.getWorldPosition(V()),loc=p.worldToLocal(center.clone());
+   let found=false;
+   for(const offset of [0,-.20,.20,-.4,.4]){
+    e.camera.position.copy(p.localToWorld(V(loc.x+offset,1.7,1.57)));
+    const aim=center.clone().sub(e.camera.position).normalize();e.yaw=Math.atan2(-aim.x,-aim.z);e.pitch=Math.asin(aim.y);e.applyView();
+    if(e.pick()===obj){found=true;break;}
+   }
+   assert.ok(found,module+' / '+p.name+' / '+obj.name+' nicht erreichbar');
+  }
+ }
+});

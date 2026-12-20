@@ -368,6 +368,7 @@ export class LabEngine {
       }
     }
     this.roomShell=room.children.slice();
+    this.roomShellBase=this.roomShell.map(object=>({object,p:object.position.clone(),scale:object.scale.clone(),width:object.geometry?.parameters?.width,depth:object.geometry?.parameters?.depth}));
     // Arbeitstisch, inkl. vier massiver Beine und Unterzügen.
     this.tableTop=box(TABLE.x*2,.14,TABLE.z*2,top,0,TABLE.y-.07,0);
     this.mainTable=new THREE.Group();room.add(this.mainTable);this.mainTable.add(this.tableTop);
@@ -562,14 +563,31 @@ export class LabEngine {
     this.mainTable.updateWorldMatrix(true,true);
   }
   setMainTableVisible(visible) { this.mainTable.visible=!!visible; }
-  // Nur das Planetarium verwendet einen kompakteren Raum. Türbreite und Höhe
-  // bleiben unverändert; der gesamte Ausgang samt Durchgang wird verschoben.
-  setPlanetariumMode(enabled=false) {
-    this.roomHalf=enabled?5.5:ROOM;
-    this.doorShiftZ=ROOM-this.roomHalf;
-    for(const part of this.roomShell)part.visible=!enabled;
-    for(const {object,z} of this.portalParts)object.position.z=z+this.doorShiftZ;
+  // Variable Raumgrösse; Seitenwände und Boden wachsen mit, der
+  // Türrahmen und die freie Öffnung behalten ihre ursprünglichen Masse.
+  setRoomHalf(half=ROOM) {
+    if(!Number.isFinite(half)||half<5.5||half>14)throw new RangeError('Ungültige Raumgrösse');
+    this.roomHalf=half;this.doorShiftZ=ROOM-half;
+    const ratio=half/ROOM,opening=DOOR_W+.30,oldWing=ROOM-opening/2,wing=half-opening/2;
+    for(const {object,p,scale,width,depth} of this.roomShellBase||[]){
+      object.visible=true;object.position.copy(p);object.scale.copy(scale);
+      object.position.x=p.x*ratio;object.position.z=p.z*ratio;
+      if(Math.abs(p.z+ROOM)<.001&&Math.abs(width-oldWing)<.001 ||
+         Math.abs(p.z+ROOM-.16)<.001&&Math.abs(width-oldWing)<.001){
+        object.scale.x*=wing/oldWing;object.position.x=Math.sign(p.x)*(opening/2+wing/2);object.position.z=p.z+this.doorShiftZ;
+      }else{
+        if(width>ROOM*1.5)object.scale.x*=ratio;
+        if(depth>ROOM*1.5)object.scale.z*=ratio;
+        if(Math.abs(p.z+ROOM)<.001)object.position.z=p.z+this.doorShiftZ;
+      }
+    }
+    for(const {object,z} of this.portalParts||[])object.position.z=z+this.doorShiftZ;
     this.scene.updateMatrixWorld(true);
+  }
+  // Kompatibilität mit der bisherigen Engine.
+  setPlanetariumMode(enabled=false) {
+    this.setRoomHalf(enabled?5.5:ROOM);
+    if(enabled)for(const part of this.roomShell||[])part.visible=false;
   }
 
   mainTableBounds() {const {x,z}=this.mainTableHalf;return new THREE.Box3(v(-x,0,-z),v(x,TABLE.y,z));}

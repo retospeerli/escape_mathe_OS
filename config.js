@@ -1,41 +1,34 @@
-// Hier lassen sich Schabi-Adressen und lokale Videos pro Raum eintragen.
-export const VERSION='0.6.2';
-const room=(name,word,topic)=>({name,word,topic,available:false});
-export const CAMPAIGNS=[
- {name:'Grundlagenlabor',age:'Übergang Primarschule → Sekundarschule',focus:'Repetition Primarschulstoff · sichere Grundlagen',levels:[
- {...room('Bruchlabor','BRUCHLABOR','Brüche, Kürzen, Erweitern'),available:true,schabi:'',video:'assets/videos/01-brueche.mp4',module:'fractions',puzzles:[{id:'tangram',figure:'wing',label:'Flügel'}],accent:0x3a907d},
- {...room('Primzahlenlabor','PRIMZAHLEN','Teilbarkeit, Primfaktoren, ggT, kgV'),available:true,schabi:'',video:'assets/videos/02-primzahlen.mp4',module:'primes',puzzles:[{id:'tangram',figure:'step',label:'Stufenfigur'},{id:'soma',figure:'stairs',label:'Treppe'}],accent:0x517fa8},
- room('Zahlen und Rechengesetze','ZAHLENRAUM','Dezimalzahlen, Rechenreihenfolge'),
- room('Masseinheiten','MASSEINHEIT','Längen, Massen, Zeit, Volumen'),
- room('Winkel und Formen','WINKELRAUM','Winkel messen, Dreiecke, Symmetrie'),
- room('Flächen und Umfang','FLAECHEN','Rechtecke, Dreiecke, zusammengesetzte Figuren'),
- room('Dreisatz und Verhältnisse','VERHAELTNIS','Proportionalität, Brüche und Dezimalzahlen'),
- room('Muster und Unbekannte','MUSTERWEG','Muster, Zahlenrätsel, einfache Gleichungen'),
- room('Daten und Zufall','DATENLABOR','Tabellen, Diagramme, einfache Wahrscheinlichkeit'),
- room('Die grosse Grundlagenmission','BASISMISSION','Vernetzte Repetition und Transfer')]},
- {name:'Sekundarlabor',age:'1.–2. Sekundarschule',focus:'Vertiefung · Sekundarschulstoff · wiederkehrende Grundlagen',levels:[
- room('Rationale Zahlen','RATIONALE','Brüche, Vorzeichen, Rechenregeln'),
- room('Potenzen und Zahlenstrukturen','POTENZWEG','Primfaktoren, ggT, kgV, Potenzen, Wurzeln'),
- room('Terme und Variablen','TERMEN','Klammern, Ausmultiplizieren'),
- room('Gleichungen','GLEICHUNGEN','Umformungen, Textaufgaben'),
- room('Proportion und Prozent','PROZENTWEG','Dreisatz, Rabatte, Massstab'),
- room('Geometrische Beziehungen','GEOMETRIE','Winkel, Ähnlichkeit, Flächen'),
- room('Koordinaten und Funktionen','FUNKTIONEN','Koordinaten, Tabellen, Graphen'),
- room('Körper und Netze','KOERPERBAU','Volumen, Oberflächen'),
- room('Bewegung, Daten und Zufall','BEWEGUNG','Geschwindigkeit, Statistik, Wahrscheinlichkeit'),
- room('Die grosse Sekundarmission','SEKMISSION','Verknüpfte Aufgaben')]},
- {name:'Gymilabor',age:'2.–3. Sekundarschule · Aufnahmeprüfung',focus:'Gymivorbereitung · Transfer · prüfungsnahe Aufgaben',levels:[
- room('Zahlen und Brüche im Transfer','GYMZAHLEN','Mehrschrittige Bruch- und Teilbarkeitsaufgaben'),
- room('Terme und Potenzen','GYMTERME','Rechengesetze, Klammern, Faktorisieren'),
- room('Gleichungen und Textprobleme','GYMGLEICH','Gleichungen, Modellieren'),
- room('Prozente und Verhältnisse','GYMPROZENT','Verkettete Prozentänderungen, Massstab'),
- room('Geometrie der Ebene','GYMWINKEL','Winkel, Ähnlichkeit, Flächen'),
- room('Pythagoras und Raum','GYMRAUM','Längen, Volumen, Oberflächen'),
- room('Funktionen und Bewegungen','GYMFUNK','Graphen, Weg-Zeit-Aufgaben'),
- room('Kombinatorik und Statistik','GYMDATEN','Zählstrategien, Diagramme, Zufall'),
- room('Vernetzte Transfermission','GYMTRANSFER','Mehrschrittige Problemlösung'),
- room('Prüfungssimulation','GYMFINALE','Prüfungsnahe Mathematik mit Auswertung')]}
+// Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
+// Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
+export const VERSION='0.7.0';
+const words=[
+ ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
+ ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
+ ['GYMZAHLEN','GYMTERME','GYMGLEICH','GYMPROZENT','GYMWINKEL','GYMRAUM','GYMFUNK','GYMDATEN','GYMTRANSFER','GYMFINALE']
 ];
-
-// Level 0 zählt bewusst nicht zu den zehn Mathematiklevels.
-for(const c of CAMPAIGNS)c.tutorial={name:"Gameplay-Tutorial",topic:"Spielsteuerung, Recherche, Aufgabenformen, Tangram und SOMA-Würfel",module:"soma",available:true,schabi:"",video:"assets/videos/00-soma.mp4",accent:0x3a907d};
+const sequence=[
+ ['Bruchlabor','Rationale Zahlen','Bruchrechnung im Transfer','Brüche, Vorzeichen und Rechenregeln','fractions',8.5],
+ ['Primzahlenlabor','Teilbarkeit und Potenzen','Zahlenstrukturen und Fahrpläne','Sieb, Primfaktoren, ggT, kgV, Transfer','primes',10.5],
+ ['Gleichungswerkstatt','Terme und Gleichungen','Algebraische Modellierung','Terme, Balkenwaage, negative Zahlen, Gleichungen','algebra',8.5],
+ ['Flächenwerkstatt','Geometrische Beziehungen','Flächen und Pythagoras im Transfer','Umfang, Fläche, Löcher, Kreis, Dreieck, Pythagoras','geometry',11],
+ ['Binomische Bauwerkstatt','Binomische Formeln','Faktorisieren und Flächenalgebra','Plattenmodelle, binomische Formeln, Faktorisieren','binomials',9.5],
+ ['Winkel- und Spiegelkabinett','Winkel und Symmetrie','Geometrische Strahlengänge','Winkel messen, Winkelbeziehungen, Laser und Spiegel','angles',10.5],
+ ['Koordinatenlabor','Koordinaten und Funktionen','Funktionen und Bewegungen','Koordinaten, Steigung, Weg-Zeit-Beziehungen','coordinates',11],
+ ['Körperlabor','Körper und Netze','Raumgeometrie im Transfer','Volumen, Oberfläche, Netze, Masseinheiten','volume',10.5],
+ ['Mischwerkstatt','Proportion und Prozent','Verhältnisse im Transfer','Proportionalität, Prozent, Massstab','proportions',9.5],
+ ['Die grosse Grundlagenmission','Die grosse Sekundarmission','Gymivorbereitung: Transfermission','Daten, Zufall, Kombinatorik, vernetzte Wiederholung','mission',10.5]
+];
+const meta=[
+ ['Grundlagenlabor','Übergang Primarschule → Sekundarschule','Repetition · handelnde Einführung und einfache Zahlen'],
+ ['Sekundarlabor','1.–2. Sekundarschule','Vertiefung · wiederkehrende Grundlagen und algebraische Anwendung'],
+ ['Gymilabor','2.–3. Sekundarschule · Aufnahmeprüfung','Gymivorbereitung · anspruchsvollere Zahlen und Transfer']
+];
+const accents=[0x3a907d,0x517fa8,0x9a805e,0x56949a,0x8e78ab,0x497ea7,0x6094a1,0x4f9d91,0xc58d54,0x876696];
+export const CAMPAIGNS=meta.map(([name,age,focus],difficulty)=>({
+ name,age,focus,difficulty,
+ tutorial:{name:'Gameplay-Tutorial',topic:'Spielsteuerung, Recherche, Aufgabenformen, Tangram und SOMA-Würfel',module:'soma',available:true,schabi:'',video:'assets/videos/00-soma.mp4',accent:accents[0],roomHalf:8.5},
+ levels:sequence.map((s,i)=>({name:s[difficulty],word:words[difficulty][i],topic:s[3],
+  module:i===0&&difficulty>0?'rational':s[4],roomHalf:i===0&&difficulty>0?9.5:s[5],available:true,
+  prototype:!(difficulty===0&&i<2),difficulty,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
+  accent:accents[i],puzzles:i===1?[{id:'tangram'},{id:'soma'}]:[{id:i%3===2?'soma':'tangram'}]}))
+}));

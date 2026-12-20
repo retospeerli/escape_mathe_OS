@@ -1,4 +1,4 @@
-# Escape the Maths · v0.6.2
+# Escape the Maths · v0.7.0
 **Autor: Reto Speerli** · Originales 3D-Lernspiel für die Schweizer Oberstufe.
 
 ## Start
@@ -8,13 +8,14 @@
 4. Die Pages-Adresse öffnen. Kein Backend, kein Build-Schritt, keine externen JavaScript-CDNs. Drei.js liegt samt Lizenz im Projekt.
 Für lokale Tests ist ein HTTP-Server nötig, da der Browser JavaScript-Module verwendet: `python -m http.server 8000` und dann `http://localhost:8000` öffnen.
 
-## Entwicklungsstand
-- Escaperoom 1, Level 1 und 2: spielbar, je sechs Mathematikstationen und zentrale Knobelaufgaben.
-- **Alle drei Escaperooms beginnen mit demselben geführten Gameplay-Tutorial (Level 0). Tangram und SOMA-Würfel sind die beiden letzten von neun Tutorialstationen.** Dieses Tutorial zählt nicht zu den zehn Mathematiklevels.
-- Die übrigen Mathematiklevels sind als Planung gekennzeichnet. Nach erfolgreichem Tutorial erhält der Spieler den individuellen Code für Level 1 seiner Kampagne; bei den noch nicht entwickelten Leveln gilt er für ein späteres Update.
-- Jedes Level besitzt eine PC-Station und eine Projektionswand mit einem lokalen Lernvideo. Die enthaltenen Lernvideos sind von uns erstellte, stumme Erklärfolien mit Text und Formeln.
-- Das Spiel speichert keine persönlichen Daten auf einem Server. Individuelle Codes sind mit Vigenère verschlüsselt (das Verfahren aus «Die sechs Schlüssel»); GitHub Pages bleibt eine clientseitige Anwendung, daher ist die Codierung keine echte Sicherheitsbarriere.
-- Beim Verlassen eines unvollständigen Levels beginnt dieses beim nächsten Start neu. Die Zugangscodes gelten für spätere Versionen weiter, solange die Schlüsselwörter unverändert bleiben.
+## Entwicklungsstand v0.7.0
+- **3 Escaperooms × 10 Mathematiklevel plus je ein vollständiges Tutorial (33 betretbare Räume).** Die neuen Levels sind spielbare Entwicklungsprototypen, noch keine abschliessend didaktisch und grafisch ausgearbeiteten Releases.
+- Testzugang: Spielername `tuulikki` (Gross-/Kleinschreibung unerheblich), gewünschten Escaperoom und Level wählen; das Codefeld ist deaktiviert. Im Spiel erscheint nur für diesen Namen die Schaltfläche **Levelwechsel**, um jeden Raum direkt zu starten oder neu zu starten.
+- Für alle anderen Namen bleibt das Username-/Vigenère-System verbindlich: Der ausgegebene Code gehört immer zum nächsten Level derselben Kampagne. Alle 30 bisherigen Schlüsselwörter bleiben an ihrer Position erhalten.
+- Alle Tutorials beginnen mit Beamer und Offline-Recherche und enden mit dem Tangram-Quadrat und dem 3×3×3-SOMA-Würfel. In den Mathematiklevels wechseln die anderen SOMA- und Tangramfiguren.
+- PC und Beamer sind in jedem Raum vorhanden. Neue Videos/Schabi-Adressen werden später in `config.js` ergänzt. Leere Felder blockieren das Spiel nicht; der Beamer schaltet auf eine Testprojektion, der PC zeigt den Platzhalter. Die bisherigen drei Videos bleiben erhalten.
+- GitHub Pages ist rein clientseitig. Der Mastername ist ein lokaler Test-Bypass, **kein** geheimer oder sicherer Administrator-Login. Es gibt keine serverseitigen Benutzerkonten oder persönlichen Daten.
+- Beim Verlassen eines unvollständigen Levels beginnt dieses beim nächsten Start neu. Fortschritt wird mit dem notierten Namen und dem Code für den nächsten Raum gesichert.
 
 ## Bedienung – Engine des Optik-Labors
 Die 3D-Engine stammt aus Reto Speerlis eigenem Projekt **Escape the Lab / Optik-Labor**, übernommen mit lokalen Anpassungen für mathematische Karten, SOMA-Raster und Wassergefässe.
@@ -50,12 +51,13 @@ Die gut lesbare Aufgabenanweisung und die Fortschrittsanzeige zeigen jederzeit d
 6. Eimerlabor: drei Bruchmengen exakt abmessen. Eimer greifen und auf der Werkbank unter dem Wasserhahn abstellen. Mit R/F oder T/G über dem Ausguss beziehungsweise einem aufrechten Gefäss kippen. Wasser fliesst bis der Eimer leer beziehungsweise das Zielgefäss voll ist. Nur die Fassungsvermögen sind in Literbrüchen beschriftet, keine Skala oder momentane Mengenanzeige. Die Kontrolle erfolgt erst mit «Prüfen» beim Prüfgefäss; dieses kann selbst zum Ausguss getragen und entleert werden.
 
 ## Primzahlenlabor – Level 2
-Primzahlentafeln bis 100, Primfaktorzerlegung durch wiederholte Division, Teilbarkeitsfragen, ggT mit Verpackungsmodell, kgV am drehbaren Zahnradgetriebe und Anwendungsaufgaben mit Bruchrepetition. Alle Antworten im Raum über bedienbare Knöpfe und Tasten. Die mathematischen Inhalte bauen auf den Grundlagen des Bruchlabors auf. Die Primzahlenauswahl, Zerlegung und Zahnradstellung werden erst nach «Prüfen» bewertet; alle bestehenden Runden bleiben bestehen.
+Primzahlentafeln bis 100, das physische Sieb des Eratosthenes, Primfaktorzerlegung mit sichtbaren Faktorbausteinen, Teilbarkeit, ggT mit Verpackungsmodell, kgV am animierten Dreifach-Zahnradgetriebe, Zugfahrpläne und Anwendungsaufgaben mit Bruchrepetition. Alle Antworten im Raum über bedienbare Knöpfe und Tasten. Die mathematischen Inhalte bauen auf den Grundlagen des Bruchlabors auf. Die Primzahlenauswahl, Zerlegung und Zahnradstellung werden erst nach «Prüfen» bewertet; alle bestehenden Runden bleiben bestehen.
 
 ## Zentrale Knobelaufgaben
 - Level 0: Tangram-Quadrat und SOMA-Würfel (beide erforderlich, SOMA zuletzt).
-- Level 1: Tangram-Flügelfigur.
-- Level 2: Tangram-Stufenfigur und SOMA-Treppe.
+- Level 1: wechselnde Tangramfigur.
+- Level 2: wechselnde Tangramfigur und SOMA-Figur.
+- Level 3–10: je nach Raum wechselnde SOMA- oder Tangramfigur.
 - Tangram: Q/E, R/F, T/G in 45°-Schritten; nur flache Teile rasten in der Bauplatte ein. Geometrische Flächenprüfung statt vorgegebener Einzelteilpositionen, konvexe 3D-Kollision auch an schrägen Kanten. Alle sieben Teile müssen den gesamten Umriss ohne Überschneidung bedecken. Teile ausserhalb des Umrisses können frei abgelegt werden.
 - SOMA: Zielfiguren aus 27 Rasterzellen, zwei fest vorgegebene, physisch gestützte Teile mit garantierter Einführfolge; jede gültige Belegung des Zielrasters wird akzeptiert.
 - Die zusätzlichen Umrisse sind eigene vorläufige Aufgaben. Weitere Vorlagen können nach dem Upload in `core/tangram-model.js` / `core/soma-model.js` ergänzt und über `config.js` je Level ausgewählt werden.
@@ -67,23 +69,25 @@ In `config.js` sind alle 30 Mathematiklevels und das gemeinsame Tutorial angeleg
 - Schlüsselwörter (`word`) nicht ändern, wenn bereits Codes ausgegeben wurden.
 - Neue Level erhalten ein eigenes Modul in `levels/` und verwenden die gemeinsame Engine sowie die Komponenten.
 
-## Geplanter zirkulärer Aufbau
+## Zirkulärer Aufbau – spielbare Prototypen
 
-| Level | Escaperoom 1 – Primarschulrepetition | Escaperoom 2 – Sek 1–2 | Escaperoom 3 – Gymivorbereitung |
+| Level | Grundlagenlabor | Sekundarlabor | Gymilabor |
 |---|---|---|---|
-| 0 | Gameplay-Tutorial inkl. SOMA | Gameplay-Tutorial inkl. SOMA | Gameplay-Tutorial inkl. SOMA |
-| 1 | Bruchlabor (spielbar) | Rationale Zahlen | Brüche und Zahlen im Transfer |
-| 2 | Primzahlenlabor (spielbar) | Potenzen und Zahlenstrukturen | Terme und Potenzen |
-| 3 | Dezimalzahlen, Rechengesetze | Terme und Variablen | Gleichungen, Textprobleme |
-| 4 | Masseinheiten | Gleichungen | Prozente, Verhältnisse |
-| 5 | Winkel, Formen | Proportion und Prozent | Geometrie der Ebene |
-| 6 | Flächen, Umfang | Geometrische Beziehungen | Pythagoras, Raumgeometrie |
-| 7 | Dreisatz, Verhältnisse | Koordinaten und Funktionen | Funktionen und Bewegung |
-| 8 | Muster, Unbekannte | Körper und Netze | Kombinatorik, Statistik |
-| 9 | Daten und Zufall | Bewegung, Daten, Zufall | Vernetzte Transfermission |
-| 10 | Grundlagenmission | Sekundarmission | Prüfungssimulation |
+| 0 | Gameplay-Tutorial | Gameplay-Tutorial | Gameplay-Tutorial |
+| 1 | Bruchlabor | Rationale Zahlen | Bruchrechnung im Transfer |
+| 2 | Primzahlenlabor | Teilbarkeit und Potenzen | Zahlenstrukturen und Fahrpläne |
+| 3 | Gleichungswerkstatt | Terme und Gleichungen | Algebraische Modellierung |
+| 4 | Flächenwerkstatt | Geometrische Beziehungen | Flächen und Pythagoras im Transfer |
+| 5 | Binomische Bauwerkstatt | Binomische Formeln | Faktorisieren und Flächenalgebra |
+| 6 | Winkel- und Spiegelkabinett | Winkel und Symmetrie | Geometrische Strahlengänge |
+| 7 | Koordinatenlabor | Koordinaten und Funktionen | Funktionen und Bewegungen |
+| 8 | Körperlabor | Körper und Netze | Raumgeometrie im Transfer |
+| 9 | Mischwerkstatt | Proportion und Prozent | Verhältnisse im Transfer |
+| 10 | Grundlagenmission | Sekundarmission | Gymi-Transfermission |
 
-Der Lehrplan 21 benennt die Kompetenzen des dritten Zyklus, nicht eine schweizweit verbindliche Reihenfolge nach einzelnen Jahren. Diese Zuordnung ist eine didaktische Planung. Die Gymivorbereitung muss bei der späteren Entwicklung mit den konkreten kantonalen Prüfungsanforderungen (z. B. ZAP Zürich) abgeglichen werden. Die exakten Inhalte der noch nicht entwickelten Levels können sich entsprechend ändern.
+Die Werkstätten verwenden wiederverwendbare Stationen: Balkenwaage mit beidseitigem Entfernen von Gewichten, Term-/Gruppenmaschinen, Kühlanlage, tatsächliche Flächenmodelle und Lochplatten, vier greifbare binomische Flächenstücke, Kreisabrollen, Pythagoras-Quadrate, Laserstrahlen mit drehbaren Spiegeln (Gymi: zwei Spiegel), begehbares Koordinatenfeld, Roboter, Funktionsgenerator, Wasserbehälter mit Füllstand, Würfelnetz-Faltmaschine, Mischanlage, Preis-/Massstab-Rechner, Diagramme, Kugeltrommel und Kombinationsschloss. Eingaben über räumliche Tasten, Regler und physische Gegenstände; vollständige Aufgabenprüfung mit Animation und Stationsjingle. Aufgaben werden beim erneuten Raumstart neu zusammengestellt. Die Geometrie- und Koordinatenräume sind grösser als die Basisräume.
+
+Der Lehrplan 21 benennt die Kompetenzen des dritten Zyklus, nicht eine schweizweit verbindliche Reihenfolge nach einzelnen Jahren. Diese Zuordnung ist eine didaktische Planung. Die Gymivorbereitung muss bei der späteren Entwicklung mit den konkreten kantonalen Prüfungsanforderungen (z. B. ZAP Zürich) abgeglichen werden. Die Prototypen werden bei der weiteren Ausarbeitung entsprechend abgestimmt; Pythagoras und binomische Formeln sind im Grundlagenlabor handelnde Einführungen, nicht vorausgesetzter Primarschulstoff.
 
 ## Tests
 `npm test` benötigt Node.js ab Version 18, keine zusätzlichen npm-Pakete.
@@ -174,3 +178,13 @@ Update-ZIP über v0.5.0 entpacken; die vorhandenen Video- und Three.js-Dateien b
 - Ablagebefehle während einer Drehung werden nach der Drehung ausgeführt. Mit X lässt sich ein gehaltenes Tangram-/SOMA-Teil jederzeit loslassen, auch wenn die Maussteuerung vorübergehend deaktiviert ist. Keine Rückkehr zur Startposition.
 - Der Zugangscode wird anhand der **nächsten** sichtbaren Levelnummer ermittelt: Level 0 → 1, Level 1 → 2 usw. Nach erfolgreichem Lösen aller Aufgaben kann der Code bereits gesichert werden; nach dem Ausgang nochmals. Username und Vigenère-Schlüsselwörter bleiben unverändert. Mit demselben Namen, Escaperoom und Code beim entsprechenden nächsten Level einsteigen.
 - Update-ZIP über v0.6.1 entpacken.
+
+
+## v0.7.0 – Alle drei Kampagnen spielbar
+- Masteruser `tuulikki`: Zugang ohne Code zu allen 33 Räumen; unmittelbarer Wechsel und Neustart über das HUD.
+- Alle 30 Mathematiklevels verfügbar, je ein Tutorial pro Kampagne. Levels 2–10 thematisch spiralig; höhere Schwierigkeiten mit komplexeren Zahlen, mehr Variablen, mehreren Zutaten und Strahlen.
+- Beamer/Schabi-Platzhalter bei fehlender Konfiguration. Kein Video-Download nötig, um neue Räume zu testen.
+- Anpassbare Raumgrössen mit unverändertem Türdurchgang, freier Spielfigur-Startposition und zentraler SOMA-/Tangram-Bauplatte.
+- Module: `core/prototype-tasks.js` (Aufgaben), `levels/prototype-room.js` (Interaktion), `levels/prototype-models.js` (Modelle), `levels/prime-machines.js` (Sieb, Züge).
+- Automatisierte Tests prüfen Mathematik, Bedien-Callbacks, physische Montage, Zugriff auf alle Level, Aufbau mit Baupuzzles, Kollisionsfreiheit bei Spielstart und echtes 3D-Raypicking der neuen Bedienelemente. Kein vollständiger Live-WebGL-Durchlauf auf einem Schulgerät; Grafik und Spielgefühl sind weiterhin zu testen und zu verfeinern.
+- Dieses Update über v0.6.2 entpacken. Es enthält nur geänderte und hinzugekommene Dateien.

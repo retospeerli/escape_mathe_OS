@@ -2,7 +2,7 @@ import {freshFactory,pick} from './core/run-variation.js';
 import {FIGURES} from './core/tangram-model.js';
 import {SOMA_TARGETS} from './core/soma-model.js';
 import {CAMPAIGNS} from './config.js';
-import {clean,roomForLevel,accessGranted,nextUnlock} from './core/crypto.js';
+import {clean,roomForLevel,accessGranted,nextUnlock,isMasterUser} from './core/crypto.js';
 import {LabEngine,THREE as T} from './core/lab-engine.js';
 import {table,screen,button,box,material,text,V} from './core/stations3d.js';
 import {buildFractions,names as fractions} from './levels/fractions-room.js';
@@ -10,29 +10,40 @@ import {buildPrimes,names as primes} from './levels/primes-room.js';
 import {buildSoma} from './levels/soma-room.js';
 import {buildTangram} from './levels/tangram-room.js';
 import {buildTutorial,tutorialSteps,searchResearch,RESEARCH} from './levels/tutorial-room.js';
+import {buildPrototype,stationInfo} from './levels/prototype-room.js';
 const $=id=>document.getElementById(id),modal=$('modal'),body=$('modalBody');
 let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,reward=null,video=null,videoTexture=null,toastTimer;
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
 const btn=(txt,fn,cls)=>{const b=el('button',txt,cls);b.onclick=fn;return b};
+function updateLogin(){
+ const master=isMasterUser($('player').value),tutorial=$('level').value==='-1';
+ $('code').disabled=master||tutorial;
+ $('code').placeholder=master?'Testzugang · kein Code nötig':tutorial?'Tutorial ohne Code':'Code für Level '+(+$('level').value+1);
+ $('masterStatus').hidden=!master;$('loginError').textContent='';
+}
 function showCampaign(i){
  campaign=i;$('campaign').value=i;$('campaigns').querySelectorAll('button').forEach((b,k)=>b.classList.toggle('active',k===i));
- $('level').replaceChildren(new Option('0 · Gameplay-Tutorial',-1));CAMPAIGNS[i].levels.forEach((r,j)=>{const o=new Option((j+1)+' · '+r.name+(r.available?'':' (geplant)'),j);o.disabled=!r.available;$('level').add(o)});$('level').value='-1';$('loginError').textContent='';$('code').placeholder='Tutorial ohne Code';
+ $('level').replaceChildren(new Option('0 · Gameplay-Tutorial',-1));
+ CAMPAIGNS[i].levels.forEach((r,j)=>{const o=new Option((j+1)+' · '+r.name,j);o.disabled=!r.available;$('level').add(o)});
+ $('level').value='-1';$('code').value='';updateLogin();
 }
 CAMPAIGNS.forEach((c,i)=>{const b=btn('',()=>showCampaign(i),'campaign');b.append(el('span','ESCAPEROOM '+(i+1),'num'),el('h2',c.name),el('p',c.age),el('p',c.focus),el('span','Tutorial + '+c.levels.filter(r=>r.available).length+' / 10 Mathelevels','avail'));$('campaigns').append(b);$('campaign').add(new Option((i+1)+' · '+c.name,i))});
-$('campaign').onchange=()=>showCampaign(+$('campaign').value);$('level').onchange=()=>{$('code').placeholder=$('level').value==='-1'?'Tutorial ohne Code':'Code für Level '+(+$('level').value+1);$('loginError').textContent=''};showCampaign(0);
+$('campaign').onchange=()=>showCampaign(+$('campaign').value);$('level').onchange=updateLogin;$('player').oninput=updateLogin;showCampaign(0);
 $('login').onsubmit=e=>{e.preventDefault();name=$('player').value.trim();const i=+$('level').value,selected=roomForLevel(CAMPAIGNS[campaign],i+1);if(clean(name).length<6){$('loginError').textContent='Wähle einen Spielernamen mit mindestens sechs Buchstaben.';return;}if(!selected?.available){$('loginError').textContent='Dieses Level ist noch in Entwicklung.';return;}if(!accessGranted(CAMPAIGNS[campaign],i+1,name,$('code').value)){$('loginError').textContent='Der Code passt nicht zu diesem Level und deinem Namen.';return;}start(i);};
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=!msg;clearTimeout(toastTimer);if(msg)toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function cleanup(){if(ctx){ctx.active=false;ctx.timers.forEach(clearTimeout);ctx=null;}if(video){video.pause();video.removeAttribute('src');video.load();video=null;}videoTexture?.dispose();videoTexture=null;engine?.clearLevel();}
 function start(i){
- if(modal.open)modal.close();cleanup();index=i;level=roomForLevel(CAMPAIGNS[campaign],i+1);won=false;reward=null;$('rewardBtn').hidden=true;$('home').hidden=true;$('game').hidden=false;
+ if(modal.open)modal.close();cleanup();index=i;level=roomForLevel(CAMPAIGNS[campaign],i+1);won=false;reward=null;$('adminBtn').hidden=!isMasterUser(name);$('rewardBtn').hidden=true;$('home').hidden=true;$('game').hidden=false;
  $('roomMeta').textContent='ESCAPEROOM '+(campaign+1)+' · '+(i===-1?'LEVEL 0 · TUTORIAL':'LEVEL '+(i+1)+' / 10');$('roomTitle').textContent=level.name;
  try{
   if(!engine)engine=new LabEngine($('world'),{onWin:win,onTask:(step,msg)=>toast(msg)});
-  engine.resetRoom();engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
-  const fresh=freshFactory(campaign+':'+i),tutorial=i===-1,puzzles=tutorial?[]:(level.puzzles||[{id:'soma'}]).map(p=>{const figure=fresh(p.id+'-figure',()=>pick(p.id==='soma'?['stairs','chair','bathtub','diamond']:['wing','step','cat','bird']));return {...p,figure,label:(p.id==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}),mathNames=i===0?fractions:primes,
-        names=tutorial?tutorialSteps.map(s=>s.name):[...mathNames,...puzzles.map(p=>p.id==='soma'?'SOMA · '+(p.label||'Würfel'):'Tangram · '+(p.label||'Bauplatte'))],
-        ids=tutorial?tutorialSteps.map(s=>s.id):[...mathNames.map((_,j)=>(i===0?'f':'p')+j),...puzzles.map(p=>p.id)];
-  ctx={engine,fresh,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
+  engine.resetRoom();engine.setRoomHalf(level.roomHalf||8.5);engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
+  const fresh=freshFactory(campaign+':'+i),tutorial=i===-1,module=level.module,
+    puzzles=tutorial?[]:(level.puzzles||[{id:'soma'}]).map(p=>{const figure=fresh(p.id+'-figure',()=>pick(p.id==='soma'?['stairs','chair','bathtub','diamond']:['wing','step','cat','bird']));return {...p,figure,label:(p.id==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}),
+    stations=tutorial?tutorialSteps:module==='fractions'?fractions.map((name,j)=>({name,id:'f'+j})):module==='primes'?primes.map((name,j)=>({name,id:'p'+j})):stationInfo(module),
+    names=[...stations.map(s=>s.name),...puzzles.map(p=>p.id==='soma'?'SOMA · '+p.label:'Tangram · '+p.label)],
+    ids=[...stations.map(s=>s.id),...puzzles.map(p=>p.id)];
+  ctx={engine,fresh,difficulty:CAMPAIGNS[campaign].difficulty,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
    current(){return ids.find(id=>!this.completed.has(id));},
    require(id){if(!tutorial)return true;if(this.completed.has(id))return false;if(this.current()===id)return true;toast('Zuerst: '+names[ids.indexOf(this.current())]);return false;},
    somaProgress(n){this.somaCount=n;updateTask();},
@@ -43,8 +54,9 @@ function start(i){
     this.completed.add(id);engine.audio.play('taskComplete');update();toast('✓ '+names[ids.indexOf(id)]+' gelöst');
     if(this.completed.size===ids.length){reward=nextUnlock(CAMPAIGNS[campaign],index+1,name);if(reward){$('rewardBtn').textContent='Code für Level '+reward.levelNumber+' sichern';$('rewardBtn').hidden=false;}engine.completeLevel();}return true;
    }};
-  (tutorial?buildTutorial:i===0?buildFractions:buildPrimes)(ctx);
+  if(tutorial)buildTutorial(ctx);else if(module==='fractions')buildFractions(ctx);else if(module==='primes')buildPrimes(ctx);else buildPrototype(ctx,module,ctx.difficulty);
   if(!tutorial)for(const p of puzzles){const center=puzzles.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:puzzles.length===2,figure:p.figure||'cube'});else buildTangram(ctx,{figure:p.figure,center});}
+  if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
   installMedia();engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
  }catch(err){console.error(err);$('game').hidden=true;$('home').hidden=false;$('loginError').textContent='3D konnte nicht gestartet werden. '+err.message;}
 }
@@ -95,26 +107,38 @@ function tutorialPC(){
 function pc(){
  if(ctx?.tutorial){tutorialPC();return;}
  show('Schabi-Lernstation','LERNMATERIAL');
- if(level.schabi){const a=el('a','Schabi in neuem Tab öffnen');a.href=level.schabi;a.target='_blank';a.rel='noopener noreferrer';const frame=document.createElement('iframe');frame.src=level.schabi;frame.title='Schabi-Lernseite';body.append(frame,a);}else body.append(el('p','Die Schabi-Adresse wird später von der Lehrperson eingetragen. Nutze unterdessen das Lernvideo am Beamer.','note'));
+ if(level.schabi){const a=el('a','Schabi in neuem Tab öffnen');a.href=level.schabi;a.target='_blank';a.rel='noopener noreferrer';const frame=document.createElement('iframe');frame.src=level.schabi;frame.title='Schabi-Lernseite';body.append(frame,a);}else body.append(el('p','Die Schabi-Adresse wird später von der Lehrperson eingetragen. Die Aufgaben im Raum sind bereits spielbar.','note'));
 }
 function installMedia(){
- const e=engine;
- // Eine echte Projektionsfläche und der Projektor im Raum, keine Video-Popups.
- const g=new T.Group();g.position.set(0,0,7.9);g.rotation.y=Math.PI;e.add(g,{solid:false});
- const s=screen(g,4.8,2.7,0,2.45,.09,(c,w,h)=>{text(c,'LERNVIDEO',w/2,h*.38,h*.13);text(c,'▶ Am Beamer starten',w/2,h*.65,h*.09,'#9be6c1');});
- video=document.createElement('video');video.src=level.video;video.playsInline=true;video.preload='metadata';video.volume=.7;
- const mediaCtx=ctx;video.addEventListener('playing',()=>{if(mediaCtx.active&&mediaCtx===ctx&&mediaCtx.tutorial&&mediaCtx.current()==='video')mediaCtx.done('video');});
- videoTexture=new T.VideoTexture(video);videoTexture.colorSpace=T.SRGBColorSpace;const original=s.mesh.material.map;
- function power(){e.audio.unlock();if(video.paused){s.mesh.material.map=videoTexture;s.mesh.material.needsUpdate=true;video.play().catch(()=>toast('Video konnte nicht gestartet werden.'));}else video.pause();}
- e.register(s.mesh,{interactive:true,solid:false,hoverHint:'Lernvideo starten / pausieren',onClick:power});
- button(e,g,-1.45,.87,.15,.85,.32,'▶ / ‖',power,{hint:'Video abspielen / pausieren'});
- button(e,g,-.49,.87,.15,.85,.32,'−10 s',()=>{video.currentTime=Math.max(0,video.currentTime-10)});
- button(e,g,.49,.87,.15,.85,.32,'+10 s',()=>{if(Number.isFinite(video.duration))video.currentTime=Math.min(video.duration,video.currentTime+10)});
- button(e,g,1.45,.87,.15,.85,.32,'Aus',()=>{video.pause();s.mesh.material.map=original;s.mesh.material.needsUpdate=true;});
- const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,5.6);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
+ const e=engine,h=e.roomHalf,mediaCtx=ctx;
+ const g=new T.Group();g.position.set(0,0,h-.6);g.rotation.y=Math.PI;e.add(g,{solid:false});
+ const s=screen(g,4.8,2.7,0,2.45,.09);
+ const standby=()=>s.render((c,w,H)=>{text(c,'BEAMER',w/2,H*.34,H*.13);text(c,level.video?'▶ Lernvideo starten':'▶ Beamer testen',w/2,H*.62,H*.085,'#9be6c1');if(!level.video)text(c,'Video folgt',w/2,H*.82,H*.07,'#b3cbd2');});
+ standby();let preview=false,failed=false;
+ const original=s.mesh.material.map;
+ function demo(){preview=!preview;s.mesh.material.map=original;s.mesh.material.needsUpdate=true;
+  if(preview)s.render((c,w,H)=>{text(c,level.name,w/2,H*.28,H*.11,'#d8f2e6','center',w*.92);text(c,'Beamer eingeschaltet',w/2,H*.54,H*.10);text(c,'Lernvideo wird später ergänzt',w/2,H*.78,H*.075,'#d0e3e5');});else standby();
+  if(preview&&mediaCtx.active&&mediaCtx.tutorial&&mediaCtx.current()==='video')mediaCtx.done('video');
+ }
+ if(level.video){
+  video=document.createElement('video');video.src=level.video;video.playsInline=true;video.preload='metadata';video.volume=.7;
+  video.addEventListener('playing',()=>{if(mediaCtx.active&&mediaCtx===ctx&&mediaCtx.tutorial&&mediaCtx.current()==='video')mediaCtx.done('video');});
+  video.addEventListener('error',()=>{if(mediaCtx.active&&mediaCtx===ctx){failed=true;standby();}});
+  videoTexture=new T.VideoTexture(video);videoTexture.colorSpace=T.SRGBColorSpace;
+ }
+ function power(){e.audio.unlock();if(!video||failed){demo();return;}
+  if(video.paused){s.mesh.material.map=videoTexture;s.mesh.material.needsUpdate=true;video.play().catch(()=>{if(mediaCtx.active&&mediaCtx===ctx){failed=true;demo();}});}else video.pause();
+ }
+ function off(){video?.pause();preview=false;s.mesh.material.map=original;s.mesh.material.needsUpdate=true;standby();}
+ e.register(s.mesh,{interactive:true,solid:false,hoverHint:'Beamer ein / aus',onClick:power});
+ button(e,g,-1.45,.87,.15,.85,.32,'▶ / ‖',power,{hint:'Beamer starten / pausieren'});
+ if(level.video){button(e,g,-.49,.87,.15,.85,.32,'−10 s',()=>{if(video&&Number.isFinite(video.duration))video.currentTime=Math.max(0,video.currentTime-10)});
+ button(e,g,.49,.87,.15,.85,.32,'+10 s',()=>{if(video&&Number.isFinite(video.duration))video.currentTime=Math.min(video.duration,video.currentTime+10)});}
+ button(e,g,1.45,.87,.15,.85,.32,'Aus',off);
+ const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,h-2.9);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
  e.wallMedia={powerOff(){video?.pause();}};
- const p=table(e,4.6,-7,0,ctx.tutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
- const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,h)=>{text(c,ctx.tutorial?'RECHERCHE':'SCHABI',w/2,h*.36,h*.24);text(c,ctx.tutorial?'Mathe-Lexikon öffnen':'Klicke für Lernmaterial',w/2,h*.75,h*.12,'#a2e5c5');});
+ const p=table(e,4.6,-h+1.5,0,ctx.tutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
+ const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,H)=>{text(c,ctx.tutorial?'RECHERCHE':'SCHABI',w/2,H*.36,H*.24);text(c,ctx.tutorial?'Mathe-Lexikon öffnen':level.schabi?'Klicke für Lernmaterial':'Lernseite folgt',w/2,H*.75,H*.12,'#a2e5c5');});
  p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:ctx.tutorial?'PC-Recherche öffnen':'Schabi öffnen'});
 }
 function showReward(final=false){
@@ -138,11 +162,12 @@ function win(){
 }
 function leave(){
  const next=reward;engine?.stop();cleanup();$('game').hidden=true;$('home').hidden=false;$('rewardBtn').hidden=true;
- $('code').value='';
+ $('code').value='';updateLogin();
  if(next?.room.available){$('level').value=String(next.levelNumber-1);$('level').onchange();$('code').value=next.code;}
  reward=null;
 }
 $('rewardBtn').onclick=()=>{if(reward)showReward(false);};
 $('closeModal').onclick=()=>modal.close();modal.addEventListener('cancel',e=>{if(won)e.preventDefault()});modal.addEventListener('close',()=>{if(!modal.open&&engine){engine.dialogOpen=false;engine.syncHUD();}$('closeModal').hidden=false;});
-$('leaveBtn').onclick=()=>{if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
+$('adminBtn').onclick=()=>{if(!isMasterUser(name))return;show('Levelwechsel','TESTZUGANG');const c=el('select'),l=el('select');CAMPAIGNS.forEach((v,k)=>c.add(new Option((k+1)+' · '+v.name,k)));c.value=String(campaign);function fill(){l.replaceChildren(new Option('0 · Gameplay-Tutorial',-1));CAMPAIGNS[+c.value].levels.forEach((v,k)=>l.add(new Option((k+1)+' · '+v.name,k)));}c.onchange=fill;fill();l.value=String(index);body.append(el('label','Escaperoom'),c,el('label','Level'),l,btn('Level starten / neu starten',()=>{const k=+l.value;showCampaign(+c.value);$('level').value=String(k);updateLogin();modal.close();start(k);},'primary'));};
+$('leaveBtn').onclick=()=>{if(isMasterUser(name)){leave();return;}if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
 $('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt SOMA- und Tangramteile, Eimer oder Tutorial-Gegenstände frei ab; Bruchkarten werden zur Ablage zurückgelegt.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA und Eimer 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Am Eimertisch stellst du Gefässe unter den Hahn und kippst sie über anderen Gefässen oder dem Ausguss. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};

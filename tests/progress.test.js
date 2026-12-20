@@ -30,3 +30,14 @@ test('Fortschritt mit Username und Code sichern: Wiedereinstieg in Level 1 und L
  assert.equal(accessGranted(c,1,name,'FALSCH'),false);
  assert.equal(two.code,'BRBTDTLDXZ');
 });
+
+import {isMasterUser} from '../core/crypto.js';
+test('Masteruser tuulikki: direkter Zugriff auf alle 33 Räume; normale Benutzer brauchen ihren Code',()=>{
+ for(const campaign of CAMPAIGNS)for(let n=0;n<=10;n++){
+  assert.ok(accessGranted(campaign,n,'tuulikki',''));assert.ok(accessGranted(campaign,n,' TUULIKKI ',''));
+  if(n)assert.equal(accessGranted(campaign,n,'Mathetest',''),false);
+  assert.equal(accessGranted(campaign,n,'tuulikki-test',''),n===0);
+ }
+ assert.ok(isMasterUser('tuulikki'));assert.equal(isMasterUser('tuu-likki'),false);
+ assert.equal(accessGranted(CAMPAIGNS[0],11,'tuulikki',''),false);
+});
