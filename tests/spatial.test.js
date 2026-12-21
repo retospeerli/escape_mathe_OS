@@ -14,9 +14,9 @@ const canvasMock=()=>{const canvas={};const context=new Proxy({canvas},{get:(o,k
 globalThis.document={createElement:canvasMock};
 function engine(h=8.5){
  const e=Object.create(LabEngine.prototype);e.scene=new T.Scene();e.levelRoot=new T.Group();e.scene.add(e.levelRoot);e.objects=new Map();e.solids=new Set();e.falling=new Map();e.rotations=new Map();e.furniture=[];e.furnitureParts=[];e.rideTargets=new Map();
- e.roomHalf=h;e.interactionReach=2.4;e.ray=new T.Raycaster();e.pointer=new T.Vector2();e.camera=new T.PerspectiveCamera(62,1,.06,70);e.camera.rotation.order='YXZ';e.camera.position.set(0,1.7,4.35);e.mainTable=new T.Group();e.mainTable.visible=false;e.mainTableHalf={x:1.9,z:.85};e.audio={play(){}};e.state='playing';e.keys=new Set();e.yaw=0;e.pitch=0;return e;
+ e.roomHalf=h;e.interactionReach=2.4;e.ray=new T.Raycaster();e.pointer=new T.Vector2();e.camera=new T.PerspectiveCamera(62,1,.06,70);e.camera.rotation.order='YXZ';e.camera.position.set(0,1.7,4.35);e.mainTable=new T.Group();e.mainTable.visible=false;e.mainTableHalf={x:1.9,z:.85};e.audio={play(){}};e.selectionBox={visible:false,box:new T.Box3()};e.state='playing';e.keys=new Set();e.yaw=0;e.pitch=0;return e;
 }
-function context(h,d=0){const e=engine(h),completed=new Set();return {engine:e,difficulty:d,updates:[],active:true,completed,fresh:freshFactory('test'+Math.random()),done(id){completed.add(id);return true;}};}
+function context(h,d=0){const e=engine(h),completed=new Set();return {engine:e,difficulty:d,updates:[],active:true,feedback(){},completed,fresh:freshFactory('test'+Math.random()),done(id){completed.add(id);return true;}};}
 test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatten',()=>{
  for(const c of CAMPAIGNS)for(const l of c.levels){const ctx=context(l.roomHalf,c.difficulty);const built=buildSpatial(ctx,l.module);assert.equal(built.length,stationInfo(l.module).length);const ps=l.puzzles;
   for(const p of ps){const center=ps.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:ps.length===2,figure:'cube'});else buildTangram(ctx,{figure:'square',center});}
@@ -26,22 +26,22 @@ test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatt
  }
 });
 test('Tutorial baut dieselben originalen Puzzleformen',()=>{for(let i=0;i<3;i++){const ctx=context(8.5,i);const built=buildTutorial(ctx);assert.ok(built.tangram&&built.soma);}});
-test('Tutorial v0.8.0: ursprüngliches Wasserwerk und keine neuen Aufgaben-Panels',()=>{
+test('Tutorial: fünf Werkbänke, keine Quizobjekte, ursprüngliches Wasserwerk mit zwei Bruchzylindern',()=>{
  for(let i=0;i<3;i++){
   const ctx=context(8.5,i),built=buildTutorial(ctx),m=built.liquid;
   assert.equal(m.vessels.length,2);
   const [small,big]=m.vessels;
-  assert.ok([250,300,350,400].includes(small.capacity));
+  assert.ok([200,300,400].includes(small.capacity));
   assert.equal(big.capacity,2*small.capacity);
   assert.equal(small.goal,small.capacity);
   assert.equal(big.goal,null);
   assert.equal(small.volume,0);assert.equal(big.volume,0);
-  const instructions=[];ctx.engine.levelRoot.traverse(o=>{if(o.userData.instruction)instructions.push(o);});
-  assert.equal(instructions.length,0);
+  assert.equal(ctx.engine.furniture.length,5);
+  const bad=[...ctx.engine.objects].filter(([o,v])=>v.draggable&&!ctx.engine.validObject(o)).map(([o])=>o.name);assert.deepEqual(bad,[]);
   assert.ok(m.begin(small,m.tap,'fill'));
   for(let k=0;k<1200&&m.flow;k++)m.update(.025);
   m.update(.025);assert.equal(m.flow,null);assert.equal(Math.round(small.volume),small.capacity);
-  assert.ok(ctx.completed.has('mc'));
+  assert.ok(ctx.completed.has('water'));
  }
 });
 test('Messzylinder gleiche Füllhöhe bei gleichem Volumen; kontinuierliche Mengenerhaltung',()=>{
@@ -141,5 +141,35 @@ test('Die vordere und hintere Zylinderreihe sind über die zum Spieler gerichtet
   const p=v.badge.mesh.getWorldPosition(V());look(e,p,e.camera.position.clone());
   const hit=e.aimTarget();assert.equal(hit?.object,v.group,'das sichtbare Bruchschild wählt den Zylinder '+v.caption);
   assert.ok(hit.distance<=e.interactionReach);
+ }
+});
+
+test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich greifen und einsetzen',()=>{
+ for(let run=0;run<3;run++){
+  const ctx=context(8.5,run),r=buildTutorial(ctx),e=ctx.engine;
+  const put=(g,obj,x,y,z)=>{
+   const p=g.worldToLocal(e.bounds(obj).getCenter(V()));
+   look(e,e.bounds(obj).getCenter(V()),g.localToWorld(V(p.x,1.7,1.65)));
+   e.grab(obj);assert.ok(e.held===obj,'Griff: '+obj.name);
+   const N=Math.max(1,Math.ceil(Math.abs(x-p.x)/.25));
+   for(let j=1;j<=N;j++){const xx=p.x+(x-p.x)*j/N;look(e,g.localToWorld(V(xx,1.72,.54)),g.localToWorld(V(xx,1.7,1.65)));e.moveHeld();assert.ok(e.held===obj,'Tragen: '+obj.name);}
+   look(e,g.localToWorld(V(x,y,z)),g.localToWorld(V(x,1.7,1.55)));
+   e.moveHeld();e.placeHeld('left');assert.ok(e.held===null,'Einrasten: '+obj.name);assert.ok(e.validObject(obj),'Kollision: '+obj.name);
+  };
+  const n=r.numbers,nums=[...n.cards].sort((a,b)=>a.id-b.id);
+  nums.forEach((p,i)=>{put(n.g,p.root,(i-2)*.94,1.63,-.47);assert.ok(i===4||!ctx.completed.has('numbers'));});
+  assert.ok(ctx.completed.has('numbers'));
+  const b=r.bodies;
+  b.names.forEach((s,i)=>{const o=b.bodies.find(q=>q.userData.tutorialBody===s.id);put(b.g,o,(i-2.5)*.92,1.35,-.54);assert.ok(i===5||!ctx.completed.has('bodies'));});
+  assert.ok(ctx.completed.has('bodies'));
+  const f=r.shapes;
+  f.shapes.forEach((s,i)=>{const p=f.cards.find(q=>q.id===s.id);put(f.g,p.root,(i-3)*.84,1.42,-.47);assert.ok(i===6||!ctx.completed.has('shapes'));});
+  assert.ok(ctx.completed.has('shapes'));
+  const m=r.mental,solution=[];let rest=m.target;
+  for(const p of [...m.pieces].sort((a,b)=>b.value-a.value))if(p.value<=rest){solution.push(p);rest-=p.value;if(!rest)break;}
+  assert.equal(rest,0);
+  solution.forEach((p,i)=>{const s=m.slots[i];put(m.g,p.obj,...s.p);for(let k=0;k<35;k++)ctx.updates.forEach(fn=>fn(.016));});
+  for(let k=0;k<500;k++)ctx.updates.forEach(fn=>fn(.016));
+  assert.ok(ctx.completed.has('balance'));assert.equal(m.angle,0);
  }
 });
