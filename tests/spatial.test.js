@@ -26,6 +26,24 @@ test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatt
  }
 });
 test('Tutorial baut dieselben originalen Puzzleformen',()=>{for(let i=0;i<3;i++){const ctx=context(8.5,i);const built=buildTutorial(ctx);assert.ok(built.tangram&&built.soma);}});
+test('Tutorial v0.8.0: ursprüngliches Wasserwerk und keine neuen Aufgaben-Panels',()=>{
+ for(let i=0;i<3;i++){
+  const ctx=context(8.5,i),built=buildTutorial(ctx),m=built.liquid;
+  assert.equal(m.vessels.length,2);
+  const [small,big]=m.vessels;
+  assert.ok([250,300,350,400].includes(small.capacity));
+  assert.equal(big.capacity,2*small.capacity);
+  assert.equal(small.goal,small.capacity);
+  assert.equal(big.goal,null);
+  assert.equal(small.volume,0);assert.equal(big.volume,0);
+  const instructions=[];ctx.engine.levelRoot.traverse(o=>{if(o.userData.instruction)instructions.push(o);});
+  assert.equal(instructions.length,0);
+  assert.ok(m.begin(small,m.tap,'fill'));
+  for(let k=0;k<1200&&m.flow;k++)m.update(.025);
+  m.update(.025);assert.equal(m.flow,null);assert.equal(Math.round(small.volume),small.capacity);
+  assert.ok(ctx.completed.has('mc'));
+ }
+});
 test('Messzylinder gleiche Füllhöhe bei gleichem Volumen; kontinuierliche Mengenerhaltung',()=>{
  const ctx=context(8.5),a=apparatus(ctx,'test','Wasserwerk',[0,0,0,0]),m=liquidStation(a,{spec:{capacities:[500,750,1000],initial:[500,250,0],goals:[0,750,null]}});
  assert.ok(Math.abs(volumeForHeight(heightForML(500))-500)<1e-8);
