@@ -8,12 +8,27 @@ export function visual(mesh){mesh.userData.noCollider=true;mesh.userData.ignoreR
 export function label(g,caption,x,y,z,w=.65,h=.15,bg='#294351',ink='#f4f8f5'){
  const p=panel(g,w,h,x,y,z,(c,W,H)=>text(c,caption,W/2,H/2,H*.67,ink,'center',W*.95),bg);p.mesh.userData.ignoreRay=true;return p;
 }
+// A single sentence, visually wrapped rather than turned into an input UI.
+export function instructionPanel(g,sentence,x=0,y=3.16,z=.10,w=3.55,h=.40){
+ const p=panel(g,w,h,x,y,z,null,'#203e4c');p.mesh.userData.ignoreRay=true;
+ function write(value){
+  p.mesh.userData.instruction=value; p.mesh.name='Auftrag: '+value;
+  p.render((c,W,H)=>{const words=value.trim().split(/\s+/),lines=[];let line='';const size=Math.min(H*.38,W/36);
+   c.font='600 '+size+'px system-ui, sans-serif';
+   for(const word of words){const trial=line?line+' '+word:word;const measured=c.measureText?.(trial)?.width??trial.length*size*.53;if(line&&measured>W*.91){lines.push(line);line=word;}else line=trial;}
+   if(line)lines.push(line);const fs=Math.min(size,H*.77/Math.max(1,lines.length));
+   lines.forEach((l,i)=>text(c,l,W/2,H/2+(i-(lines.length-1)/2)*fs*1.15,fs,'#f3faf7','center',W*.93));
+  });
+ }
+ write(sentence);return {mesh:p.mesh,write};
+}
 export function apparatus(ctx,id,title,pose){
  const e=ctx.engine,g=new T.Group();g.name=title;g.position.set(...pose.slice(0,3));g.rotation.y=pose[3]||0;e.add(g,{solid:false});
  const led=new T.Mesh(new T.SphereGeometry(.055,16,12),new T.MeshStandardMaterial({color:0xe1ab55,emissive:0x8a4b13,emissiveIntensity:.85}));led.position.set(1.43,2.58,.08);g.add(visual(led));
  label(g,title,0,2.58,.03,2.72,.20);
- let solved=false;
- return {g,e,id,ctx,allowed:()=>!solved&&(ctx.require?.(id)!==false),get solved(){return solved;},
+ let solved=false,task=null;
+ return {g,e,id,ctx,get instruction(){return task?.mesh.userData.instruction||'';},
+  instruct(sentence){if(!sentence)return;if(task)task.write(sentence);else task=instructionPanel(g,sentence);},allowed:()=>!solved&&(ctx.require?.(id)!==false),get solved(){return solved;},
   finish(){if(solved||ctx.completed?.has(id))return false;if(ctx.tutorial&&ctx.current?.()!==id)return false;const ok=ctx.done(id);if(ok===false)return false;solved=true;led.material.color.setHex(0x78ffc4);led.material.emissive.setHex(0x36ef9e);return true;},
   watch(fn){ctx.updates.push(dt=>{if(!solved&&(!ctx.tutorial||ctx.current?.()===id))fn(dt);});}};
 }

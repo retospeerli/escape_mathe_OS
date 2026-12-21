@@ -146,25 +146,28 @@ export function gearTrain(a,train=false){
   const hub=disk(.052+i*.009,.037,material(0x9daad0));hub.position.z=.08;obj.add(hub);
   g.updateWorldMatrix(true,true);e.levelRoot.attach(obj);obj.userData.racked=true;gears.push(obj);axles.push(mount);
  }
- let theta=0,prev=null,steps=0,attached=false;
+ let theta=0,steps=0,toothGoal=0,attached=false;
  function setTurns(t){theta=Math.max(0,t);steps=theta/(2*Math.PI)*numbers[0];gears.forEach((o,i)=>{if(mounted[i])o.quaternion.copy(g.getWorldQuaternion(new T.Quaternion()).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),theta*numbers[0]/numbers[i]*(i%2?-1:1))));});}
- function rayAngle(){const p=planeAim(e,g,z+.1);if(!p)return null;const dx=p.x-centers[0],dy=p.y-cy;return Math.hypot(dx,dy)>.04?Math.atan2(dy,dx):null;}
+ function turn(mode,i){
+  if(!a.allowed()||!mounted.every(Boolean)||!mounted[i]||!['Q','E'].includes(mode))return false;
+  toothGoal=Math.max(0,Math.round(toothGoal)+(mode==='E'?1:-1));e.audio.play('rotate');return true;
+ }
  gears.forEach((obj,i)=>{
-  const option={draggable:true,solid:true,carryAssist:true,isMounted:()=>mounted[i]||obj.userData.racked===true,hoverHint:'Zahnrad aufnehmen und auf Achse stecken',
-   onGrab(){if(!a.allowed())return false;if(mounted[i]){if(!mounted.every(Boolean)||i!==0)return false;prev=rayAngle();return true;}obj.userData.racked=false;return true;},
-   onMove(){if(!mounted[i])return;if(!mounted.every(Boolean))return;const p=rayAngle();if(p===null)return;if(prev!==null){const delta=Math.atan2(Math.sin(p-prev),Math.cos(p-prev));if(Math.abs(delta)<1)setTurns(theta+delta);}prev=p;},
-   onHeldPlace(){if(mounted[i]){setTurns(Math.round(steps)*2*Math.PI/numbers[0]);prev=null;return true;}
+  const option={draggable:true,rotatable:true,rotationKeys:['Q','E'],solid:true,carryAssist:true,isMounted:()=>mounted[i]||obj.userData.racked===true,hoverHint:'Zahnrad aufnehmen · nach Montage Q/E drehen',
+   onTurnCommand:mode=>turn(mode,i),
+   onGrab(){if(!a.allowed())return false;if(mounted[i]){return mounted.every(Boolean);}obj.userData.racked=false;return true;},
+   onHeldPlace(){if(mounted[i])return true;
     const p=planeAim(e,g,z+.02);if(!p||Math.hypot(p.x-centers[i],p.y-cy)>.22)return undefined;
     const dest=g.localToWorld(V(centers[i],cy,z));if(!e.snapPath(obj,[g.localToWorld(V(centers[i],cy,.80)),dest]))return false;
     mounted[i]=true;attached=true;setTurns(theta);return true;},
-   onCancelCarry(){if(mounted[i]){prev=null;setTurns(Math.round(steps)*2*Math.PI/numbers[0]);return true;}obj.userData.racked=false;return true;},
+   onCancelCarry(){if(mounted[i])return true;obj.userData.racked=false;return true;},
    carryTarget(object){if(mounted[i])return e.bounds(obj).getCenter(V());const p=g.worldToLocal(e.ray.ray.at(e.carryDistance,V()));p.z=Math.max(.40,p.z);return g.localToWorld(p);}};
   e.register(obj,option);
  });
  // An odometer records gear tooth advances, not a numerical input.
  const od=label(g,'0',0,.98,.09,.68,.22);
- let last=-1;a.watch(()=>{const v=Math.round(steps);if(v!==last){last=v;od.render((c,W,H)=>{c.fillStyle='#18323d';c.fillRect(0,0,W,H);c.font='bold '+H*.62+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#eaf8ef';c.fillText(String(v)+(train?' min':' Z'),W/2,H/2);});}if(mounted.every(Boolean)&&Math.abs(steps-target)<.035&&!e.held)a.finish();});
- return {gears,mounted,numbers,target,get steps(){return steps;},setTurns};
+ let last=-1;a.watch(dt=>{const delta=toothGoal-steps,advance=Math.sign(delta)*Math.min(Math.abs(delta),Math.max(0,dt)*10);if(Math.abs(delta)>.000001)setTurns((Math.abs(delta)<.001?toothGoal:steps+advance)*2*Math.PI/numbers[0]);const v=Math.round(steps);if(v!==last){last=v;od.render((c,W,H)=>{c.fillStyle='#18323d';c.fillRect(0,0,W,H);c.font='bold '+H*.62+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#eaf8ef';c.fillText(String(v)+(train?' min':' Z'),W/2,H/2);});}if(mounted.every(Boolean)&&Math.abs(steps-target)<.00001&&toothGoal===target)a.finish();});
+ return {gears,mounted,numbers,target,get steps(){return steps;},setTurns(t){setTurns(t);toothGoal=Math.round(steps);}};
 }
 export function balance(a,variant='equation'){
  const d=D(a),spec=fresh(a,()=>{let x=rand(2,4+d),n=rand(1,2+d),m=variant==='combine'?1:rand(1,3+d);return {x,n,m,target:n*x+m};});

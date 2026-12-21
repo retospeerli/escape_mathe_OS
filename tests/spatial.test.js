@@ -6,7 +6,7 @@ import {buildSpatial,stationInfo} from '../levels/spatial-room.js';
 import {buildTutorial} from '../levels/tutorial-room.js';
 import {CAMPAIGNS} from '../config.js';
 import {freshFactory} from '../core/run-variation.js';
-import {heightForML,volumeForHeight,liquidStation} from '../levels/liquid-lab.js';
+import {heightForML,volumeForHeight,liquidStation,makeFractionSpec,WHOLE_ML,INNER_RADIUS} from '../levels/liquid-lab.js';
 import {apparatus} from '../core/spatial-station.js';
 import {buildSoma} from '../levels/soma-room.js';
 import {buildTangram} from '../levels/tangram-room.js';
@@ -22,7 +22,7 @@ test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatt
   for(const p of ps){const center=ps.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:ps.length===2,figure:'cube'});else buildTangram(ctx,{figure:'square',center});}
   const bad=[...ctx.engine.objects].filter(([o,v])=>v.draggable&&!ctx.engine.validObject(o)).map(([o])=>o.name);
   assert.deepEqual(bad,[],c.difficulty+' '+l.module+' Greifobjekte');
-  assert.ok(built.every(x=>x.machine!=null));
+  assert.ok(built.every(x=>x.machine!=null&&x.a.instruction.length>5));
  }
 });
 test('Tutorial baut dieselben originalen Puzzleformen',()=>{for(let i=0;i<3;i++){const ctx=context(8.5,i);const built=buildTutorial(ctx);assert.ok(built.tangram&&built.soma);}});
@@ -55,7 +55,7 @@ test('Wasserhahn, Ausguss, Umgiessen: echte Glaspositionen und volle/entleerte G
  }
 });
 import {gearTrain,fractionCake,cubeNet} from '../levels/spatial-machines.js';
-test('Getriebe: Zahnräder tatsächlich aufstecken, mit der Maus einen gemeinsamen Umlauf drehen',()=>{
+test('Getriebe: Zahnräder tatsächlich aufstecken, mit Q/E einen gemeinsamen Umlauf drehen',()=>{
  const ctx=context(8.5),a=apparatus(ctx,'gear','Getriebe',[0,0,-5,0]),e=ctx.engine,m=gearTrain(a);
  const axles=a.g.children.filter(o=>o.isGroup&&o.children.length===0).filter(o=>Math.abs(o.position.y-1.76)<.001);
  assert.equal(axles.length,3);
@@ -66,6 +66,62 @@ test('Getriebe: Zahnräder tatsächlich aufstecken, mit der Maus einen gemeinsam
  }
  const p=axles[0].getWorldPosition(V());const pt=phi=>p.clone().add(V(Math.cos(phi)*.18,Math.sin(phi)*.18,.11));const eye=p.clone().add(V(0,-.06,1.43));
  look(e,pt(0),eye);e.grab(m.gears[0]);assert.equal(e.held,m.gears[0]);
- const steps=m.target/m.numbers[0]*60;for(let i=1;i<=steps;i++){look(e,pt(i/60*Math.PI*2),eye);e.moveHeld();}
- e.placeHeld();ctx.updates.forEach(f=>f(.016));assert.equal(Math.round(m.steps),m.target);assert.ok(ctx.completed.has('gear'));
+ const old=m.steps;look(e,pt(Math.PI/2),eye);e.moveHeld();assert.equal(m.steps,old,'Maus ändert die Verzahnung nicht');
+ assert.equal(e.rotate(m.gears[0],'R'),false);
+ assert.ok(e.rotate(m.gears[0],'E'));for(let i=0;i<12;i++)ctx.updates.forEach(fn=>fn(.02));assert.equal(Math.round(m.steps),1);
+ assert.ok(e.rotate(m.gears[0],'Q'));for(let i=0;i<12;i++)ctx.updates.forEach(fn=>fn(.02));assert.equal(Math.round(m.steps),0);
+ for(let i=0;i<m.target;i++){assert.ok(e.rotate(m.gears[0],'E'));for(let j=0;j<6;j++)ctx.updates.forEach(fn=>fn(.02));}
+ assert.equal(Math.round(m.steps),m.target);assert.ok(ctx.completed.has('gear'),'automatisch ohne Bestätigung');e.placeHeld();
+
+});
+test('Variierte Bruchzylinder: identischer Durchmesser, exakte Volumen, volle oder leere Startgefässe und Distraktoren',()=>{
+ for(let d=0;d<3;d++)for(let i=0;i<25;i++)for(const mode of ['mix','subtract','ratio','tank','jug']){
+  const s=makeFractionSpec(mode,d);assert.equal(s.whole,WHOLE_ML);
+  assert.ok(s.capacities.every((c,j)=>Number.isInteger(c)&&c===s.whole*s.fractions[j][0]/s.fractions[j][1]&&(s.initial[j]===0||s.initial[j]===c)));
+  if(mode!=='jug'){assert.ok(s.capacities.length>=9);assert.ok(new Set(s.capacities).size<s.capacities.length);}
+  if(mode==='mix'){assert.equal(s.initial[0],0);assert.ok(s.initial.slice(1).every((v,j)=>v===s.capacities[j+1]));assert.equal(s.required.amounts.reduce((a,b)=>a+b,0),s.goals[0]);}
+ }
+ const ctx=context(8.5),a=apparatus(ctx,'cam','Bruchzylinder',[0,0,-5,0]),m=liquidStation(a,{spec:makeFractionSpec('mix',1)});
+ for(const v of m.vessels){
+  assert.ok(ctx.engine.validObject(v.group),'Gefäss steht kollisionsfrei');
+  assert.ok(Math.abs(v.h-heightForML(v.capacity))<1e-9);
+  const shell=v.group.children.find(x=>x.geometry?.type==='CylinderGeometry'&&Math.abs(x.geometry.parameters.radiusTop-INNER_RADIUS-.007)<1e-6);
+  assert.ok(shell);assert.equal(shell.geometry.parameters.radiusBottom,shell.geometry.parameters.radiusTop);
+  for(const p of [V(3,1.7,-3.5),V(-3,2.1,-4.3),V(0,2.7,-3.8)]){
+   ctx.engine.camera.position.copy(p);v.faceViewer();const pos=v.badge.mesh.getWorldPosition(V()),normal=V(0,0,1).applyQuaternion(v.badge.mesh.getWorldQuaternion(new T.Quaternion()));assert.ok(normal.dot(p.clone().sub(pos).normalize())>.999,'Bruchbeschriftung schaut zum Spieler');
+  }
+ }
+});
+function runTransfer(m,e,src,dst,kind){
+ assert.ok(m.begin(src,dst,kind),kind+' beginnt');for(let i=0;i<900&&m.flow;i++){m.update(.025);assert.ok(e.validObject(src.group),kind+' freier Weg');}
+ assert.equal(m.flow,null,kind+' Ende trotz zweireihigem Gefässregal');
+}
+test('Bruchlabor: gefüllte Auswahlgefässe in zwei Reihen mit Distraktoren tatsächlich umgiessen und lösen',()=>{
+ for(let d=0;d<3;d++){
+  const ctx=context(8.5,d),a=apparatus(ctx,'mix','Mischen',[0,0,-5,0]),spec=makeFractionSpec('mix',d),m=liquidStation(a,{spec}),e=ctx.engine;
+  const receiver=m.vessels[0],sources=m.vessels.slice(1),chosen=[];
+  for(const amount of spec.required.amounts){const v=sources.find(x=>x.capacity===amount&&!chosen.includes(x));assert.ok(v);chosen.push(v);}
+  const before=sources.reduce((n,v)=>n+v.volume,0);
+  chosen.forEach(v=>runTransfer(m,e,v,receiver,'pour'));
+  m.update(.02);assert.ok(m.isSolved());assert.ok(ctx.completed.has('mix'));assert.equal(Math.round(receiver.volume),spec.goals[0]);
+  assert.ok(Math.abs(m.vessels.reduce((s,v)=>s+v.volume,0)-before)<.001);
+  assert.ok(sources.filter(v=>!chosen.includes(v)).every(v=>Math.abs(v.volume-v.capacity)<.001));
+ }
+});
+test('Restmengenlabor: richtiger leerer Messzylinder nimmt den Subtrahenden auf',()=>{
+ for(let d=0;d<3;d++){
+  const ctx=context(8.5,d),a=apparatus(ctx,'subtract','Rest',[0,0,-5,0]),spec=makeFractionSpec('subtract',d),m=liquidStation(a,{spec});
+  const src=m.vessels[0],dst=m.vessels.find((v,i)=>i>0&&v.capacity===spec.subtraction.amount);
+  assert.ok(dst);runTransfer(m,ctx.engine,src,dst,'pour');m.update(.02);
+  assert.ok(m.isSolved());assert.ok(ctx.completed.has('subtract'));assert.equal(Math.round(src.volume),spec.subtraction.rest);
+ }
+});
+test('Die vordere und hintere Zylinderreihe sind über die zum Spieler gerichteten Bruchschilder anwählbar',()=>{
+ const ctx=context(8.5),a=apparatus(ctx,'select','Auswahl',[0,0,-5,0]),m=liquidStation(a,{spec:makeFractionSpec('mix')}),e=ctx.engine;
+ for(const v of m.vessels){
+  const base=v.group.getWorldPosition(V());e.camera.position.set(base.x,1.7,-3.42);v.faceViewer();
+  const p=v.badge.mesh.getWorldPosition(V());look(e,p,e.camera.position.clone());
+  const hit=e.aimTarget();assert.equal(hit?.object,v.group,'das sichtbare Bruchschild wählt den Zylinder '+v.caption);
+  assert.ok(hit.distance<=e.interactionReach);
+ }
 });

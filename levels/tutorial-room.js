@@ -1,19 +1,18 @@
 import {apparatus,backing,docks,T,V,box,material,label,polyMesh,palette,visual,staticBody,shuffle} from '../core/spatial-station.js';
 import {fractionOrder,balance} from './spatial-machines.js';
-import {liquidStation} from './liquid-lab.js';
+import {liquidStation,makeFractionSpec} from './liquid-lab.js';
 import {buildSoma} from './soma-room.js';
 import {buildTangram} from './tangram-room.js';
-import {rand} from '../core/run-variation.js';
 export const tutorialSteps=[
  {id:'video',name:'Beamer',instruction:'Gehe zum Beamer und klicke auf die Leinwand.'},
  {id:'pc',name:'PC-Recherche',instruction:'Gehe zum PC und suche im Mathe-Lexikon nach «Würfel».'},
  {id:'numbers',name:'Zahlen ordnen',instruction:'Greife die Zahlentafeln und setze sie aufsteigend in die Halterungen.'},
- {id:'bodies',name:'Körper benennen',instruction:'Setze alle sechs Körper vor die passenden Namen. Rechtsklick legt frei ab.'},
- {id:'shapes',name:'Flächen benennen',instruction:'Ordne die Namensplättchen den Formen zu. Eine komplette Zuordnung löst die Station automatisch.'},
+ {id:'bodies',name:'Körper benennen',instruction:'Setze alle sechs Körper vor die passenden Namen.'},
+ {id:'shapes',name:'Flächen benennen',instruction:'Ordne die Namensplättchen den Formen zu.'},
  {id:'mental',name:'Balkenwaage',instruction:'Greife Gewichte und lege sie auf die freie Waagschale, bis der Balken waagrecht steht.'},
- {id:'mc',name:'Wasserwerk',instruction:'Wähle ein Gefäss und danach Hahn, Ausguss oder anderes Gefäss. Die Leuchtkreise zeigen Quelle und Ziel. Erreiche die grüne Füllmarke.'},
- {id:'tangram',name:'Tangram',instruction:'Lege alle sieben Tangramteile in den Quadrat-Umriss. Die grüne Vorschau zeigt, wo ein Teil einrasten kann. Teile bleiben beweglich.'},
- {id:'soma',name:'SOMA-Würfel',instruction:'Baue den SOMA-Würfel in der Raummitte. Greife und bewege Teile mit der Maus, drehe mit Q/E, R/F, T/G. Links einrasten, rechts frei ablegen.'}
+ {id:'mc',name:'Wasserwerk',instruction:'Fülle den markierten Viertelzylinder am Wasserhahn bis zum Rand.'},
+ {id:'tangram',name:'Tangram',instruction:'Lege alle sieben Tangramteile lückenlos in den Quadratumriss.'},
+ {id:'soma',name:'SOMA-Würfel',instruction:'Baue mit den fünf losen Teilen den SOMA-Würfel in der Raummitte vollständig zusammen.'}
 ];
 export const TUTORIAL_NUMBERS=[1740200,1005740,2004010,1075004,1705400];
 export const TUTORIAL_BODIES=[
@@ -74,8 +73,9 @@ function shapes(a){
 export function buildTutorial(ctx){
  const h=ctx.engine.roomHalf,side=h-1.02;
  const n=apparatus(ctx,'numbers','Zahlen-Rangierbahn',[-side,0,3.5,Math.PI/2]),b=apparatus(ctx,'bodies','Körper-Regal',[-side,0,-2.2,Math.PI/2]),s=apparatus(ctx,'shapes','Formen-Werkstatt',[side,0,-2.7,-Math.PI/2]),m=apparatus(ctx,'mental','Balkenwaage',[side,0,3.4,-Math.PI/2]),w=apparatus(ctx,'mc','Wasserwerk',[-4.4,0,-h+1,0]);
- const numbers=fractionOrder(n,true),body=bodies(b),shape=shapes(s),mental=balance(m),unit=ctx.fresh?.('water',()=>[125,150,175,200][rand(0,3)])||125;
- const liquid=liquidStation(w,{spec:{capacities:[2*unit,4*unit],initial:[0,0],goals:[2*unit,null],mode:'tutorial'}});
+ for(const a of [n,b,s,m,w])a.instruct(tutorialSteps.find(t=>t.id===a.id).instruction);
+ const numbers=fractionOrder(n,true),body=bodies(b),shape=shapes(s),mental=balance(m);
+ const liquid=liquidStation(w,{spec:makeFractionSpec('tutorial')});
  const tangram=buildTangram(ctx,{figure:'square',center:[-2.4,0]});
  const soma=buildSoma(ctx,{figure:'cube',center:[2.15,0],compact:true});
  const e=ctx.engine;e.camera.position.set(0,1.7,4.35);e.yaw=Math.PI;e.pitch=.02;e.applyView();

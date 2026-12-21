@@ -1,19 +1,60 @@
 import {apparatus} from '../core/spatial-station.js';
 import * as M from './spatial-machines.js';
-import {liquidStation} from './liquid-lab.js';
-import {rand,pick} from '../core/run-variation.js';
-const station=(id,name,build)=>({id,name,build});
+import {liquidStation,makeFractionSpec} from './liquid-lab.js';
+const TASKS={
+ 'Bruchmodelle':'Ordne jedem Kreismodell oder Balkenmodell die passende Bruchtafel zu.',
+ 'Bruchwert-Rangierbahn':'Ordne die Brüche von links nach rechts vom kleinsten bis zum grössten.',
+ 'Kürzungswerk':'Kürze jeden dargestellten Bruch vollständig und setze die passende Tafel darunter ein.',
+ 'Erweiterungswerk':'Erweitere jeden Bruch mit dem angegebenen Faktor und setze die passende Tafel ein.',
+ 'Bruchkreis':'Fülle alle markierten Kreissegmente mit den passenden Bruchstücken.',
+ 'Gleichwertige Brüche':'Setze zu jedem Bruch eine gleichwertige Bruchtafel in die Halterung.',
+ 'Primzahl-Sieb':'Sortiere alle Zahlentafeln in Primzahlen und zusammengesetzte Zahlen.',
+ 'Primfaktor-Baum':'Zerlege die angezeigte Zahl in Primfaktoren und setze diese in den Faktorbaum ein.',
+ 'Verpackungswerk · ggT':'Verteile alle roten und blauen Pakete auf möglichst viele gleich zusammengestellte Behälter.',
+ 'Zahnradgetriebe · kgV':'Stecke die Zahnräder auf ihre Achsen und drehe mit Q/E bis zum ersten gemeinsamen Markentreffer.',
+ 'Getriebewerk':'Stecke die Zahnräder auf ihre Achsen und drehe mit Q/E bis zum ersten gemeinsamen Markentreffer.',
+ 'Gleichlauf der Fahrpläne':'Drehe die Uhr bis zum ersten Zeitpunkt, an dem alle drei Züge wieder gleichzeitig abfahren.',
+ 'Temperaturkammer':'Bewege den Regler, bis die Temperatur den angegebenen Sollwert erreicht.',
+ 'Balkenwaage':'Lege so viele passende Gewichte auf die freie Waagschale, dass die Waage im Gleichgewicht ist.',
+ 'Gleichgewicht mit x-Körpern':'Gleiche die Masse der x-Körper und Gewichte mit Gewichten auf der freien Waagschale aus.',
+ 'Gleichgewichtsmaschine':'Bringe die Waagschalen mithilfe der verfügbaren Gewichte ins Gleichgewicht.',
+ 'Terme als Flächen':'Setze die vier Termplatten zu einem vollständigen Quadrat zusammen.',
+ 'Bruchgleichheit':'Ordne jedem Bruch eine gleichwertige Bruchtafel zu.',
+ 'Umfangsrahmen':'Lege die vier Seitenstücke passend um die Rechteckfläche.',
+ 'Fläche mit Aussparung':'Fülle die Fläche rund um die Aussparung lückenlos mit den Einheitsplatten.',
+ 'Plattenfläche':'Fülle die gesamte Rechteckfläche lückenlos mit den Einheitsplatten.',
+ 'Kreisring und Umfang':'Rolle das Kreisrad genau eine volle Umdrehung bis zur Umfangsmarke.',
+ 'Flächentransfer · Pythagoras':'Fülle das Hypotenusenquadrat mit allen Einheitsplatten der beiden Kathetenquadrate.',
+ 'Pythagoras-Transfer':'Fülle das Hypotenusenquadrat mit allen Einheitsplatten der beiden Kathetenquadrate.',
+ 'Flächentransfer':'Fülle das Hypotenusenquadrat mit allen Einheitsplatten der beiden Kathetenquadrate.',
+ 'Dreiecksfläche':'Setze die beiden Dreiecksplatten lückenlos zu einem Rechteck zusammen.',
+ 'Quadrat aus vier Termplatten':'Setze die vier Termplatten lückenlos zum Quadrat (a + b)² zusammen.',
+ 'Flächenalgebra':'Setze die vier Flächenplatten passend in die Felder des Quadrats ein.',
+ 'Differenz der Quadrate':'Fülle die L-förmige Fläche a² − b² mit den beiden passenden Rechtecken.',
+ 'Faktor-Baum':'Zerlege die angezeigte Zahl in Primfaktoren und setze diese in den Baum ein.',
+ 'Winkelmesser':'Drehe den beweglichen Zeiger genau auf die grüne Winkelmarke.',
+ 'Winkelbeziehungen':'Drehe den Zeiger auf den fehlenden Winkel α der angegebenen Winkelsumme.',
+ 'Spiegelkabinett':'Drehe den Spiegel so, dass der Laserstrahl den grünen Empfänger trifft.',
+ 'Symmetrie-Strahlengang':'Drehe den Spiegel so, dass der Strahl symmetrisch zur Achse auf den Empfänger fällt.',
+ 'Vier-Quadranten-Bodenraster':'Betritt die angegebenen Koordinatenfelder in der angezeigten Reihenfolge.',
+ 'Koordinaten-Steckfeld':'Setze alle beschrifteten Steckpunkte an ihre jeweiligen Koordinaten.',
+ 'Funktionsgraph':'Setze die Steckpunkte gemäss der Funktionsgleichung in das Koordinatensystem.',
+ 'Verhältnisrelais':'Baue das vorgegebene Farbverhältnis mit dem angegebenen Faktor nach.',
+ 'Verhältnisregal':'Baue das vorgegebene Farbverhältnis mit dem angegebenen Faktor nach.',
+ 'Energie-Diagramm':'Fülle die vier Säulen mit den zugehörigen Energie-Einheiten bis zur dargestellten Höhe.',
+ 'Datendiagramm':'Fülle die vier Säulen mit den zugehörigen Energie-Einheiten bis zur dargestellten Höhe.',
+ 'Quader aus Einheitswürfeln':'Bau den Quader mit den angegebenen Seitenlängen vollständig aus Einheitswürfeln.',
+ 'Körpernetz':'Falte alle fünf beweglichen Flächen zu einem geschlossenen Würfel.',
+ 'Oberflächenplatten':'Fülle das Rechteck vollständig mit den passenden Flächenplatten.',
+ 'Bruch- und Prozentanteile':'Ordne jedem Modell die Tafel mit dem gleichen Anteil zu.',
+ 'Kugellabor':'Verteile die farbigen Kugeln auf die Behälter entsprechend den angegebenen Anteilen.',
+ 'Kombinatorik-Relais':'Bilde alle sechs unterschiedlichen geordneten Farbpaare, ohne eine Farbe im Paar zu wiederholen.',
+};
+const station=(id,name,build)=>({id,name,build,instruction:TASKS[name]||null});
 const simpleLiquid=(a,kind)=>{
- const d=a.ctx.difficulty||0,make=()=>{const unit=pick(d?[100,125,150,200]:[125,150,200]),x=rand(1,3),y=rand(1,3);
-  if(kind==='subtract')return {capacities:[(x+y)*unit,y*unit,6*unit],initial:[(x+y)*unit,0,0],goals:[x*unit,y*unit,null],captions:[(x+y)+'/6 l',y+'/6 l','Rest'],mode:kind};
-  if(kind==='mix')return {capacities:[4*unit,4*unit,8*unit],initial:[x*unit,y*unit,0],goals:[0,0,(x+y)*unit],mode:kind};
-  if(kind==='ratio')return {capacities:[4*unit,6*unit,10*unit],initial:[0,0,0],goals:[2*unit,3*unit,null],mode:kind};
-  if(kind==='tank')return {capacities:[3*unit,5*unit,7*unit],initial:[0,0,0],goals:[null,null,4*unit],mode:kind};
-  return {capacities:[3*unit,5*unit],initial:[0,0],goals:[null,4*unit],mode:'jug'};};
+ const make=()=>makeFractionSpec(kind,a.ctx.difficulty||0);
  const spec=a.ctx.fresh?.(a.id,make)||make();
- // Capacity markings are in ml directly on glass. Avoid dimensionally wrong
- // literal "x/6 l" if the generated unit is not one sixth of a litre.
- delete spec.captions;return liquidStation(a,{spec});
+ return liquidStation(a,{spec});
 };
 const F=[
  station('f0','Bruchmodelle',a=>M.fractionMatch(a,'model')),
@@ -54,5 +95,5 @@ export function stationPoses(h){
 export function buildSpatial(ctx,module){
  const defs=REGISTRY[module];if(!defs)throw new Error('Unbekanntes Raummodul '+module);
  const poses=stationPoses(ctx.engine.roomHalf);
- return defs.map((s,i)=>{const a=apparatus(ctx,s.id,s.name,poses[i]);return {id:s.id,a,machine:s.build(a)};});
+ return defs.map((s,i)=>{const a=apparatus(ctx,s.id,s.name,poses[i]);if(s.instruction)a.instruct(s.instruction);const machine=s.build(a);if(!a.instruction)throw new Error('Auftrag fehlt: '+s.name);return {id:s.id,a,machine};});
 }
