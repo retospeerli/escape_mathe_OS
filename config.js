@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
 // Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
-export const VERSION='0.7.0';
+export const VERSION='0.8.0';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
@@ -29,6 +29,6 @@ export const CAMPAIGNS=meta.map(([name,age,focus],difficulty)=>({
  tutorial:{name:'Gameplay-Tutorial',topic:'Spielsteuerung, Recherche, Aufgabenformen, Tangram und SOMA-Würfel',module:'soma',available:true,schabi:'',video:'assets/videos/00-soma.mp4',accent:accents[0],roomHalf:8.5},
  levels:sequence.map((s,i)=>({name:s[difficulty],word:words[difficulty][i],topic:s[3],
   module:i===0&&difficulty>0?'rational':s[4],roomHalf:i===0&&difficulty>0?9.5:s[5],available:true,
-  prototype:!(difficulty===0&&i<2),difficulty,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
+  prototype:true,difficulty,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
   accent:accents[i],puzzles:i===1?[{id:'tangram'},{id:'soma'}]:[{id:i%3===2?'soma':'tangram'}]}))
 }));

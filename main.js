@@ -4,13 +4,11 @@ import {SOMA_TARGETS} from './core/soma-model.js';
 import {CAMPAIGNS} from './config.js';
 import {clean,roomForLevel,accessGranted,nextUnlock,isMasterUser} from './core/crypto.js';
 import {LabEngine,THREE as T} from './core/lab-engine.js';
-import {table,screen,button,box,material,text,V} from './core/stations3d.js';
-import {buildFractions,names as fractions} from './levels/fractions-room.js';
-import {buildPrimes,names as primes} from './levels/primes-room.js';
+import {table,screen,box,material,text,V} from './core/stations3d.js';
 import {buildSoma} from './levels/soma-room.js';
 import {buildTangram} from './levels/tangram-room.js';
 import {buildTutorial,tutorialSteps,searchResearch,RESEARCH} from './levels/tutorial-room.js';
-import {buildPrototype,stationInfo} from './levels/prototype-room.js';
+import {buildSpatial,stationInfo} from './levels/spatial-room.js';
 const $=id=>document.getElementById(id),modal=$('modal'),body=$('modalBody');
 let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,reward=null,video=null,videoTexture=null,toastTimer;
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
@@ -40,7 +38,7 @@ function start(i){
   engine.resetRoom();engine.setRoomHalf(level.roomHalf||8.5);engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
   const fresh=freshFactory(campaign+':'+i),tutorial=i===-1,module=level.module,
     puzzles=tutorial?[]:(level.puzzles||[{id:'soma'}]).map(p=>{const figure=fresh(p.id+'-figure',()=>pick(p.id==='soma'?['stairs','chair','bathtub','diamond']:['wing','step','cat','bird']));return {...p,figure,label:(p.id==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}),
-    stations=tutorial?tutorialSteps:module==='fractions'?fractions.map((name,j)=>({name,id:'f'+j})):module==='primes'?primes.map((name,j)=>({name,id:'p'+j})):stationInfo(module),
+    stations=tutorial?tutorialSteps:stationInfo(module),
     names=[...stations.map(s=>s.name),...puzzles.map(p=>p.id==='soma'?'SOMA · '+p.label:'Tangram · '+p.label)],
     ids=[...stations.map(s=>s.id),...puzzles.map(p=>p.id)];
   ctx={engine,fresh,difficulty:CAMPAIGNS[campaign].difficulty,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
@@ -48,13 +46,12 @@ function start(i){
    require(id){if(!tutorial)return true;if(this.completed.has(id))return false;if(this.current()===id)return true;toast('Zuerst: '+names[ids.indexOf(this.current())]);return false;},
    somaProgress(n){this.somaCount=n;updateTask();},
    tangramProgress(n){this.tangramCount=n;updateTask();},
-   askText(title,question,check){askText(title,question,check);},
    done(id){
     if(!ids.includes(id)||this.completed.has(id)||tutorial&&this.current()!==id)return false;
     this.completed.add(id);engine.audio.play('taskComplete');update();toast('✓ '+names[ids.indexOf(id)]+' gelöst');
     if(this.completed.size===ids.length){reward=nextUnlock(CAMPAIGNS[campaign],index+1,name);if(reward){$('rewardBtn').textContent='Code für Level '+reward.levelNumber+' sichern';$('rewardBtn').hidden=false;}engine.completeLevel();}return true;
    }};
-  if(tutorial)buildTutorial(ctx);else if(module==='fractions')buildFractions(ctx);else if(module==='primes')buildPrimes(ctx);else buildPrototype(ctx,module,ctx.difficulty);
+  if(tutorial)buildTutorial(ctx);else buildSpatial(ctx,module);
   if(!tutorial)for(const p of puzzles){const center=puzzles.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:puzzles.length===2,figure:p.figure||'cube'});else buildTangram(ctx,{figure:p.figure,center});}
   if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
   installMedia();engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
@@ -75,15 +72,6 @@ function update(){
  }));updateTask();
 }
 function show(title,kicker){engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;body.replaceChildren();if(!modal.open)modal.showModal();}
-function askText(title,question,check){
- show(title,'DEINE ANTWORT');
- body.append(el('p',question,'large-question'));
- const form=el('form','', 'tutorial-answer'),input=document.createElement('input'),status=el('p','','feedback bad');
- input.type='text';input.inputMode=question.includes('/')||question.includes('Bruch')?'text':'numeric';input.autocomplete='off';input.placeholder='Ergebnis eingeben';input.required=true;input.setAttribute('aria-label','Deine Antwort');
- const submit=el('button','Prüfen','primary');submit.type='submit';form.append(input,submit);body.append(form,status);
- form.onsubmit=ev=>{ev.preventDefault();engine.audio.unlock();if(check(input.value)){modal.close();}else{engine.audio.play('error');status.textContent='Noch nicht richtig. Versuche es erneut.';input.select();}};
- input.focus();
-}
 function tutorialPC(){
  if(!ctx.completed.has('pc')&&!ctx.require('pc'))return;
  show('PC-Recherche','MATHE-LEXIKON');
@@ -131,10 +119,6 @@ function installMedia(){
  }
  function off(){video?.pause();preview=false;s.mesh.material.map=original;s.mesh.material.needsUpdate=true;standby();}
  e.register(s.mesh,{interactive:true,solid:false,hoverHint:'Beamer ein / aus',onClick:power});
- button(e,g,-1.45,.87,.15,.85,.32,'▶ / ‖',power,{hint:'Beamer starten / pausieren'});
- if(level.video){button(e,g,-.49,.87,.15,.85,.32,'−10 s',()=>{if(video&&Number.isFinite(video.duration))video.currentTime=Math.max(0,video.currentTime-10)});
- button(e,g,.49,.87,.15,.85,.32,'+10 s',()=>{if(video&&Number.isFinite(video.duration))video.currentTime=Math.min(video.duration,video.currentTime+10)});}
- button(e,g,1.45,.87,.15,.85,.32,'Aus',off);
  const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,h-2.9);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
  e.wallMedia={powerOff(){video?.pause();}};
  const p=table(e,4.6,-h+1.5,0,ctx.tutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
@@ -170,4 +154,4 @@ $('rewardBtn').onclick=()=>{if(reward)showReward(false);};
 $('closeModal').onclick=()=>modal.close();modal.addEventListener('cancel',e=>{if(won)e.preventDefault()});modal.addEventListener('close',()=>{if(!modal.open&&engine){engine.dialogOpen=false;engine.syncHUD();}$('closeModal').hidden=false;});
 $('adminBtn').onclick=()=>{if(!isMasterUser(name))return;show('Levelwechsel','TESTZUGANG');const c=el('select'),l=el('select');CAMPAIGNS.forEach((v,k)=>c.add(new Option((k+1)+' · '+v.name,k)));c.value=String(campaign);function fill(){l.replaceChildren(new Option('0 · Gameplay-Tutorial',-1));CAMPAIGNS[+c.value].levels.forEach((v,k)=>l.add(new Option((k+1)+' · '+v.name,k)));}c.onchange=fill;fill();l.value=String(index);body.append(el('label','Escaperoom'),c,el('label','Level'),l,btn('Level starten / neu starten',()=>{const k=+l.value;showCampaign(+c.value);$('level').value=String(k);updateLogin();modal.close();start(k);},'primary'));};
 $('leaveBtn').onclick=()=>{if(isMasterUser(name)){leave();return;}if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
-$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt SOMA- und Tangramteile, Eimer oder Tutorial-Gegenstände frei ab; Bruchkarten werden zur Ablage zurückgelegt.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA und Eimer 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Am Eimertisch stellst du Gefässe unter den Hahn und kippst sie über anderen Gefässen oder dem Ausguss. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};
+$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML='<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA und Eimer 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk wählst du das Quellgefäss und anschliessend das Zielgefäss, den Hahn oder den Ausguss. Leuchtkreise zeigen Quelle und Ziel. Getriebe und Spiegel direkt greifen und mit der Maus drehen. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};
