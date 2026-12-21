@@ -12,7 +12,7 @@ export const tutorialSteps=[
  {id:'bodies',name:'Körper benennen',instruction:'Stelle alle sechs Körper zu den passenden Namen; mit Q/E, R/F und T/G kannst du drehen.'},
  {id:'shapes',name:'Flächen benennen',instruction:'Greife die beschrifteten Tafeln und ordne jedem Flächenmodell den richtigen Namen zu.'},
  {id:'balance',name:'Balkenwaage',instruction:'Lege Gewichte auf die rechte Waagschale, bis der Zeiger genau auf 0 steht.'},
- {id:'water',name:'Wasserwerk',instruction:'Wähle den kleineren Messzylinder und klicke auf den Wasserhahn, um ihn bis zur grünen Marke zu füllen.'},
+ {id:'water',name:'Wasserwerk',instruction:'Miss mit den 3- und 5-Liter-Eimern genau 4 Liter ab und giesse sie in den tarierten Behälter; Linksklick greift und stellt unter den Hahn, Rechtsklick giesst um oder leert über dem Ausguss.'},
  {id:'tangram',name:'Tangram',instruction:'Fülle den Quadratumriss mit allen sieben Teilen; Q/E dreht um 45°.'},
  {id:'soma',name:'SOMA-Würfel',instruction:'Baue den Würfel mit allen sieben Teilen fertig; Q/E, R/F und T/G drehen, Rechtsklick legt frei ab.'}
 ];

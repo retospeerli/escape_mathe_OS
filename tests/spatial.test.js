@@ -26,23 +26,72 @@ test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatt
  }
 });
 test('Tutorial baut dieselben originalen Puzzleformen',()=>{for(let i=0;i<3;i++){const ctx=context(8.5,i);const built=buildTutorial(ctx);assert.ok(built.tangram&&built.soma);}});
-test('Tutorial: fünf Werkbänke, keine Quizobjekte, ursprüngliches Wasserwerk mit zwei Bruchzylindern',()=>{
+test('Tutorial: fünf Werkbänke, echte 3-l- und 5-l-Eimer, tarierte Waage',()=>{
  for(let i=0;i<3;i++){
   const ctx=context(8.5,i),built=buildTutorial(ctx),m=built.liquid;
-  assert.equal(m.vessels.length,2);
-  const [small,big]=m.vessels;
-  assert.ok([200,300,400].includes(small.capacity));
-  assert.equal(big.capacity,2*small.capacity);
-  assert.equal(small.goal,small.capacity);
-  assert.equal(big.goal,null);
-  assert.equal(small.volume,0);assert.equal(big.volume,0);
+  assert.deepEqual(m.vessels.map(v=>v.capacity),[3000,5000]);
+  assert.equal(m.reading,0);assert.equal(m.tank.volume,0);assert.ok(m.tank.capacity>4000);
   assert.equal(ctx.engine.furniture.length,5);
   const bad=[...ctx.engine.objects].filter(([o,v])=>v.draggable&&!ctx.engine.validObject(o)).map(([o])=>o.name);assert.deepEqual(bad,[]);
-  assert.ok(m.begin(small,m.tap,'fill'));
-  for(let k=0;k<1200&&m.flow;k++)m.update(.025);
-  m.update(.025);assert.equal(m.flow,null);assert.equal(Math.round(small.volume),small.capacity);
-  assert.ok(ctx.completed.has('water'));
+  assert.ok(m.vessels.every(v=>ctx.engine.objects.get(v.group).draggable));
  }
+});
+test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiessen und genau 4 kg messen',()=>{
+ const ctx=context(8.5);ctx.tutorial=true;ctx.current=()=>ctx.completed.has('water')?'tangram':'water';ctx.require=id=>ctx.current()===id;
+ const m=buildTutorial(ctx).liquid,e=ctx.engine,[small,big]=m.vessels;
+ const g=m.g; const local=p=>g.worldToLocal(p.clone()),world=p=>g.localToWorld(p.clone());
+ const position=v=>local(v.group.getWorldPosition(V()));
+ const frame=(dt)=>{e.moveHeld();e.updateGravity(dt);m.update(dt);};
+ function moveToward(v,target){
+  if(e.held!==v.group){
+   if(e.held){
+    const previous=m.vessels.find(w=>w.group===e.held),p=position(previous),parkX=Math.abs(position(v).x-.76)>.7?.76:.05;
+    const from=local(e.camera.position),steps=Math.max(1,Math.ceil(Math.abs(parkX-from.x)/.1));
+    for(let j=1;j<=steps;j++){const x=from.x+(parkX-from.x)*j/steps;look(e,world(V(x,1.75,.85)),world(V(x,1.7,1.65)));frame(.016);}
+    look(e,world(V(parkX,1.20,.52)),world(V(parkX,1.7,1.65)));
+    for(let k=0;k<20;k++){frame(.016);}
+    assert.ok(e.held===previous.group,'Eimer zum freien Stellplatz getragen');
+    e.placeHeld('left');for(let k=0;k<40;k++){frame(.025);}
+   }
+   const s=position(v),eye=world(V(s.x,1.7,1.58)),at=e.bounds(v.group).getCenter(V());
+   look(e,at,eye);assert.ok(e.pick()===v.group,'Linksklick trifft den Eimer '+v.group.name);
+   e.grab(v.group);assert.ok(e.held===v.group,'Eimer gegriffen');
+   for(let i=0;i<5;i++){frame(.016);}
+   assert.ok(position(v).y>.84,'Eimer wurde sichtbar angehoben');
+  }
+  const p=target.p||position(target).add(V(0,target.h,0));
+  const from=local(e.camera.position);
+  const n=Math.max(1,Math.ceil(Math.abs(p.x-from.x)/.10));
+  for(let i=1;i<=n;i++){
+   const x=from.x+(p.x-from.x)*i/n;
+   look(e,world(V(x,1.82,.75)),world(V(x,1.7,1.65)));frame(.016);
+   assert.ok(e.held===v.group,'Eimer bleibt beim Tragen gehalten');
+  }
+  look(e,world(p),world(V(p.x,1.7,1.55)));
+  for(let i=0;i<40;i++){frame(.016);}
+  assert.ok(e.held===v.group,'Eimer bleibt am Ziel gehalten');
+  assert.ok(v.footHalo.visible,'Quellgefäss markiert');
+  assert.ok(target.halo.visible,'blauer Kreis am Ziel '+(target.kind||target.group.name)+' (Position '+position(v).toArray().join(',')+')');
+ }
+ function run(v,target,mode){
+  moveToward(v,target);e.placeHeld(mode);
+  assert.ok(m.flow,'echte Maustasten-Interaktion startet Wasserfluss');
+  let seen=false,tilted=false;
+  const total=()=>small.volume+big.volume+m.tank.volume,prior=total();
+  for(let i=0;i<500&&m.flow;i++){frame(.025);seen=true;tilted||=Math.abs(v.group.rotation.x)>.4;assert.ok(e.validObject(v.group),'Eimer kollisionsfrei während der Animation');if(mode==='right'&&target!==m.drain)assert.ok(Math.abs(total()-prior)<1e-8,'Wassermenge bleibt beim Umgiessen exakt erhalten');if(m.flow)assert.ok(!ctx.completed.has('water'),'Keine vorzeitige Lösung');}
+  assert.ok(seen&&!m.flow,'Wasserfluss beendet');
+  if(mode==='right')assert.ok(tilted,'Eimer kippt sichtbar beim Ausgiessen');
+ }
+ // 5 füllen, in 3 umgiessen: 2 bleiben übrig.
+ run(big,m.tap,'left');assert.equal(big.volume,5000);
+ run(big,small,'right');assert.equal(big.volume,2000);assert.equal(small.volume,3000);
+ // Leeren und die zwei Liter in den kleinen Eimer übertragen.
+ run(small,m.drain,'right');assert.equal(small.volume,0);
+ run(big,small,'right');assert.equal(small.volume,2000);assert.equal(big.volume,0);
+ // Erneut 5 füllen, nur 1 l passt noch in den kleinen Eimer.
+ run(big,m.tap,'left');assert.equal(big.volume,5000);
+ run(big,small,'right');assert.equal(small.volume,3000);assert.equal(big.volume,4000);
+ run(big,m.tank,'right');assert.equal(m.reading,4);assert.equal(big.volume,0);assert.ok(ctx.completed.has('water'));
 });
 test('Messzylinder gleiche Füllhöhe bei gleichem Volumen; kontinuierliche Mengenerhaltung',()=>{
  const ctx=context(8.5),a=apparatus(ctx,'test','Wasserwerk',[0,0,0,0]),m=liquidStation(a,{spec:{capacities:[500,750,1000],initial:[500,250,0],goals:[0,750,null]}});

@@ -2,7 +2,7 @@
 // Shared engine and the regular mathematics stations are deliberately untouched.
 import {T,V,box,material,table,screen,panel,text} from '../core/stations3d.js';
 import {docks,visual,label,meshCylinder,staticBody} from '../core/spatial-station-tutorial-v080.js';
-import {liquidStation} from './liquid-lab-tutorial-v083.js';
+import {bucketWater} from './tutorial-water-v084.js';
 import {fresh,rand,shuffle,pick} from '../core/run-variation.js';
 
 const brass=new T.MeshStandardMaterial({color:0xb89b60,roughness:.28,metalness:.72});
@@ -112,7 +112,6 @@ export function tableScale(ctx,g){
  return {...m,g,a,target,get angle(){return angle;}};
 }
 export function tableWater(ctx,g){
- const unit=fresh(ctx,'tutorial-water',()=>pick([200,300,400]),300),a=task(ctx,g,'water','Fülle den kleineren Zylinder am Hahn bis zur grünen Marke.','1 Ganzes = 1’200 ml');
- const spec={mode:'tutorial',whole:1200,capacities:[unit,2*unit],initial:[0,0],goals:[unit,null],colors:[0,2]};
- const r=liquidStation(a,{spec,table:true});return Object.assign(r,{g,a});
+ const a=task(ctx,g,'water','Miss mit den 3-l- und 5-l-Eimern genau 4 Liter Wasser ab.','Linksklick: greifen / unter dem Hahn abstellen · Rechtsklick: umgiessen / leeren');
+ return bucketWater(a);
 }

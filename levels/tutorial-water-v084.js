@@ -1,0 +1,265 @@
+// Level 0 only: physically carried, ungraduated 3/5 litre buckets and a tared scale.
+// Integer millilitres are authoritative; the animated stream never creates or loses water.
+import {T,V,box,panel,text} from '../core/stations3d.js';
+import {visual,label} from '../core/spatial-station-tutorial-v080.js';
+const BLUE=0x36bfff, TOP=.8, R=.29, SCALE3=27, GOAL=4000;
+export const pourAmount=(source,capacity,volume)=>Math.max(0,Math.min(source,capacity-volume));
+const height=(ml,r)=>ml*1e-6*SCALE3/(Math.PI*r*r);
+const metal=new T.MeshStandardMaterial({color:0x94a7ae,metalness:.82,roughness:.28});
+const dark=new T.MeshStandardMaterial({color:0x344651,metalness:.48,roughness:.38});
+const brass=new T.MeshStandardMaterial({color:0xbda36c,metalness:.7,roughness:.29});
+const water=new T.MeshPhysicalMaterial({color:0x36b6ea,transparent:true,opacity:.73,roughness:.12,metalness:.04,side:T.DoubleSide,depthWrite:false});
+const smooth=t=>{t=Math.max(0,Math.min(t,1));return t*t*(3-2*t);};
+function cylinder(r,h,mat,x,y,z){const m=new T.Mesh(new T.CylinderGeometry(r,r,h,64),mat);m.position.set(x,y,z);return m;}
+function glow(r){const m=visual(new T.Mesh(new T.RingGeometry(r,r+.035,64),new T.MeshBasicMaterial({color:BLUE,side:T.DoubleSide,transparent:true,opacity:.95,depthWrite:false,toneMapped:false})));m.rotation.x=-Math.PI/2;m.visible=false;m.renderOrder=8;return m;}
+function rim(r,mat=metal){const m=new T.Mesh(new T.TorusGeometry(r,.015,12,64),mat);m.rotation.x=-Math.PI/2;return m;}
+function waterSurface(r,h){
+ // Cylinder side and triangulated horizontal free surface, clipped against
+ // the vessel during the tilt. The true fill height is derived from volume.
+ const N=48,K=5,verts=new Float32Array((2*(K+1)*N)*3),idx=[];
+ const at=(f,j,i)=>f*(K+1)*N+j*N+i%N;
+ for(let f=0;f<2;f++)for(let j=0;j<K;j++)for(let i=0;i<N;i++){const a=at(f,j,i),b=at(f,j+1,i),c=at(f,j+1,i+1),d=at(f,j,i+1);if(f)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c);}
+ for(let i=0;i<N;i++){const a=at(0,K,i),b=at(1,K,i),c=at(1,K,i+1),d=at(0,K,i+1);idx.push(a,b,c,a,c,d);}
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(verts,3));geometry.setIndex(idx);
+ const m=visual(new T.Mesh(geometry,water));m.renderOrder=2;m.frustumCulled=false;
+ function update(fraction,theta,time,agitation){
+  m.visible=fraction>1e-8;if(!m.visible)return;
+  const sn=Math.sin(theta),cs=Math.max(.1,Math.cos(theta));const rr=r-.003;
+  let k=h*fraction;
+  if(Math.abs(theta)>.0001&&fraction<.999999){
+   let lo=-rr*Math.abs(sn),hi=h*cs+rr*Math.abs(sn);
+   for(let i=0;i<17;i++){const mid=(lo+hi)/2;let sum=0,weight=0;for(let j=0;j<40;j++){const z=rr*(2*(j+.5)/40-1),w=Math.sqrt(Math.max(0,rr*rr-z*z));sum+=w*Math.max(0,Math.min(h,(mid-sn*z)/cs));weight+=w;}if(sum/weight<h*fraction)lo=mid;else hi=mid;}
+   k=(lo+hi)/2;
+  }
+  for(let f=0;f<2;f++)for(let j=0;j<=K;j++)for(let i=0;i<N;i++){
+   const angle=i/N*2*Math.PI,rad=rr*j/K,x=rad*Math.cos(angle),z=rad*Math.sin(angle);
+   const wave=f&&agitation?Math.sin(time*15+rad*40)*.003*agitation*(1-j/K):0;
+   const y=f?(fraction>=.999999?h:Math.max(0,Math.min(h,(k-sn*z)/cs+wave))):0;
+   verts.set([x,y+.014,z],3*at(f,j,i));
+  }
+  geometry.attributes.position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
+ }
+ return {mesh:m,update};
+}
+function vessel(g,e,capacity,r,home,caption,portable){
+ const group=new T.Group();group.name=caption;group.position.copy(home);g.add(group);
+ const h=height(capacity,r),H=h+.014;
+ const coating=new T.MeshPhysicalMaterial({color:portable?0x9bbdbd:0xb9e0e6,transparent:true,opacity:portable?.52:.30,roughness:.24,metalness:.13,side:T.DoubleSide,depthWrite:false});
+ const shell=new T.Mesh(new T.CylinderGeometry(r+.013,r+.013,H,64,1,true),coating);shell.position.y=H/2;group.add(shell);
+ const bottom=cylinder(r+.015,.028,metal,0,.014,0);group.add(bottom);
+ const top=rim(r+.012);top.position.y=H;group.add(top);
+ const foot=rim(r+.012,dark);foot.position.y=.018;group.add(foot);
+ if(portable){
+  // Folded, rubber-gripped carrying handle leaves the opening clear.
+  const curve=new T.CatmullRomCurve3([V(-r-.025,H*.80,0),V(-r-.045,H*.34,.12),V(0,H*.18,r+.045),V(r+.045,H*.34,.12),V(r+.025,H*.80,0)]);
+  group.add(visual(new T.Mesh(new T.TubeGeometry(curve,36,.018,10,false),metal)));
+ }
+ const sign=new T.Group();group.add(sign);
+ const badge=label(sign,caption,0,Math.max(.09,h*.45),r+.022,portable?.30:.54,.12,'#263f4b','#fff4d5');badge.mesh.userData.ignoreRay=false;badge.mesh.renderOrder=5;
+ const surface=waterSurface(r,h);group.add(surface.mesh);
+ const halo=glow(r+.025);halo.position.y=H+.022;group.add(halo);
+ const footHalo=portable?glow(r+.025):null;
+ if(footHalo){footHalo.position.y=.008;group.add(footHalo);}
+ const obj={group,capacity,r,h:H,volume:0,halo,footHalo,surface,portable,home:home.clone()};
+ obj.sync=(time=0,agitation=0)=>{
+  group.updateWorldMatrix(true,true);const p=group.worldToLocal(e.camera.getWorldPosition(V()));sign.rotation.y=Math.atan2(p.x,p.z);surface.update(obj.volume/capacity,-group.rotation.x,time,agitation);
+ };
+ if(portable){g.updateWorldMatrix(true,true);e.levelRoot.attach(group);}
+ obj.sync();return obj;
+}
+function stream(g){
+ const N=24,K=8,verts=new Float32Array((N+1)*K*3),idx=[];
+ for(let j=0;j<N;j++)for(let i=0;i<K;i++){let a=j*K+i,b=j*K+(i+1)%K,c=a+K,d=b+K;idx.push(a,c,b,b,c,d);}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(verts,3));geo.setIndex(idx);
+ const m=visual(new T.Mesh(geo,water));m.visible=false;m.frustumCulled=false;g.add(m);
+ const drops=Array.from({length:12},()=>{const d=visual(new T.Mesh(new T.SphereGeometry(.015,8,6),water));d.visible=false;g.add(d);return d;});
+ return {mesh:m,hide(){m.visible=false;drops.forEach(d=>d.visible=false);},show(start,end,time){
+  m.visible=true;const f=u=>start.clone().lerp(end,u).add(V(Math.sin(Math.PI*u)*.026*Math.sin(12*u-10*time),.14*u*(1-u),.014*Math.sin(8*u-14*time)*Math.sin(Math.PI*u)));
+  for(let j=0;j<=N;j++){const u=j/N,p=f(u),t=f(Math.min(1,u+.003)).sub(f(Math.max(0,u-.003))).normalize(),a=V(1,0,0).cross(t).normalize(),b=t.clone().cross(a).normalize(),r=(.025-.013*u)*(1+.16*Math.sin(time*18-u*19));
+   for(let i=0;i<K;i++){const th=i/K*2*Math.PI;verts.set(p.clone().addScaledVector(a,r*Math.cos(th)).addScaledVector(b,r*Math.sin(th)).toArray(),(j*K+i)*3);}}
+  geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
+  drops.forEach((d,i)=>{const u=(time*2.8+i/12)%1;d.visible=true;d.position.copy(f(u)).add(V(.025*u*Math.sin(i*5.7),-.025*u,.024*u*Math.cos(i*3.7)));});
+ }};
+}
+export function bucketWater(a){
+ const {g,e,ctx}=a;
+ // Unchanged workbench; tap and waste basin occupy separate work areas.
+ const tap={kind:'tap',p:V(-1.66,TOP+.028,-.03),r:.34,spout:V(-1.66,1.75,-.03)};
+ const drain={kind:'drain',p:V(-.66,TOP+.065,-.35),r:.29};
+ const pad=cylinder(.35,.026,dark,tap.p.x,TOP+.013,tap.p.z);g.add(pad);
+ tap.halo=glow(.35);tap.halo.position.copy(tap.p);tap.halo.position.y+=.008;g.add(tap.halo);
+ const pipe=cylinder(.045,.94,metal,tap.p.x,1.28,-.66);g.add(pipe);
+ const neck=new T.CatmullRomCurve3([V(tap.p.x,1.65,-.66),V(tap.p.x,1.91,-.66),V(tap.p.x,1.96,-.39),V(tap.p.x,1.91,tap.p.z),tap.spout.clone()]);
+ g.add(new T.Mesh(new T.TubeGeometry(neck,32,.038,14,false),metal),cylinder(.065,.06,brass,tap.spout.x,tap.spout.y+.04,tap.spout.z));
+ const basin=cylinder(.32,.065,metal,drain.p.x,TOP+.0325,drain.p.z);g.add(basin);
+ const grate=cylinder(.24,.012,dark,drain.p.x,drain.p.y+.006,drain.p.z);g.add(visual(grate));for(let i=-2;i<=2;i++)g.add(visual(box(.33,.013,.017,metal,drain.p.x,drain.p.y+.018,drain.p.z+i*.075)));
+ drain.halo=glow(.30);drain.halo.position.copy(drain.p);drain.halo.position.y+=.027;g.add(drain.halo);
+ label(g,'Wasserhahn',tap.p.x,1.17,-.63,.72,.14);label(g,'Ausguss',drain.p.x,1.03,-.69,.59,.12);
+ const vessels=[vessel(g,e,3000,R,V(.05,TOP+.002,.47),'3 l',true),vessel(g,e,5000,R,V(.76,TOP+.002,.47),'5 l',true)];
+ // The ungraduated collection tank deliberately holds MORE than 4 litres.
+ // Its weight is shown only on the tared scale, never on the two buckets.
+ const scaleGroup=new T.Group();scaleGroup.position.set(1.65,TOP+.002,-.10);g.add(scaleGroup);
+ scaleGroup.add(box(.92,.155,.91,dark,0,.0775,0),box(.81,.035,.79,metal,0,.173,0));
+ for(const x of [-.36,.36])for(const z of [-.35,.35])scaleGroup.add(visual(cylinder(.06,.028,steelMat(),x,.014,z)));
+ const tank=vessel(g,e,10000,.36,V(1.65,TOP+.194,-.10),'Tariert',false);
+ const screenBack=box(.74,.21,.05,dark,0,.26,.465);scaleGroup.add(screenBack);
+ const display=panel(scaleGroup,.70,.18,0,.26,.494,null,'#102e32');display.mesh.renderOrder=5;
+ const valve=new T.Group();valve.position.set(2.045,1.055,.37);g.add(valve);
+ valve.add(cylinder(.043,.14,brass,0,.02,0),box(.18,.035,.06,brass,0,.105,0));label(g,'Ablass',2.02,1.22,.42,.37,.10);
+ const waterJet=stream(g);let flow=null,time=0,lastRead='';
+ function steelMat(){return dark;}
+ function refreshScale(){
+  const amount=(tank.volume/1000).toFixed(3)+' kg';if(amount===lastRead)return;lastRead=amount;
+  display.render((c,w,h)=>{text(c,'TARA / NETTO',w/2,h*.19,h*.19,'#a5c8c3');text(c,amount,w/2,h*.68,h*.48,tank.volume===GOAL?'#88ffb2':'#8fe6db','center',w*.95);});
+ }
+ function local(v){return g.worldToLocal(v.clone());}
+ function world(v){return g.localToWorld(v.clone());}
+ function position(v){return local(v.group.getWorldPosition(V()));}
+ function top(v){return position(v).y+v.h;}
+ function targetPoint(t){return t===tap||t===drain?t.p.clone():position(t).add(V(0,t.h,0));}
+ function targets(src){return [tap,drain,...vessels.filter(v=>v!==src),tank];}
+ function rayIntent(src){
+  e.setRay();const ray=e.ray.ray;let best=null,score=Infinity;
+  for(const t of targets(src)){
+   const p=targetPoint(t),plane=new T.Plane(V(0,1,0),-world(p).y),hit=ray.intersectPlane(plane,V());
+   if(!hit||hit.distanceTo(e.camera.position)>e.interactionReach+.10)continue;
+   const d=local(hit).sub(p);const dist=Math.hypot(d.x,d.z);
+   if(dist<=t.r+.075&&dist<score){score=dist;best=t;}
+  }
+  return best;
+ }
+ function nearby(src){
+  const p=position(src);let best=null,score=Infinity;
+  for(const t of targets(src)){
+   const q=targetPoint(t),d=Math.hypot(p.x-q.x,p.z-q.z),dy=p.y-q.y;
+   const ready=t===tap?dy>=-.012&&dy<.30&&p.y+src.h<tap.spout.y-.025:dy>=.028&&dy<.78;
+   if(ready&&d<Math.min(.30,t.r*.82)&&d<score){best=t;score=d;}
+  }
+  return best;
+ }
+ function carryTarget(src,eng){
+  const p=position(src),intent=rayIntent(src),offset=eng.bounds(src.group).getCenter(V()).sub(src.group.getWorldPosition(V()));
+  let desired=local(eng.ray.ray.at(eng.carryDistance,V())).sub(V(0,src.h*.5,0));
+  if(intent){
+   const q=targetPoint(intent);desired.set(q.x,q.y+(intent===tap?.075:.19),q.z);
+   // A full-height bucket must enter the faucet from the free aisle at
+   // counter height. Sliding it sideways at pouring height hits the neck.
+   if(intent===tap){
+    const side=Math.abs(p.x-q.x)>.045,high=p.y>desired.y+.035,front=.94;
+    if((side||high)&&p.z<front-.045){
+     desired.set(p.x,Math.max(p.y,TOP+.07),front);
+    }else if((side||high)&&high){
+     desired.set(p.x,q.y+.075,front);
+    }else if(side){
+     desired.set(q.x,q.y+.075,front);
+    }
+   }else{
+    // Lift before sliding over another solid vessel.
+    const horizontal=Math.hypot(p.x-q.x,p.z-q.z);
+    if(horizontal>.23&&p.x<-1.10&&p.z<.89)desired.set(p.x,p.y,.94);
+    else if(horizontal>.23&&p.y<desired.y-.025)desired.set(p.x,desired.y,p.z);
+   }
+  }else{
+   const above=Math.abs(desired.x)<2.32+src.r&&Math.abs(desired.z)<.85+src.r;
+   if(above)desired.y=Math.max(TOP+.115,desired.y);
+   else desired.y=Math.max(.07,desired.y);
+  }
+  return world(desired).add(offset);
+ }
+ function atTap(src){
+  const p=position(src);
+  return Math.hypot(p.x-tap.p.x,p.z-tap.p.z)<.09&&Math.abs(p.y-tap.p.y)<.035;
+ }
+ function beginFill(src){
+  if(flow||src.volume>=src.capacity||!a.allowed())return false;
+  const goal=world(tap.p.clone().add(V(0,.002,0))),delta=goal.sub(src.group.getWorldPosition(V()));
+  if(!atTap(src)&&!e.snapDelta(src.group,delta,true))return false;
+  src.group.updateWorldMatrix(true,true);
+  flow={kind:'fill',src,amount:src.capacity-src.volume,start:src.volume,t:0,duration:Math.max(.65,(src.capacity-src.volume)/2400)};
+  e.audio.play('release');return true;
+ }
+ function beginPour(src,dst){
+  if(flow||!a.allowed()||src.volume<=0||dst===tap)return false;
+  const amount=dst===drain?src.volume:pourAmount(src.volume,dst.capacity,dst.volume);if(!amount)return false;
+  flow={kind:'pour',src,dst,amount,start:src.volume,to:dst.volume||0,t:0,duration:Math.max(.70,amount/2100),home:position(src),q:src.group.quaternion.clone(),moved:0};
+  e.audio.play('release');return true;
+ }
+ function beginReset(){
+  if(flow||!a.allowed()||tank.volume===0)return false;
+  flow={kind:'reset',amount:tank.volume,start:tank.volume,t:0,duration:Math.max(.5,tank.volume/3000)};return true;
+ }
+ e.register(valve,{interactive:true,solid:true,onClick:beginReset,hoverHint:'Ablassventil: Behälter vollständig entleeren'});
+ for(const src of vessels){
+  const obj=src.group;
+  e.register(obj,{draggable:true,solid:true,carryAssist:true,surface:'both',hoverHint:'Eimer aufnehmen · unter Hahn abstellen · über Gefäss/Ausguss rechtsklicken',
+   isMounted:()=>flow?.src===src,
+   onGrab(){return !flow&&a.allowed();},
+   carryTarget:(_,eng)=>carryTarget(src,eng),
+   onHeldPlace(){if(flow)return false;return nearby(src)===tap?beginFill(src):undefined;},
+   onCancelCarry(){if(flow)return false;const t=nearby(src);if(t===tap)return src.volume<src.capacity?beginFill(src):e.drop(obj,e.objects.get(obj));if(t)return beginPour(src,t);return e.drop(obj,e.objects.get(obj));}
+  });
+ }
+ function pose(f,u){
+  // Swing the lip down towards the target, keeping the entire solid body
+  // above the rim and checking the proposed pose against the existing engine.
+  const src=f.src,target=targetPoint(f.dst),theta=1.12*smooth(u);
+  const p=f.home.clone();p.z+=.29*smooth(u);
+  p.y=Math.max(f.home.y,target.y+.10+(src.r+.035)*Math.sin(theta));
+  const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),-theta);
+  return e.tryPose(src.group,world(p),q);
+ }
+ function finishFlow(f){
+  waterJet.hide();flow=null;
+  if(f.kind==='pour'){
+   // Return to the pre-pour upright carrying pose, never to the spawn position.
+   // If the player walked away the bucket is simply released to gravity.
+   if(!e.tryPose(f.src.group,world(f.home),f.q)){
+    const p=position(f.src);e.tryPose(f.src.group,world(p.add(V(0,.32,0))),f.q);
+   }
+   if(!e.held&&e.withinReach(f.src.group)&&!a.solved)e.grab(f.src.group);
+  }
+  if(tank.volume===GOAL){refreshScale();a.finish();}
+ }
+ function update(dt){
+  time+=dt;
+  const held=vessels.find(v=>v.group===e.held);
+  const ready=held&&!flow?nearby(held):null;
+  for(const v of vessels)v.footHalo.visible=v===held||flow?.src===v;
+  for(const t of [tap,drain,...vessels,tank])t.halo.visible=t===ready||(flow?.kind==='fill'&&t===tap)||(flow?.kind==='pour'&&t===flow.dst);
+  if(!flow&&!a.solved){
+   // Also fill if a bucket is released normally and comes to rest on the pad.
+   const placed=vessels.find(v=>v.group!==e.held&&atTap(v)&&v.volume<v.capacity);
+   if(placed&&(!ctx.tutorial||ctx.current?.()==='water'))beginFill(placed);
+  }
+  if(flow){
+   const f=flow;f.t+=Math.min(dt,.1);
+   if(f.kind==='fill'){
+    const u=Math.min(1,f.t/f.duration);f.src.volume=f.start+f.amount*u;
+    waterJet.show(tap.spout.clone(),position(f.src).add(V(0,.014+height(f.src.volume,f.src.r),0)),time);
+    if(u===1){f.src.volume=f.src.capacity;finishFlow(f);}
+   }else if(f.kind==='reset'){
+    const u=Math.min(1,f.t/f.duration);tank.volume=f.start*(1-u);
+    waterJet.show(V(2.045,1.055,.37),V(2.045,.85,.37),time);
+    if(u===1){tank.volume=0;finishFlow(f);}
+   }else{
+    const tilt=.34,returnTime=.34;
+    if(f.t<tilt)pose(f,f.t/tilt);
+    else if(f.t<tilt+f.duration){
+     pose(f,1);const u=Math.min(1,(f.t-tilt)/f.duration),moved=f.amount*u;
+     f.src.volume=f.start-moved;if(f.dst!==drain)f.dst.volume=f.to+moved;
+     const lip=local(f.src.group.localToWorld(V(0,f.src.h,-f.src.r)));
+     const end=f.dst===drain?drain.p.clone():position(f.dst).add(V(0,.014+height(f.dst.volume,f.dst.r),0));
+     waterJet.show(lip,end,time);
+    }else{
+     f.src.volume=f.start-f.amount;if(f.dst!==drain)f.dst.volume=f.to+f.amount;waterJet.hide();
+     const u=Math.min(1,(f.t-tilt-f.duration)/returnTime);pose(f,1-u);
+     if(u===1)finishFlow(f);
+    }
+   }
+  }
+  for(const v of [...vessels,tank])v.sync(time,flow&&(v===flow.src||v===flow.dst||v===tank&&flow.kind==='reset')?1:0);
+  refreshScale();
+ }
+ refreshScale();ctx.updates.push(update);
+ return {g,a,vessels,tank,tap,drain,valve,display,update,nearby,rayIntent,get flow(){return flow;},get reading(){return tank.volume/1000;}};
+}
