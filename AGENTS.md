@@ -21,7 +21,7 @@ Die früheren Verbote von Tischen und Tafeln sind aufgehoben. Die folgenden Anfo
 - Rechnen, Begründen, Strukturieren und algebraisch Umformen müssen zentral sein; kein blosses Einsetzen vorgegebener Teile.
 
 ## Bestandsschutz
-Level 0 (v0.8.4): ursprüngliche Tischanordnung, Beamer, PC-Recherche, Zahlen, Körper, Flächen, handelnde Waage und Wasserwerk (3-/5-Liter-Eimer, 4 kg Nettogewicht); Tangram stets Quadrat, SOMA stets 3×3×3-Würfel am Schluss. Keine Quizaufgaben. Nicht ohne ausdrücklichen Auftrag von Reto verändern.
+Level 0 (v0.8.5): ursprüngliche Tischanordnung, Beamer, PC-Recherche, Zahlen, Körper, Flächen, handelnde Waage und Wasserwerk (3-/5-Liter-Eimer, 4 kg Nettogewicht); Tangram stets Quadrat, SOMA stets 3×3×3-Würfel am Schluss. Keine Quizaufgaben. Nicht ohne ausdrücklichen Auftrag von Reto verändern.
 - levels/tutorial-room.js, levels/tutorial-workbenches.js, levels/liquid-lab-tutorial-v083.js, levels/tutorial-water-v084.js
 - Tutorial-spezifischer Ablauf, HUD, Hilfetext und Medien-Interaktionen in main.js
 - SOMA und Tangram, ihre Modelle und die gemeinsame Steuerung/Physik unverändert lassen.

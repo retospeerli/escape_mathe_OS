@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-// v0.8.4: ausschliesslich das von Reto beauftragte Tutorial-Wasserwerk neu gesperrt.
+// v0.8.5: ausschliesslich das von Reto beauftragte Tutorial-Wasserwerk neu gesperrt.
 const locked={
-  'levels/tutorial-water-v084.js':'c7ae27a4cdb5133d558c5705850e3680c03c0a8887fbbdd3ccab5813f6cebad8',
+  'levels/tutorial-water-v084.js':'a526631f4f7ae83af0679ab1b4e46072a238b3f33668dfa0590349ec454c4714',
   'levels/tutorial-workbenches.js':'d3ebbb633326f03754b342e13777bad32574330577db2b02343911f66efefae6',
   'levels/liquid-lab-tutorial-v083.js':'e0dbd34ebf8849ee3ed9d04a145ac75992c739d64f7e3622ab486a7b1c266e9e',
 
@@ -22,7 +22,7 @@ const locked={
   'core/tangram-model.js':'d166d813670ea9bdde6aec10fd952213af1339c69b52adf0b697e64e1adb0791',
   'components/soma-geometry.js':'8f85ae93a62755b14c10a9de988db10d04ba128735d355edc2a73c4e42e63031',
 };
-test('Gameplay-Tutorial v0.8.4 und Goldstandard: eingefrorene Quelldateien unverändert',()=>{
+test('Gameplay-Tutorial v0.8.5 und Goldstandard: eingefrorene Quelldateien unverändert',()=>{
  for(const [file,expected] of Object.entries(locked)){
   const actual=createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex');
   assert.equal(actual,expected,file+' ist geschützt');

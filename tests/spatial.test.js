@@ -39,6 +39,13 @@ test('Tutorial: fünf Werkbänke, echte 3-l- und 5-l-Eimer, tarierte Waage',()=>
 test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiessen und genau 4 kg messen',()=>{
  const ctx=context(8.5);ctx.tutorial=true;ctx.current=()=>ctx.completed.has('water')?'tangram':'water';ctx.require=id=>ctx.current()===id;
  const m=buildTutorial(ctx).liquid,e=ctx.engine,[small,big]=m.vessels;
+ // Execute the real canvas mousedown handler rather than calling placeHeld directly.
+ const listeners={},priorDocument=globalThis.document,priorWindow=globalThis.window;
+ e.canvas={addEventListener(type,fn){listeners[type]=fn;}};e.audio.unlock=()=>{};
+ globalThis.document={...priorDocument,pointerLockElement:e.canvas,addEventListener(){}};
+ globalThis.window={addEventListener(){}};e.bindInput();
+ const click=button=>listeners.mousedown({button,preventDefault(){}});
+ try{
  const g=m.g; const local=p=>g.worldToLocal(p.clone()),world=p=>g.localToWorld(p.clone());
  const position=v=>local(v.group.getWorldPosition(V()));
  const frame=(dt)=>{e.moveHeld();e.updateGravity(dt);m.update(dt);};
@@ -51,11 +58,11 @@ test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiesse
     look(e,world(V(parkX,1.20,.52)),world(V(parkX,1.7,1.65)));
     for(let k=0;k<20;k++){frame(.016);}
     assert.ok(e.held===previous.group,'Eimer zum freien Stellplatz getragen');
-    e.placeHeld('left');for(let k=0;k<40;k++){frame(.025);}
+    click(0);for(let k=0;k<40;k++){frame(.025);}
    }
    const s=position(v),eye=world(V(s.x,1.7,1.58)),at=e.bounds(v.group).getCenter(V());
    look(e,at,eye);assert.ok(e.pick()===v.group,'Linksklick trifft den Eimer '+v.group.name);
-   e.grab(v.group);assert.ok(e.held===v.group,'Eimer gegriffen');
+   click(0);assert.ok(e.held===v.group,'Eimer gegriffen');
    for(let i=0;i<5;i++){frame(.016);}
    assert.ok(position(v).y>.84,'Eimer wurde sichtbar angehoben');
   }
@@ -67,14 +74,22 @@ test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiesse
    look(e,world(V(x,1.82,.75)),world(V(x,1.7,1.65)));frame(.016);
    assert.ok(e.held===v.group,'Eimer bleibt beim Tragen gehalten');
   }
-  look(e,world(p),world(V(p.x,1.7,1.55)));
-  for(let i=0;i<40;i++){frame(.016);}
+  // The ordinary player's crosshair points at the FRONT of the target body;
+  // for a receiving vessel, click immediately after moving the view.
+  if(target.group){
+   const q=position(target);
+   look(e,world(q.add(V(0,target.h*.4,target.r*.8))),world(V(p.x+.20,1.7,1.48)));
+   frame(.016);
+  }else{
+   look(e,world(p),world(V(p.x,1.7,1.55)));
+   for(let i=0;i<40;i++){frame(.016);}
+  }
   assert.ok(e.held===v.group,'Eimer bleibt am Ziel gehalten');
   assert.ok(v.footHalo.visible,'Quellgefäss markiert');
   assert.ok(target.halo.visible,'blauer Kreis am Ziel '+(target.kind||target.group.name)+' (Position '+position(v).toArray().join(',')+')');
  }
  function run(v,target,mode){
-  moveToward(v,target);e.placeHeld(mode);
+  moveToward(v,target);click(mode==='left'?0:2);
   assert.ok(m.flow,'echte Maustasten-Interaktion startet Wasserfluss');
   let seen=false,tilted=false;
   const total=()=>small.volume+big.volume+m.tank.volume,prior=total();
@@ -92,6 +107,30 @@ test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiesse
  run(big,m.tap,'left');assert.equal(big.volume,5000);
  run(big,small,'right');assert.equal(small.volume,3000);assert.equal(big.volume,4000);
  run(big,m.tank,'right');assert.equal(m.reading,4);assert.equal(big.volume,0);assert.ok(ctx.completed.has('water'));
+ }finally{globalThis.document=priorDocument;globalThis.window=priorWindow;}
+});
+test('Wasserwerk: Rechtsklick auf Vorderseite eines Zielgefässes ohne exakte Über-Kopf-Position',()=>{
+ for(const offset of [-.35,0,.35]){
+  const ctx=context(8.5),m=buildTutorial(ctx).liquid,e=ctx.engine,[small,big]=m.vessels;
+  const g=m.g,world=p=>g.localToWorld(p.clone()),pos=v=>g.worldToLocal(v.group.getWorldPosition(V()));
+  const frame=()=>{e.moveHeld();e.updateGravity(.025);m.update(.025);};
+  function aim(p,eye){look(e,world(p),world(eye));}
+  function wait(){for(let i=0;i<500&&m.flow;i++){frame();assert.ok(e.validObject(big.group),'solider Eimer ohne Durchdringung');}assert.equal(m.flow,null);}
+  aim(pos(big).add(V(0,big.h*.5,0)),V(.76,1.7,1.50));assert.equal(e.pick(),big.group);e.grab(big.group);
+  const from=pos(big);
+  for(let x=.76;x>=-1.66;x-=.1){aim(V(x,1.8,.8),V(x,1.7,1.65));frame();}
+  aim(m.tap.p,V(-1.66,1.7,1.55));for(let j=0;j<40;j++)frame();e.placeHeld('left');assert.equal(m.flow?.kind,'fill');wait();assert.equal(big.volume,5000);
+  aim(pos(big).add(V(0,big.h*.5,0)),V(-1.66,1.7,1.55));assert.equal(e.pick(),big.group);e.grab(big.group);
+  for(let x=-1.66;x<=.05+offset;x+=.10){aim(V(x,1.8,.75),V(x,1.7,1.55));frame();}
+  const p=pos(small);
+  // Aim at its visible front, not the opening; click without waiting for
+  // the held bucket to be aligned right above the target.
+  aim(p.add(V(0,small.h*.36,small.r)),V(p.x+offset,1.7,1.42));
+  assert.equal(m.rayIntent(big),small);
+  m.update(.016);assert.ok(small.halo.visible);
+  e.placeHeld('right');assert.equal(m.flow?.dst,small);wait();
+  assert.equal(big.volume,2000);assert.equal(small.volume,3000);
+ }
 });
 test('Messzylinder gleiche Füllhöhe bei gleichem Volumen; kontinuierliche Mengenerhaltung',()=>{
  const ctx=context(8.5),a=apparatus(ctx,'test','Wasserwerk',[0,0,0,0]),m=liquidStation(a,{spec:{capacities:[500,750,1000],initial:[500,250,0],goals:[0,750,null]}});

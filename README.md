@@ -1,8 +1,8 @@
-# Escape the Maths · v0.8.4
+# Escape the Maths · v0.8.5
 **Autor: Reto Speerli** · 3D-Mathematik-Escape-Room für die Schweizer Oberstufe.
 
 ## Update
-Dieses Update über die bestehende Version **v0.8.3** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+Dieses Update über die bestehende Version **v0.8.4** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
 
 ## Verbindlicher Aufbau
 - Drei Kampagnen mit je zehn Mathematikleveln und einem gemeinsamen Tutorial. Niveau und Werte variieren mit der Kampagne. Alle 33 Räume sind als Entwicklungsprototypen betretbar.
@@ -13,7 +13,7 @@ Dieses Update über die bestehende Version **v0.8.3** entpacken (Dateien ersetze
 - levels/soma-room.js, levels/tangram-room.js, core/soma-model.js, core/tangram-model.js, components/soma-geometry.js und core/lab-engine.js wurden nicht verändert. Die Steuerung der beiden Goldstandard-Module bleibt exakt erhalten.
 
 ## Steuerung
-WASD / Pfeiltasten zum Gehen, Maus zum Blickwechsel. Linksklick auf ein Werkstück greift es. Mit dem nächsten Linksklick in eine markierte Halterung einsetzen. Rechtsklick legt freie Werkstücke ab. X löst ggf. den Griff. SOMA-/Tangram-Drehung unverändert mit Q/E, R/F, T/G; Mausrad verändert Greifentfernung. Getriebe: alle drei Zahnräder aufstecken, ein montiertes Zahnrad auswählen und mit E einen Zahn vorwärts bzw. Q einen Zahn zurück drehen; die miteinander gekoppelten Zahnräder drehen sich animiert. Spiegel, Regler und Gelenke am tatsächlichen Werkstück greifen und die Maus bewegen; erneut klicken, um die Position zu arretieren. Im Tutorial-Wasserwerk Eimer per Linksklick greifen. Unter den Hahn bewegen und auf der blau markierten Fläche abstellen: Der Eimer füllt sich. Über ein Gefäss mit blau leuchtendem Rand oder den blau leuchtenden Ausguss halten und rechtsklicken: Wasser umgiessen bzw. leeren. In den regulären Mathematikleveln bleibt die bisherige Flüssigkeitssteuerung unverändert.
+WASD / Pfeiltasten zum Gehen, Maus zum Blickwechsel. Linksklick auf ein Werkstück greift es. Mit dem nächsten Linksklick in eine markierte Halterung einsetzen. Rechtsklick legt freie Werkstücke ab. X löst ggf. den Griff. SOMA-/Tangram-Drehung unverändert mit Q/E, R/F, T/G; Mausrad verändert Greifentfernung. Getriebe: alle drei Zahnräder aufstecken, ein montiertes Zahnrad auswählen und mit E einen Zahn vorwärts bzw. Q einen Zahn zurück drehen; die miteinander gekoppelten Zahnräder drehen sich animiert. Spiegel, Regler und Gelenke am tatsächlichen Werkstück greifen und die Maus bewegen; erneut klicken, um die Position zu arretieren. Im Tutorial-Wasserwerk Eimer per Linksklick greifen. Unter den Hahn bewegen und auf der blau markierten Fläche abstellen: Der Eimer füllt sich. Das Zielgefäss (auch seine sichtbare Vorderseite) oder den Ausguss anvisieren: Der Rand leuchtet blau. Rechtsklick führt den getragenen Eimer auf einem kollisionsgeprüften Weg über das Ziel, kippt ihn und giesst um bzw. leert ihn. Ohne Ziel bleibt der Eimer in der Hand; mit Linksklick lässt er sich abstellen. In den regulären Mathematikleveln bleibt die bisherige Flüssigkeitssteuerung unverändert.
 
 ## Stationen
 | Thema | Physische Apparaturen |

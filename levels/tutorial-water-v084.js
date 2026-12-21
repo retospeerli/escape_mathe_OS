@@ -119,12 +119,19 @@ export function bucketWater(a){
  function targetPoint(t){return t===tap||t===drain?t.p.clone():position(t).add(V(0,t.h,0));}
  function targets(src){return [tap,drain,...vessels.filter(v=>v!==src),tank];}
  function rayIntent(src){
-  e.setRay();const ray=e.ray.ray;let best=null,score=Infinity;
+  // Targets are their visible bodies, not an infinitely thin horizontal plane.
+  // This also works when the rim of the weighing vessel is above eye level.
+  e.setRay();const r=e.ray.ray;
+  const ray=new T.Ray(local(r.origin),local(r.origin.clone().add(r.direction)).sub(local(r.origin)).normalize());
+  let best=null,score=Infinity;
   for(const t of targets(src)){
-   const p=targetPoint(t),plane=new T.Plane(V(0,1,0),-world(p).y),hit=ray.intersectPlane(plane,V());
-   if(!hit||hit.distanceTo(e.camera.position)>e.interactionReach+.10)continue;
-   const d=local(hit).sub(p);const dist=Math.hypot(d.x,d.z);
-   if(dist<=t.r+.075&&dist<score){score=dist;best=t;}
+   const p=targetPoint(t),low=t===tap||t===drain?p.y-.045:p.y-t.h-.025;
+   const pad=t===tap||t===drain, radius=t.r+.045;
+   const bounds=new T.Box3(V(p.x-radius,low,p.z-radius),V(p.x+radius,p.y+(pad?.12:.065),p.z+radius));
+   const hit=ray.intersectBox(bounds,V());
+   if(!hit)continue;
+   const distance=hit.distanceTo(ray.origin);
+   if(distance<=e.interactionReach && distance<score){score=distance;best=t;}
   }
   return best;
  }
@@ -178,11 +185,67 @@ export function bucketWater(a){
   flow={kind:'fill',src,amount:src.capacity-src.volume,start:src.volume,t:0,duration:Math.max(.65,(src.capacity-src.volume)/2400)};
   e.audio.play('release');return true;
  }
+ function pourPose(f,u){
+  // The outflow lip approaches the target's centre while the bucket tilts.
+  // Choose the entire collision-free tilt BEFORE allowing any water to flow.
+  const src=f.src,theta=1.12*smooth(u),p=f.base.clone();
+  p.z+=(src.h*Math.sin(theta)+src.r*Math.cos(theta))*smooth(u);
+  const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),-theta);
+  return {p:world(p),q};
+ }
+ function pose(f,u){const {p,q}=pourPose(f,u);return e.tryPose(f.src.group,p,q);}
+ function planPour(src,dst){
+  const obj=src.group,home=position(src),q=targetPoint(dst),original=obj.position.clone(),rotation=obj.quaternion.clone();
+  const candidate={src,dst,home,q:rotation};
+  const checkTilt=base=>{
+   candidate.base=base;
+   // Only test poses; always restore the original held transform.
+   let ok=true;
+   for(let i=0;i<=16;i++){const v=pourPose(candidate,i/16);if(!e.tryPose(obj,v.p,v.q)){ok=false;break;}}
+   obj.position.copy(original);obj.quaternion.copy(rotation);obj.updateWorldMatrix(true,true);return ok;
+  };
+  // Routes are collision-checked using existing solid-body physics. In particular,
+  // a bucket below the tap must first leave the neck, not pass through it.
+  for(const y of [Math.max(q.y+.43,1.87),Math.max(q.y+.56,2.12),q.y+.38,2.35,3.15]){
+   const base=V(q.x,y,q.z);
+   if(!checkTilt(base))continue;
+   const high=Math.max(y,home.y,2.13);
+   const routes=[
+    [V(home.x,y,home.z),base],
+    [V(home.x,high,home.z),V(q.x,high,home.z),V(q.x,high,q.z),base],
+    ...[.85,1.02,.65,1.20].map(z=>[V(home.x,home.y,z),V(home.x,high,z),V(q.x,high,z),V(q.x,high,q.z),base]),
+    [V(home.x,3.15,home.z),V(q.x,3.15,home.z),V(q.x,3.15,q.z),base]
+   ];
+   for(const path of routes){
+    const points=[];let previous=home.clone();
+    for(const waypoint of path){for(const axis of ['y','x','z']){if(Math.abs(previous[axis]-waypoint[axis])<1e-8)continue;previous=previous.clone();previous[axis]=waypoint[axis];points.push(world(previous));}}
+    if(!points.length)points.push(world(base));
+    if(e.snapPath(obj,points,false))return {...candidate,base,path:points,returnPath:[world(home),...points.slice(0,-1)].reverse()};
+   }
+  }
+  return null;
+ }
  function beginPour(src,dst){
-  if(flow||!a.allowed()||src.volume<=0||dst===tap)return false;
-  const amount=dst===drain?src.volume:pourAmount(src.volume,dst.capacity,dst.volume);if(!amount)return false;
-  flow={kind:'pour',src,dst,amount,start:src.volume,to:dst.volume||0,t:0,duration:Math.max(.70,amount/2100),home:position(src),q:src.group.quaternion.clone(),moved:0};
+  if(flow||!a.allowed()||dst===tap)return false;
+  if(src.volume<=0){ctx.feedback?.('Der Eimer ist leer.');return false;}
+  const amount=dst===drain?src.volume:pourAmount(src.volume,dst.capacity,dst.volume);
+  if(!amount){ctx.feedback?.(dst===drain?'Der Eimer ist leer.':'Das Zielgefäss ist voll.');return false;}
+  const plan=planPour(src,dst);
+  if(!plan){ctx.feedback?.('Der Weg zum Gefäss ist versperrt. Halte den Eimer etwas höher oder tritt einen Schritt zurück.');return false;}
+  flow={...plan,kind:'pour',amount,start:src.volume,to:dst.volume||0,t:0,duration:Math.max(.70,amount/2100),stage:'approach',waypoint:0};
   e.audio.play('release');return true;
+ }
+ // Take smooth, small, solid-body-checked steps along the planned route.
+ function advance(f,path,dt){
+  while(f.waypoint<path.length){
+   const p=f.src.group.getWorldPosition(V()),delta=path[f.waypoint].clone().sub(p),d=delta.length();
+   if(d<.00001){f.waypoint++;continue;}
+   const step=delta.multiplyScalar(Math.min(1,dt*3.2/d));
+   if(!e.snapDelta(f.src.group,step,true))return -1;
+   if(step.length()+.00001>=d)f.waypoint++;
+   return 0;
+  }
+  return 1;
  }
  function beginReset(){
   if(flow||!a.allowed()||tank.volume===0)return false;
@@ -192,30 +255,20 @@ export function bucketWater(a){
  for(const src of vessels){
   const obj=src.group;
   e.register(obj,{draggable:true,solid:true,carryAssist:true,surface:'both',hoverHint:'Eimer aufnehmen · unter Hahn abstellen · über Gefäss/Ausguss rechtsklicken',
-   isMounted:()=>flow?.src===src,
+   isMounted:()=>flow?.src===src||flow?.dst===src,
    onGrab(){return !flow&&a.allowed();},
    carryTarget:(_,eng)=>carryTarget(src,eng),
-   onHeldPlace(){if(flow)return false;return nearby(src)===tap?beginFill(src):undefined;},
-   onCancelCarry(){if(flow)return false;const t=nearby(src);if(t===tap)return src.volume<src.capacity?beginFill(src):e.drop(obj,e.objects.get(obj));if(t)return beginPour(src,t);return e.drop(obj,e.objects.get(obj));}
+   onHeldPlace(){if(flow)return false;return nearby(src)===tap&&src.volume<src.capacity?beginFill(src):undefined;},
+   onCancelCarry(){if(flow)return false;const t=rayIntent(src)||nearby(src);if(t===tap)return src.volume<src.capacity?beginFill(src):e.drop(obj,e.objects.get(obj));if(t)return beginPour(src,t);ctx.feedback?.('Visiere ein Zielgefäss oder den Ausguss an.');return false;}
   });
- }
- function pose(f,u){
-  // Swing the lip down towards the target, keeping the entire solid body
-  // above the rim and checking the proposed pose against the existing engine.
-  const src=f.src,target=targetPoint(f.dst),theta=1.12*smooth(u);
-  const p=f.home.clone();p.z+=.29*smooth(u);
-  p.y=Math.max(f.home.y,target.y+.10+(src.r+.035)*Math.sin(theta));
-  const q=new T.Quaternion().setFromAxisAngle(V(1,0,0),-theta);
-  return e.tryPose(src.group,world(p),q);
  }
  function finishFlow(f){
   waterJet.hide();flow=null;
   if(f.kind==='pour'){
-   // Return to the pre-pour upright carrying pose, never to the spawn position.
-   // If the player walked away the bucket is simply released to gravity.
-   if(!e.tryPose(f.src.group,world(f.home),f.q)){
-    const p=position(f.src);e.tryPose(f.src.group,world(p.add(V(0,.32,0))),f.q);
-   }
+   // The checked return route has already run. If interrupted, straighten in
+   // place, or just above the last safe position, without jumping to the spawn.
+   const p=position(f.src);
+   if(!e.tryPose(f.src.group,world(p),f.q))e.tryPose(f.src.group,world(p.add(V(0,.32,0))),f.q);
    if(!e.held&&e.withinReach(f.src.group)&&!a.solved)e.grab(f.src.group);
   }
   if(tank.volume===GOAL){refreshScale();a.finish();}
@@ -223,7 +276,7 @@ export function bucketWater(a){
  function update(dt){
   time+=dt;
   const held=vessels.find(v=>v.group===e.held);
-  const ready=held&&!flow?nearby(held):null;
+  const ready=held&&!flow?(rayIntent(held)||nearby(held)):null;
   for(const v of vessels)v.footHalo.visible=v===held||flow?.src===v;
   for(const t of [tap,drain,...vessels,tank])t.halo.visible=t===ready||(flow?.kind==='fill'&&t===tap)||(flow?.kind==='pour'&&t===flow.dst);
   if(!flow&&!a.solved){
@@ -242,19 +295,29 @@ export function bucketWater(a){
     waterJet.show(V(2.045,1.055,.37),V(2.045,.85,.37),time);
     if(u===1){tank.volume=0;finishFlow(f);}
    }else{
-    const tilt=.34,returnTime=.34;
-    if(f.t<tilt)pose(f,f.t/tilt);
-    else if(f.t<tilt+f.duration){
-     pose(f,1);const u=Math.min(1,(f.t-tilt)/f.duration),moved=f.amount*u;
+    const tilt=.34,dtSafe=Math.min(dt,.1);
+    if(f.stage==='approach'){
+     const done=advance(f,f.path,dtSafe);
+     if(done===1){f.stage='tilt';f.t=0;}
+     else if(done<0){ctx.feedback?.('Der Weg ist versperrt. Versuche es erneut.');finishFlow(f);}
+    }else if(f.stage==='tilt'){
+     if(!pose(f,Math.min(1,f.t/tilt))){finishFlow(f);}
+     else if(f.t>=tilt){f.stage='pour';f.t=0;}
+    }else if(f.stage==='pour'){
+     // All volume changes happen after the tilt, never during an obstructed approach.
+     const u=Math.min(1,f.t/f.duration),moved=f.amount*u;
      f.src.volume=f.start-moved;if(f.dst!==drain)f.dst.volume=f.to+moved;
      const lip=local(f.src.group.localToWorld(V(0,f.src.h,-f.src.r)));
      const end=f.dst===drain?drain.p.clone():position(f.dst).add(V(0,.014+height(f.dst.volume,f.dst.r),0));
      waterJet.show(lip,end,time);
+     if(u===1){f.src.volume=f.start-f.amount;if(f.dst!==drain)f.dst.volume=f.to+f.amount;waterJet.hide();f.stage='untilt';f.t=0;}
+    }else if(f.stage==='untilt'){
+     if(!pose(f,1-Math.min(1,f.t/tilt))){finishFlow(f);}
+     else if(f.t>=tilt){f.stage='return';f.waypoint=0;f.t=0;}
     }else{
-     f.src.volume=f.start-f.amount;if(f.dst!==drain)f.dst.volume=f.to+f.amount;waterJet.hide();
-     const u=Math.min(1,(f.t-tilt-f.duration)/returnTime);pose(f,1-u);
-     if(u===1)finishFlow(f);
+     if(advance(f,f.returnPath,dtSafe)!==0)finishFlow(f);
     }
+
    }
   }
   for(const v of [...vessels,tank])v.sync(time,flow&&(v===flow.src||v===flow.dst||v===tank&&flow.kind==='reset')?1:0);
