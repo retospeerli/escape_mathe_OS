@@ -2,7 +2,8 @@ import {freshFactory,pick} from './core/run-variation.js';
 import {FIGURES} from './core/tangram-model.js';
 import {SOMA_TARGETS} from './core/soma-model.js';
 import {CAMPAIGNS} from './config.js';
-import {clean,roomForLevel,accessGranted,nextUnlock,isMasterUser} from './core/crypto.js';
+import {clean,roomForLevel,accessGranted,nextUnlock} from './core/crypto.js';
+import {installAdminMenu} from './core/admin-access.js';
 import {LabEngine,THREE as T} from './core/lab-engine.js';
 import {table,screen,box,material,text,V} from './core/stations3d.js';
 import {buildSoma} from './levels/soma-room.js';
@@ -10,16 +11,17 @@ import {buildTangram} from './levels/tangram-room.js';
 import {buildTutorial,tutorialSteps,searchResearch,RESEARCH} from './levels/tutorial-room.js';
 import {buildSpatial,stationInfo} from './levels/spatial-room.js';
 import {installGeometryHolograms,GEOMETRY_LAYOUT} from './levels/geometry-holograms.js';
+import {LESSONS,lessonFor} from './levels/figurative-maths.js';
 import {instructionPanel} from './core/spatial-station.js';
 const $=id=>document.getElementById(id),modal=$('modal'),body=$('modalBody');
-let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,reward=null,video=null,videoTexture=null,toastTimer;
+let campaign=0,index=-1,name='',level,engine=null,ctx=null,won=false,reward=null,video=null,videoTexture=null,toastTimer,playingAsAdmin=false;
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
 const btn=(txt,fn,cls)=>{const b=el('button',txt,cls);b.onclick=fn;return b};
 function updateLogin(){
- const master=isMasterUser($('player').value),tutorial=$('level').value==='-1';
- $('code').disabled=master||tutorial;
- $('code').placeholder=master?'Testzugang · kein Code nötig':tutorial?'Tutorial ohne Code':'Code für Level '+(+$('level').value+1);
- $('masterStatus').hidden=!master;$('loginError').textContent='';
+ const tutorial=$('level').value==='-1';
+ $('code').disabled=tutorial;
+ $('code').placeholder=tutorial?'Tutorial ohne Code':'Code für Level '+(+$('level').value+1);
+ $('loginError').textContent='';
 }
 function showCampaign(i){
  campaign=i;$('campaign').value=i;$('campaigns').querySelectorAll('button').forEach((b,k)=>b.classList.toggle('active',k===i));
@@ -29,18 +31,19 @@ function showCampaign(i){
 }
 CAMPAIGNS.forEach((c,i)=>{const b=btn('',()=>showCampaign(i),'campaign');b.append(el('span','ESCAPEROOM '+(i+1),'num'),el('h2',c.name),el('p',c.age),el('p',c.focus),el('span','Tutorial + '+c.levels.filter(r=>r.available).length+' / 10 Mathelevels','avail'));$('campaigns').append(b);$('campaign').add(new Option((i+1)+' · '+c.name,i))});
 $('campaign').onchange=()=>showCampaign(+$('campaign').value);$('level').onchange=updateLogin;$('player').oninput=updateLogin;showCampaign(0);
-$('login').onsubmit=e=>{e.preventDefault();name=$('player').value.trim();const i=+$('level').value,selected=roomForLevel(CAMPAIGNS[campaign],i+1);if(clean(name).length<6){$('loginError').textContent='Wähle einen Spielernamen mit mindestens sechs Buchstaben.';return;}if(!selected?.available){$('loginError').textContent='Dieses Level ist noch in Entwicklung.';return;}if(!accessGranted(CAMPAIGNS[campaign],i+1,name,$('code').value)){$('loginError').textContent='Der Code passt nicht zu diesem Level und deinem Namen.';return;}start(i);};
+$('login').onsubmit=e=>{e.preventDefault();name=$('player').value.trim();const i=+$('level').value,selected=roomForLevel(CAMPAIGNS[campaign],i+1);if(clean(name).length<6){$('loginError').textContent='Wähle einen Spielernamen mit mindestens sechs Buchstaben.';return;}if(!selected?.available){$('loginError').textContent='Dieses Level ist noch in Entwicklung.';return;}if(!accessGranted(CAMPAIGNS[campaign],i+1,name,$('code').value)){$('loginError').textContent='Der Code passt nicht zu diesem Level und deinem Namen.';return;}playingAsAdmin=false;adminMenu.signOut();start(i);};
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=!msg;clearTimeout(toastTimer);if(msg)toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function cleanup(){if(ctx){ctx.active=false;ctx.timers.forEach(clearTimeout);ctx=null;}if(video){video.pause();video.removeAttribute('src');video.load();video=null;}videoTexture?.dispose();videoTexture=null;engine?.clearLevel();}
 function start(i){
- if(modal.open)modal.close();cleanup();index=i;level=roomForLevel(CAMPAIGNS[campaign],i+1);won=false;reward=null;$('adminBtn').hidden=!isMasterUser(name);$('rewardBtn').hidden=true;$('home').hidden=true;$('game').hidden=false;
+ if(modal.open)modal.close();cleanup();index=i;level=roomForLevel(CAMPAIGNS[campaign],i+1);won=false;reward=null;$('adminBtn').hidden=!playingAsAdmin;$('rewardBtn').hidden=true;$('home').hidden=true;$('game').hidden=false;
  $('roomMeta').textContent='ESCAPEROOM '+(campaign+1)+' · '+(i===-1?'LEVEL 0 · TUTORIAL':'LEVEL '+(i+1)+' / 10');$('roomTitle').textContent=level.name;
  try{
   if(!engine)engine=new LabEngine($('world'),{onWin:win,onTask:(step,msg)=>toast(msg)});
   engine.resetRoom();engine.setRoomHalf(level.roomHalf||8.5);engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
   const fresh=freshFactory(campaign+':'+i),tutorial=i===-1,module=level.module,
     puzzles=tutorial?[]:(level.puzzles||[{id:'soma'}]).map(p=>{const figure=fresh(p.id+'-figure',()=>pick(p.id==='soma'?['stairs','chair','bathtub','diamond']:['wing','step','cat','bird']));return {...p,figure,label:(p.id==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}),
-    stations=tutorial?tutorialSteps:stationInfo(module),
+    lessonKind=lessonFor(CAMPAIGNS[campaign].difficulty,i+1),
+    stations=tutorial?tutorialSteps:[...stationInfo(module),...(lessonKind?[LESSONS[lessonKind]]:[])],
     names=[...stations.map(s=>s.name),...puzzles.map(p=>p.id==='soma'?'SOMA · '+p.label:'Tangram · '+p.label)],
     ids=[...stations.map(s=>s.id),...puzzles.map(p=>p.id)];
   ctx={engine,fresh,difficulty:CAMPAIGNS[campaign].difficulty,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
@@ -53,7 +56,7 @@ function start(i){
     this.completed.add(id);engine.audio.play('taskComplete');update();toast('✓ '+names[ids.indexOf(id)]+' gelöst');
     if(this.completed.size===ids.length){reward=nextUnlock(CAMPAIGNS[campaign],index+1,name);if(reward){$('rewardBtn').textContent='Code für Level '+reward.levelNumber+' sichern';$('rewardBtn').hidden=false;}engine.completeLevel();}return true;
    }};
-  if(tutorial)buildTutorial(ctx);else buildSpatial(ctx,module);
+  const tutorialBuilt=tutorial?buildTutorial(ctx):null;if(!tutorial)buildSpatial(ctx,module);
   if(!tutorial)for(const p of puzzles){const center=puzzles.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:puzzles.length===2,figure:p.figure||'cube'});else buildTangram(ctx,{figure:p.figure,center});
    const sign=new T.Group();sign.position.set(center[0],3.10,center[1]);engine.add(sign,{solid:false});instructionPanel(sign,p.id==='soma'?'Baue die vorgegebene SOMA-Figur mit allen sieben Teilen.':'Fülle den Umriss mit allen sieben Tangramteilen lückenlos aus.',0,0,0,2.6,.26);ctx.updates.push(()=>{const eye=engine.camera.position;sign.rotation.y=Math.atan2(eye.x-sign.position.x,eye.z-sign.position.z);});
   }
@@ -66,10 +69,9 @@ function start(i){
     const figure=fresh('geometry-bonus-soma',()=>pick(['stairs','chair','bathtub','diamond']));
     buildSoma(bonus,{center:GEOMETRY_LAYOUT.soma,compact:true,figure});
    }
-   ctx.holograms=installGeometryHolograms(ctx);
   }
   if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
-  installMedia();engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
+  installMedia();ctx.holograms=installGeometryHolograms(ctx,{module,tutorialBodies:tutorialBuilt?.bodies,lessonKind});engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();update();engine.start();
  }catch(err){console.error(err);$('game').hidden=true;$('home').hidden=false;$('loginError').textContent='3D konnte nicht gestartet werden. '+err.message;}
 }
 function updateTask(){
@@ -162,13 +164,22 @@ function win(){
  won=true;reward=reward||nextUnlock(CAMPAIGNS[campaign],index+1,name);showReward(true);
 }
 function leave(){
- const next=reward;engine?.stop();cleanup();$('game').hidden=true;$('home').hidden=false;$('rewardBtn').hidden=true;
+ const next=playingAsAdmin?null:reward;engine?.stop();cleanup();$('game').hidden=true;$('home').hidden=false;$('rewardBtn').hidden=true;
  $('code').value='';updateLogin();
  if(next?.room.available){$('level').value=String(next.levelNumber-1);$('level').onchange();$('code').value=next.code;}
  reward=null;
 }
 $('rewardBtn').onclick=()=>{if(reward)showReward(false);};
 $('closeModal').onclick=()=>modal.close();modal.addEventListener('cancel',e=>{if(won)e.preventDefault()});modal.addEventListener('close',()=>{if(!modal.open&&engine){engine.dialogOpen=false;engine.syncHUD();}$('closeModal').hidden=false;});
-$('adminBtn').onclick=()=>{if(!isMasterUser(name))return;show('Levelwechsel','TESTZUGANG');const c=el('select'),l=el('select');CAMPAIGNS.forEach((v,k)=>c.add(new Option((k+1)+' · '+v.name,k)));c.value=String(campaign);function fill(){l.replaceChildren(new Option('0 · Gameplay-Tutorial',-1));CAMPAIGNS[+c.value].levels.forEach((v,k)=>l.add(new Option((k+1)+' · '+v.name,k)));}c.onchange=fill;fill();l.value=String(index);body.append(el('label','Escaperoom'),c,el('label','Level'),l,btn('Level starten / neu starten',()=>{const k=+l.value;showCampaign(+c.value);$('level').value=String(k);updateLogin();modal.close();start(k);},'primary'));};
-$('leaveBtn').onclick=()=>{if(isMasterUser(name)){leave();return;}if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
+const adminMenu=installAdminMenu({
+ elements:{dialog:$('adminDialog'),title:$('adminTitle'),homeButton:$('adminAccessBtn'),closeButton:$('adminClose'),passwordForm:$('adminPasswordForm'),password:$('adminPassword'),passwordError:$('adminPasswordError'),levelForm:$('adminLevelForm'),campaign:$('adminCampaign'),level:$('adminLevel'),logout:$('adminLogout')},
+ campaigns:CAMPAIGNS,
+ onOpen(){if(!$('game').hidden&&engine){engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();}},
+ onClose(){if(engine&&!modal.open&&!$('adminDialog').open){engine.dialogOpen=false;engine.syncHUD();}},
+ onStart(c,i){playingAsAdmin=true;name='AdminTest';showCampaign(c);$('level').value=String(i);updateLogin();start(i);},
+ onLogout(){if(playingAsAdmin&&!$('game').hidden)leave();playingAsAdmin=false;$('adminBtn').hidden=true;}
+});
+$('adminAccessBtn').onclick=()=>adminMenu.open(campaign,+$('level').value);
+$('adminBtn').onclick=()=>{if(playingAsAdmin&&adminMenu.authenticated)adminMenu.open(campaign,index);};
+$('leaveBtn').onclick=()=>{if(playingAsAdmin){leave();return;}if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
 $('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML=ctx?.tutorial?'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Eimer per Linksklick, stellst ihn unter dem Hahn auf die blaue Fläche und füllst ihn; über einem blau leuchtenden Gefäss oder Ausguss giesst du per Rechtsklick aus. Ziel: 4 kg auf der Waage. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>':'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Messzylinder per Linksklick und trägst ihn selbst. Visiere ein Gefäss, den Wasserhahn oder den Ausguss an, bis der Rand blau leuchtet; Rechtsklick füllt, giesst um oder leert. Linksklick stellt den Zylinder ab. Zahnräder nach Montage mit Q/E um je einen Zahn vor- oder zurückdrehen; Spiegel direkt greifen und mit der Maus drehen. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};

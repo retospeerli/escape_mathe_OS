@@ -30,9 +30,9 @@ function grid(c,rect,range,step=.5){
  label(c,'x',x+w-17,py(0)-19,23);label(c,'y',px(0)+17,y+15,23);c.restore();return {px,py};
 }
 export class HolographicGlassBoard {
- constructor(engine,{position=V(-5.2,2.0,4.6),yaw=Math.PI}={}){
-  this.engine=engine;this.time=0;this.active='linear';this.function=GRAPH_FUNCTIONS.linear;this.progress=0;this.dirty=true;this.items=[];
-  const root=this.root=ghost(new T.Group());root.name='Holografische Glaswandtafel';root.position.copy(position);root.rotation.y=yaw;engine.add(root,{solid:false});
+ constructor(engine,{position=V(-5.2,2.0,4.6),yaw=Math.PI,scale=1}={}){
+  this.engine=engine;this.time=0;this.active='linear';this.function=GRAPH_FUNCTIONS.linear;this.progress=0;this.dirty=true;this.items=[];this.controls=[];this.mode='geometry';
+  const root=this.root=ghost(new T.Group());root.name='Holografische Glaswandtafel';root.position.copy(position);root.rotation.y=yaw;root.scale.setScalar(scale);engine.add(root,{solid:false});
   this.env=studioMap();
   const glass=decor(mesh(new T.BoxGeometry(BW,BH,.048),new T.MeshPhysicalMaterial({color:0xc7eef5,transmission:.92,ior:1.52,roughness:.08,thickness:.15,envMap:this.env,envMapIntensity:1.5,attenuationColor:new T.Color(0xb3eaff),attenuationDistance:2.2,metalness:0,transparent:true,opacity:1,depthWrite:false})));root.add(glass);
   const edges=glow(decor(new T.LineSegments(new T.EdgesGeometry(glass.geometry),new T.LineBasicMaterial({color:0x69d9ee,toneMapped:false,transparent:true,opacity:.92}))));root.add(edges);
@@ -45,12 +45,12 @@ export class HolographicGlassBoard {
   const ink=glow(decor(mesh(new T.PlaneGeometry(BW,BH),new T.MeshStandardMaterial({map:this.tex,emissive:0xffffff,emissiveMap:this.tex,emissiveIntensity:1.25,alphaMap:this.alpha,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.FrontSide,roughness:1}),0,0,.035)));ink.renderOrder=12;root.add(ink);
   KINDS.forEach((kind,i)=>this.makeItem(kind,i));
   Object.keys(GRAPH_FUNCTIONS).forEach((id,i)=>this.control(1460,568+i*104,495,88,'Graph: '+GRAPH_FUNCTIONS[id].label,()=>{this.active=id;this.drawFunction(GRAPH_FUNCTIONS[id].fn,{label:GRAPH_FUNCTIONS[id].formula});}));
-  this.render();
+  this.geometryControls=this.controls.slice();this.render();
  }
  pos(x,y,z=.055){return V((x/W-.5)*BW,(.5-y/H)*BH,z);}
  control(x,y,w,h,hint,click){
   const hit=ghost(mesh(new T.PlaneGeometry(w/W*BW,h/H*BH),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false,side:T.FrontSide})));hit.position.copy(this.pos(x+w/2,y+h/2,.055));this.root.add(hit);
-  this.engine.register(hit,{solid:false,interactive:true,hoverHint:hint,onClick:click});
+  this.engine.register(hit,{solid:false,interactive:true,hoverHint:hint,onClick:click});this.controls.push(hit);return hit;
  }
  makeItem(spec,i){
   const e=this.engine,home=this.pos(292+i*488,309,.08),root=ghost(new T.Group());root.name='Hologramm · '+spec.name;root.visible=false;e.add(root,{solid:false});
@@ -102,7 +102,24 @@ export class HolographicGlassBoard {
  drawGeometry(kind,a,b,name=''){if(!['segment','ray','line'].includes(kind))throw new Error('Unbekanntes Element');this.annotations??=[];this.annotations.push({type:kind,a,b,name});this.dirty=true;}
  drawAngle(vertex,a,b,name='α'){this.annotations??=[];this.annotations.push({type:'angle',vertex,a,b,name});this.dirty=true;}
  clearAnnotations(){this.annotations=[];this.dirty=true;}
+ setLesson(lesson){
+  this.lesson=lesson;this.modeButton=this.control(1650,8,348,77,'Glastafel · Ansicht wechseln',()=>this.setMode(this.mode==='lesson'?'geometry':'lesson'));
+  this.setMode('lesson');
+ }
+ setMode(mode){
+  this.mode=mode;this.geometryControls.forEach(o=>o.visible=mode==='geometry');
+  if(this.lesson){this.lesson.focus=-1;this.lesson.refreshControls();}
+  this.dirty=true;
+ }
  render(){
+  if(this.mode==='lesson'&&this.lesson)this.lesson.render(this.c);else this.renderGeometry();
+  if(this.lesson){
+   const c=this.c;c.strokeStyle='#90c6d1';c.lineWidth=2;c.strokeRect(1650,8,348,77);
+   label(c,this.mode==='lesson'?'Geometrie →':'Zahlenaufgabe →',1824,48,27,'#e0f8ff','center');
+  }
+  const m=this.mc;m.clearRect(0,0,W,H);m.drawImage(this.canvas,0,0);m.globalCompositeOperation='source-in';m.fillStyle='white';m.fillRect(0,0,W,H);m.globalCompositeOperation='destination-over';m.fillStyle='black';m.fillRect(0,0,W,H);m.globalCompositeOperation='source-over';this.tex.needsUpdate=this.alpha.needsUpdate=true;this.dirty=false;
+ }
+ renderGeometry(){
   const c=this.c;c.clearRect(0,0,W,H);label(c,'GEOMETRIE  /  2D–3D',52,50,45,'#dcfcff');label(c,'Greife eine Linie, drehe sie mit Q/E, R/F, T/G und lasse sie wieder los.',52,107,29,'#c6eaf0');
   this.items.forEach((item,i)=>{
    const x=52+i*488,mid=x+231,col=css(item.color);
@@ -133,8 +150,7 @@ export class HolographicGlassBoard {
   label(c,'S',O[0]-16,O[1]+27,25,'#ffe0a0');label(c,'A',A[0]+8,A[1]+23,25,'#ffe0a0');label(c,'B',B[0]+10,B[1]-18,25,'#ffe0a0');
   const angle=Math.atan2(B[1]-O[1],B[0]-O[0]);path(c,Array.from({length:32},(_,i)=>[O[0]+75*Math.cos(angle*i/31),O[1]+75*Math.sin(angle*i/31)]),'#ffde9d',4);label(c,'α',1187,840,29,'#ffe0a0');
   label(c,'Punkt S · Scheitel',1190,960,22,'#b8dce3','center');
-  const m=this.mc;m.clearRect(0,0,W,H);m.drawImage(this.canvas,0,0);m.globalCompositeOperation='source-in';m.fillStyle='white';m.fillRect(0,0,W,H);m.globalCompositeOperation='destination-over';m.fillStyle='black';m.fillRect(0,0,W,H);m.globalCompositeOperation='source-over';this.tex.needsUpdate=this.alpha.needsUpdate=true;this.dirty=false;
  }
- update(dt){this.time+=dt;for(const item of this.items)this.updateItem(item,dt);if(this.progress<1){this.progress=Math.min(1,this.progress+dt/.85);this.dirty=true;}if(this.dirty&&(this.progress===1||this.time-(this.lastPaint||0)>.04)){this.render();this.lastPaint=this.time;}}
+ update(dt){this.time+=dt;for(const item of this.items)this.updateItem(item,dt);if(this.progress<1){this.progress=Math.min(1,this.progress+dt/.85);this.dirty=true;}if(this.dirty&&(this.time-(this.lastPaint||0)>.04||(!this.lesson&&this.progress===1))){this.render();this.lastPaint=this.time;}}
  dispose(){this.env.dispose();}
 }

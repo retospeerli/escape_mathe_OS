@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
 // Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
-export const VERSION='0.8.8';
+export const VERSION='0.9.0';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
@@ -10,7 +10,7 @@ const sequence=[
  ['Bruchlabor','Rationale Zahlen','Bruchrechnung im Transfer','Brüche, Vorzeichen und Rechenregeln','fractions',8.5],
  ['Primzahlenlabor','Teilbarkeit und Potenzen','Zahlenstrukturen und Fahrpläne','Sieb, Primfaktoren, ggT, kgV, Transfer','primes',10.5],
  ['Gleichungswerkstatt','Terme und Gleichungen','Algebraische Modellierung','Terme, Balkenwaage, negative Zahlen, Gleichungen','algebra',8.5],
- ['Flächenwerkstatt','Geometrische Beziehungen','Flächen und Pythagoras im Transfer','Umfang, Fläche, Löcher, Kreis, Dreieck, Pythagoras','geometry',11],
+ ['Planimetrie · Flächenwerkstatt','Geometrische Beziehungen','Flächen und Pythagoras im Transfer','Umfang, Fläche, Löcher, Kreis, Dreieck, Pythagoras','geometry',11],
  ['Binomische Bauwerkstatt','Binomische Formeln','Faktorisieren und Flächenalgebra','Plattenmodelle, binomische Formeln, Faktorisieren','binomials',9.5],
  ['Winkel- und Spiegelkabinett','Winkel und Symmetrie','Geometrische Strahlengänge','Winkel messen, Winkelbeziehungen, Laser und Spiegel','angles',10.5],
  ['Koordinatenlabor','Koordinaten und Funktionen','Funktionen und Bewegungen','Koordinaten, Steigung, Weg-Zeit-Beziehungen','coordinates',11],

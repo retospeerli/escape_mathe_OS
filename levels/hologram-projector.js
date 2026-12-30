@@ -62,9 +62,9 @@ function sphereNet(materials){
 }
 function disposeModel(root,shared){root.traverse(o=>{o.geometry?.dispose();if(o.material&&!shared.includes(o.material))o.material.dispose();});root.removeFromParent();}
 export class HologramProjector{
- constructor(engine,{position=V(5.35,0,4.7),tableZ=7.45}={}){
-  this.engine=engine;this.pos=position.clone();this.time=0;this.elapsed=0;this.index=0;this.body=null;this.model=null;this.bodyItems=[];this.progress=0;
-  const root=this.root=ghost(new T.Group());root.position.copy(position);root.name='Hologramm-Projektor · Geometrische Körper';engine.add(root,{solid:false});
+ constructor(engine,{position=V(5.35,0,4.7),tableZ=7.45,table=true,scale=1,standalone=false,lesson=false}={}){
+  this.engine=engine;this.pos=position.clone();this.time=0;this.elapsed=0;this.index=0;this.body=null;this.model=null;this.bodyItems=[];this.progress=0;this.scale=scale;this.standalone=standalone;this.lessonMode=lesson;this.hasTable=table;this.demoKind=null;
+  const root=this.root=ghost(new T.Group());root.position.copy(position);root.scale.setScalar(scale);root.name='Hologramm-Projektor · Geometrische Körper';engine.add(root,{solid:false});
   this.env=studioMap();
   const steel=new T.MeshStandardMaterial({color:0x627681,metalness:.9,roughness:.2,envMap:this.env,envMapIntensity:1.25}),dark=new T.MeshStandardMaterial({color:0x122b36,metalness:.83,roughness:.28,envMap:this.env}),brass=new T.MeshStandardMaterial({color:0xb5975d,metalness:.85,roughness:.22,envMap:this.env});
   const base=decor(new T.Group());root.add(base);
@@ -80,7 +80,9 @@ export class HologramProjector{
   this.display=ghost(new T.Group());this.display.name='Greifbares Körpernetz';this.display.position.set(0,2.05,0);this.display.rotation.y=Math.PI;root.add(this.display);
   engine.register(this.display,{solid:false,interactive:true,hoverHint:'Netz greifen · Körper aus der Projektion nehmen',onClick:()=>this.retrieve()});
   this.info=label(root,3.1,.48,0,3.67,-.02,['KÖRPERNETZE','Körper vom Tisch in den Lichtkegel legen.'],{dark:true});this.info.mesh.rotation.y=Math.PI;
-  this.makeTable(tableZ,steel,dark,brass);
+  if(table)this.makeTable(tableZ,steel,dark,brass);
+  if(standalone&&!lesson)this.addPreviewControl();
+  this.setInfo();
  }
  makeTable(z,steel,dark,brass){
   const e=this.engine,g=ghost(new T.Group());g.name='Körperlabor · Werkbank';g.position.set(this.pos.x,0,z);e.add(g,{solid:false});const staticParts=decor(new T.Group());g.add(staticParts);
@@ -107,27 +109,77 @@ export class HologramProjector{
    this.bodyItems.push(item);
   }
  }
- inProjector(item){const p=item.body.position;return Math.hypot(p.x-this.pos.x,p.z-this.pos.z)<1.40&&p.y>.23&&p.y<3.7;}
+ // Existing models can be borrowed only after their original task is solved.
+ addExistingBody(body,kind,available){
+  const e=this.engine,o=e.objects.get(body);if(!o||!BODY_NAMES[kind])return null;
+  const oldGrab=o.onGrab;
+  const item={kind,body,external:true,home:null,homeQ:null,loaned:false,available,carry:{grab(){e.select(body);e.grab(body);},update(){}}};
+  // Vor dem Abschluss werden keinerlei Ablege-, Fall- oder Drehhandler
+  // verändert. Erst die abgeschlossene Station aktiviert den Leihmodus.
+  const enable=()=>{
+   if(item.home||!available())return;
+   item.home=body.position.clone();item.homeQ=body.quaternion.clone();
+   o.onGrab=()=>{item.loaned=true;return true;};
+   o.isMounted=()=>!item.loaned||this.body===item;
+   o.onHeldPlace=()=>this.place(item);
+   o.onCancelCarry=()=>this.returnToTable(item);
+   o.onCarryLost=()=>this.returnToTable(item);
+   o.onDrop=()=>{if(this.returnToTable(item))e.falling.delete(body);};
+  };
+  item.remember=enable;
+  o.onGrab=(...args)=>{if(!available())return oldGrab?.(...args);enable();item.loaned=true;return true;};
+  this.bodyItems.push(item);return item;
+ }
+ addPreviewControl(){
+  const p=label(this.root,2.58,.44,0,1.0,-1.27,['Würfelnetz ansehen','Anklicken · öffnen / schliessen']);p.mesh.rotation.y=Math.PI;
+  const hit=ghost(mesh(new T.PlaneGeometry(2.58,.44),new T.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false,side:T.DoubleSide}),0,1.0,-1.29));this.root.add(hit);
+  this.engine.register(hit,{solid:false,interactive:true,hoverHint:'Würfelnetz ansehen / beenden',onClick:()=>this.demoKind?this.stopPreview():this.previewNet('cube')});
+ }
+ previewNet(kind='cube'){
+  if(this.body||!BODY_NAMES[kind])return false;this.demoKind=kind;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(0);this.setInfo();return true;
+ }
+ stopPreview(){if(!this.demoKind)return;this.demoKind=null;this.clearModel();this.setInfo();}
+ inProjector(item){const p=item.body.position;return Math.hypot(p.x-this.pos.x,p.z-this.pos.z)<1.40*this.scale&&p.y>.23*this.scale&&p.y<3.7*this.scale;}
  place(item){
   this.target.visible=false;
   if(this.inProjector(item)){
-   if(this.body&&this.body!==item)this.returnToTable(this.body);
-   this.activate(item);
-  }else this.returnToTable(item);
+   if(this.body&&this.body!==item&&!this.returnToTable(this.body))return false;
+   this.activate(item);return true;
+  }return this.returnToTable(item);
  }
- returnToTable(item){item.body.visible=true;item.body.position.copy(item.home);item.body.quaternion.copy(item.homeQ);if(this.body===item){this.body=null;this.clearModel();this.setInfo();}}
+ returnToTable(item){
+  const wasVisible=item.body.visible;item.body.visible=true;
+  if(item.external){
+   if(!item.home||!this.engine.tryPose(item.body,item.home,item.homeQ)){item.body.visible=wasVisible;return false;}
+   item.loaned=false;this.engine.falling.delete(item.body);
+  }else{item.body.position.copy(item.home);item.body.quaternion.copy(item.homeQ);}
+  if(this.body===item){this.body=null;this.clearModel();this.setInfo();}
+  return true;
+ }
  activate(item){
-  this.body=item;item.body.visible=false;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(0);this.setInfo();this.engine.audio.play('confirm');
+  this.demoKind=null;this.body=item;item.body.visible=false;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(0);this.setInfo();this.engine.audio.play('confirm');
  }
  retrieve(){
-  if(!this.body||this.engine.held)return;
-  const item=this.body;this.clearModel();this.body=null;item.body.visible=true;this.engine.setRay();
-  item.body.position.copy(this.engine.ray.ray.at(Math.min(1.3,this.engine.interactionReach-.35),V()));item.body.quaternion.copy(item.homeQ);
-  item.carry.grab();if(this.engine.held!==item.body)this.returnToTable(item);this.setInfo();
+  if(!this.body){if(this.demoKind)this.stopPreview();return;}
+  if(this.engine.held)return;
+  const item=this.body,e=this.engine;e.setRay();
+  const oldP=item.body.position.clone(),oldQ=item.body.quaternion.clone();
+  item.body.visible=true;
+  const goal=e.ray.ray.at(Math.min(1.3,e.interactionReach-.35),V());
+  if(item.external){
+   let ok=false;
+   for(const offset of [V(),V(0,.22,0),V(.22,.12,0),V(-.22,.12,0)]){
+    if(e.tryPose(item.body,goal.clone().add(offset),item.homeQ)){ok=true;break;}
+   }
+   if(!ok){item.body.position.copy(oldP);item.body.quaternion.copy(oldQ);item.body.visible=false;return;}
+  }else{item.body.position.copy(goal);item.body.quaternion.copy(item.homeQ);}
+  this.clearModel();this.body=null;item.carry.grab();
+  if(e.held!==item.body){if(!this.returnToTable(item)){item.body.position.copy(oldP);item.body.quaternion.copy(oldQ);this.activate(item);}}
+  this.setInfo();
  }
  clearModel(){if(this.model){disposeModel(this.model.root,this.materials);this.model=null;}}
  createModel(){
-  this.clearModel();const kind=this.body.kind,models=getNetModels(kind);
+  this.clearModel();const kind=this.body?.kind||this.demoKind,models=getNetModels(kind);
   if(models.length){
    const def=models[this.index%models.length];const folded=foldNet(def,(poly,i)=>polygonMesh(poly,this.materials[i%COLORS.length],COLORS[i%COLORS.length]));
    this.model={...folded,extent:def.extent};this.total=models.length;
@@ -135,11 +187,14 @@ export class HologramProjector{
   this.model.root.scale.setScalar(Math.min(.8,2.83/this.model.extent));this.display.add(this.model.root);
  }
  setInfo(){
-  if(!this.body){this.info.set(['KÖRPERNETZE','Körper vom Tisch in den Lichtkegel legen.']);return;}
-  const kind=this.body.kind;
+  const kind=this.body?.kind||this.demoKind;
+  if(!kind){
+   this.setLessonInfo(this.lessonMode?'ZAHLENPROJEKTION':'KÖRPERNETZE',this.lessonMode?'Löse die Aufgabe an der Glastafel.':this.standalone?'Würfelnetz an der Basis starten.':this.externalTutorial?'Nach der Zuordnung Körper vom Originaltisch hineinlegen.':'Körper vom Tisch in den Lichtkegel legen.');return;
+  }
   const desc=kind==='sphere'?'Kein exaktes ebenes Netz · Streifen-Annäherung':kind==='cone'?'Mantelsektor + Grundkreis':kind==='cylinder'?'Mantelrechteck + zwei Kreise':`Netz ${this.index+1} / ${this.total} · Anklicken zum Herausnehmen`;
-  this.info.set([BODY_NAMES[kind],desc]);
+  this.setLessonInfo(BODY_NAMES[kind],desc);
  }
+ setLessonInfo(title,subtitle){const key=title+"|"+subtitle;if(this.infoKey!==key){this.infoKey=key;this.info.set([title,subtitle]);}}
  setFoldingProgress(p){
   if(!this.model)return;this.progress=clamp(p,0,1);this.model.setProgress(this.progress);
   // Das Netz bleibt während der Drehungen gut sichtbar im Projektionszentrum.
@@ -150,7 +205,7 @@ export class HologramProjector{
  }
  update(dt){
   this.time+=dt;this.coneMat.uniforms.uTime.value=this.time;for(const m of this.materials)m.uniforms.uTime.value=this.time;
-  for(const b of this.bodyItems)b.carry.update(dt);
+  for(const b of this.bodyItems){if(b.external&&b.available()&&!b.home)b.remember();b.carry.update(dt);}
   const held=this.bodyItems.find(i=>i.body===this.engine.held);this.target.visible=!!held&&this.inProjector(held);
   if(!this.model)return;this.elapsed+=dt;
   // offen 2 s, falten 2.4 s, geschlossen 1.8 s, öffnen 2.4 s.

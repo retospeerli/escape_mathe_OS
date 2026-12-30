@@ -1,13 +1,18 @@
-# Escape the Maths · v0.8.7
+# Escape the Maths · v0.9.0
 **Autor: Reto Speerli** · 3D-Mathematik-Escape-Room für die Schweizer Oberstufe.
 
 ## Update
-Dieses Update über die bestehende Version **v0.8.5** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+Dieses Update über die bestehende Version **v0.8.9** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+
+## Neu in 0.9.0
+- Glastafel und Hologramm-Projektor in allen drei Tutorials und allen 30 Mathematiklevels. Die sechs Originalkörper des Tutorials sind nach der Zuordnung für die Projektion ausleihbar.
+- Grundlagen Level 1: Fibonacci-Folge vervollständigen; elf Quadrate mit Viertelkreisen und Zapfenmodell (8/13 gegenläufige Spiralzüge). Level 2: Summe der ersten neun ungeraden Zahlen; animiertes Umlegen zu Quadraten. Beide sind zusätzliche Pflichtstationen.
+- Planimetrie (Level 4) und Körperlabor (Level 8): eigenständige Körperwerkbank mit animierten Netzen. Andere Levels: Grundfunktionen als Vorbereitung auf weitere Lernvisualisierungen. Siehe GEOMETRIE-HOLOGRAMME.md.
 
 ## Verbindlicher Aufbau
 - Drei Kampagnen mit je zehn Mathematikleveln und einem gemeinsamen Tutorial. Niveau und Werte variieren mit der Kampagne. Alle 33 Räume sind als Entwicklungsprototypen betretbar.
 - Tutorial: ursprüngliche Tischanordnung (v0.6.2), Beamer, PC-Recherche, Zahlentafeln, Körper auf Stellplätze stellen, Flächennamen zuordnen, Balkenwaage mit Messinggewichten, 3-/5-Liter-Eimerrätsel an der tarierten Digitalwaage, Tangram-Quadrat, zuletzt SOMA-Würfel. Keine Quiz- oder Texteingabe-Aufgaben; PC-Recherche bleibt als Bedienungsübung.
-- Keine Mathe-Tastenfelder, +/- Eingaben, Multiple-Choice-Tafeln, isolierten Textfragen oder Prüfknöpfe im Spiel. Mathematische Grössen, Namen, Einheiten und Formen sind direkt am Werkstück oder an der Apparatur sichtbar. Jede Station besitzt zusätzlich genau einen kurzen schriftlichen Arbeitsauftrag oberhalb der Apparatur; die Aufgaben der Flüssigkeitsstationen enthalten die tatsächlich generierten Brüche.
+- Keine Mathe-Tastenfelder, +/- Eingaben, Multiple-Choice-Tafeln, isolierten Textfragen oder Prüfknöpfe bei den bestehenden Stationen. Die neuen Zahlenaufgaben auf der Glastafel haben bewusst eine direkte Zahleneingabe. Mathematische Grössen, Namen, Einheiten und Formen sind direkt am Werkstück oder an der Apparatur sichtbar. Jede Station besitzt zusätzlich genau einen kurzen schriftlichen Arbeitsauftrag oberhalb der Apparatur; die Aufgaben der Flüssigkeitsstationen enthalten die tatsächlich generierten Brüche.
 - Die Aufgabe wird durch den räumlichen Endzustand gelöst. Erst die korrekte vollständige Anordnung führt zum Aufgabenjingle und zur Freigabe. Die Tür öffnet sich automatisch nach allen Stationen und Bauplatten. Die Statusleuchte der Apparatur wechselt von Bernstein zu Grün.
 - Werkstücke können aus einer Fehlanordnung wieder herausgenommen werden. Die grüne Vorschau bezeichnet einen freien passenden Stellplatz, nicht die mathematische Richtigkeit. Werkstücktransporte benutzen die Kollisionsprüfung der bestehenden Engine.
 - levels/soma-room.js, levels/tangram-room.js, core/soma-model.js, core/tangram-model.js, components/soma-geometry.js und core/lab-engine.js wurden nicht verändert. Die Steuerung der beiden Goldstandard-Module bleibt exakt erhalten.
@@ -48,7 +53,7 @@ Die neue Direktive steht in AGENTS.md. Die aktuelle Revision überarbeitet die F
 - config.js: Kampagnen, Videos und Schabi-Adressen; die bestehenden Vigenère-Schlüsselwörter und ihre Reihenfolge bleiben unverändert.
 
 ## Testzugang und Arbeitsstand
-Spielername **tuulikki** ermöglicht den direkten Zugriff auf alle 33 Räume, ohne Zugangscode. Im Spiel bietet der Admin-Levelwechsel Neustart und Wechsel zwischen den Kampagnen. Für gewöhnliche Spielernamen öffnet der Code immer das **nachfolgende** Level. Username und Code sind wie bisher zu notieren. Der Masteruser ist ein clientseitiger Testzugang, kein abgesicherter Server-Adminzugang.
+Der separate Button **Adminzugang** auf der Startseite öffnet eine Passwortabfrage (Passwort: **tuulikki**). Danach lassen sich alle 33 Räume unabhängig vom Spielernamen direkt starten. Im Spiel bietet der Admin-Levelwechsel Neustart und Wechsel zwischen den Kampagnen. Die Sitzung gilt bis zur Abmeldung, dem Wechsel zum normalen Spielerzugang oder dem Neuladen der Seite. Der Spielername allein schaltet keine Levels frei. Für normale Spieler öffnet der Code immer das **nachfolgende** Level. Username und Code sind wie bisher zu notieren. Der Adminmodus ist ein clientseitiger Testzugang, kein abgesicherter Server-Adminzugang.
 
 Beamer und PC sind in jedem Raum vorhanden. Vorhandene Videos bleiben erhalten, weitere Videos und Schabi-Seiten können in config.js ergänzt werden.
 
