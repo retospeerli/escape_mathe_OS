@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
 // Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
-export const VERSION='0.9.2';
+export const VERSION='0.9.3';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
@@ -30,5 +30,5 @@ export const CAMPAIGNS=meta.map(([name,age,focus],difficulty)=>({
  levels:sequence.map((s,i)=>({name:s[difficulty],word:words[difficulty][i],topic:s[3],
   module:i===0&&difficulty>0?'rational':s[4],roomHalf:14,available:true,
   prototype:true,difficulty,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
-  accent:accents[i],puzzles:i===1?[{id:'tangram'},{id:'soma'}]:[{id:i%3===2?'soma':'tangram'}]}))
+  accent:accents[i],puzzles:[{id:'tangram'},{id:'soma'}]}))
 }));

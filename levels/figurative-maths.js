@@ -25,7 +25,7 @@ export function fibonacciTiles(count=11){
 }
 export const FIB_TILES=fibonacciTiles();
 export function arcPoint(tile,fraction){const a=lerp(tile.a,tile.b,clamp(fraction));return [tile.cx+tile.s*Math.cos(a),tile.cy+tile.s*Math.sin(a)];}
-export const FIB_STEP=2.2,FIB_DURATION=FIB_STEP*11+2,CONE_DURATION=12,SPIRAL_TOTAL=FIB_DURATION+CONE_DURATION;
+export const FIB_STEP=2.2,FIB_DURATION=FIB_STEP*11+2,CONE_DURATION=12,SPIRAL_TOTAL=FIB_DURATION+30;
 export function fibonacciFrame(time){
  const q=clamp(time,0,FIB_STEP*11),idx=Math.min(10,Math.floor(q/FIB_STEP)),phase=clamp((q-idx*FIB_STEP)/FIB_STEP);
  const current=FIB_TILES[idx],previous=FIB_TILES[Math.max(0,idx-1)],zoom=ease(phase/.29),bounds={};

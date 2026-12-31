@@ -21,6 +21,9 @@ function withInput(e,run){
 import {buildTutorial} from '../levels/tutorial-room.js';
 import {CAMPAIGNS} from '../config.js';
 import {FigurativeBoardLesson} from '../levels/figurative-board.js';
+import {readFileSync} from 'node:fs';
+import {NATURAL_ASSETS} from '../levels/natural-spirals.js';
+import {parseLocalGLB,createNaturalModel} from '../levels/local-glb.js';
 import {FIBONACCI,FIB_TILES,FIB_DURATION,SPIRAL_TOTAL,arcPoint,fibonacciFrame,oddCells,oddFrame,ODD_DURATION,ODD_TERMS,ODD_SUM,spiralFamilies,CONE_COUNT,GOLDEN_ANGLE,coneFrame,lessonFor} from '../levels/figurative-maths.js';
 
 test('Fibonacci: elf Quadrate füllen ein Rechteck exakt und alle Viertelkreise schliessen tangential aneinander an',()=>{
@@ -78,13 +81,33 @@ test('Beide Lernaufgaben: physische Raycasts der Glasfelder, Eingabe mit Tastatu
    for(let t=.25;t<duration;t+=.25)ctx.updates.forEach(fn=>fn(.25));
    assert.equal(ctx.completed.size,0);ctx.updates.forEach(fn=>fn(1));
    assert.deepEqual(ctx.doneCalls,[lesson.spec.id]);assert.ok(lesson.projection.root.visible);
-   if(kind==='fibonacci'){assert.ok(lesson.projection.cone.visible);assert.equal(lesson.projection.family8.filter(o=>o.visible).length,8);assert.equal(lesson.projection.family13.filter(o=>o.visible).length,13);}
+   if(kind==='fibonacci'){assert.ok(lesson.projection.nature.visible);assert.equal(lesson.currentNature().kind,'ammonite');assert.equal(lesson.reviewHits.length,3);assert.ok(lesson.reviewHits.every(r=>r.hit.visible));}
    else assert.equal(lesson.projection.blocks.count,81);
    lesson.replay();ctx.updates.forEach(fn=>fn(duration+1));assert.equal(ctx.doneCalls.length,1);
    assert.equal(e.solids.has(lesson.projection.root),false);assert.equal(e.collisionBoxes(lesson.projection.root).length,0);
   });
   e.levelCleanup();
  }
+});
+test('Fibonacci: Originalmodelle wechseln synchron zum Foto, Ansichten lassen sich wiederholen und bleiben Geister',()=>{
+ const e=makeEngine(),ctx=ctxFor(e);renderer(e);
+ const {board,projector,lesson}=installGeometryHolograms(ctx,{module:'fractions',lessonKind:'fibonacci'});
+ for(const kind of ['cone','ammonite']){
+  const model=createNaturalModel(parseLocalGLB(readFileSync(new URL(NATURAL_ASSETS[kind]))));lesson.projection.models[kind]={model,status:'ready'};model.root.visible=false;lesson.projection.nature.add(model.root);
+ }
+ lesson.photo.status='ready';['21','34','55','89'].forEach((v,i)=>lesson.setValue(i,v));assert.ok(lesson.submit());
+ ctx.updates.forEach(fn=>fn(FIB_DURATION+7));ctx.updates.forEach(fn=>fn(.01));
+ assert.ok(lesson.photo.plane.visible);assert.equal(lesson.currentNature().family,8);assert.ok(lesson.projection.models.cone.model.root.visible);assert.ok(!lesson.projection.models.ammonite.model.root.visible);
+ ctx.updates.forEach(fn=>fn(7));assert.equal(lesson.currentNature().family,13);assert.ok(lesson.projection.models.cone.model.root.visible);
+ ctx.updates.forEach(fn=>fn(12));assert.ok(lesson.projection.models.ammonite.model.root.visible);assert.ok(!lesson.projection.models.cone.model.root.visible);
+ ctx.updates.forEach(fn=>fn(30));assert.ok(lesson.complete);
+ withInput(e,click=>{
+  const hit=lesson.reviewHits[0].hit,at=hit.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45)),at);assert.equal(e.pick(),hit);click(0);ctx.updates.forEach(fn=>fn(.016));assert.equal(lesson.currentNature().family,8);assert.ok(lesson.projection.models.cone.model.root.visible);
+ });
+ assert.equal(e.collisionBoxes(lesson.photo.plane).length,0);assert.equal(e.collisionBoxes(lesson.projection.models.cone.model.root).length,0);
+ board.setMode('geometry');assert.equal(lesson.photo.plane.visible,false);assert.ok(lesson.reviewHits.every(r=>!r.hit.visible));
+ board.setMode('lesson');assert.ok(lesson.photo.plane.visible);lesson.replay();assert.equal(lesson.photo.plane.visible,false);assert.equal(lesson.review,null);
+ e.levelCleanup();assert.ok(lesson.photo.disposed&&lesson.projection.disposed);
 });
 test('Tutorial: sechs Originalkörper, ursprüngliche Zuordnung tatsächlich gelöst, danach Körper entleihen und zurückstellen',()=>{
  const e=makeEngine();e.roomHalf=14;const ctx=Object.assign(ctxFor(e),{tutorialLayout:TUTORIAL_LAYOUT}),r=buildTutorial(ctx),b=r.bodies;renderer(e);

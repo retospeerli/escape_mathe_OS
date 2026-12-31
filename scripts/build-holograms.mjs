@@ -10,6 +10,8 @@ const modules=[
  ['hologram-nets','nets','BODY_NAMES POLYHEDRA getNetModels polyGeometry foldNet'],
  ['holographic-glass-board','glassBoard','GRAPH_FUNCTIONS GLASS_PAGES HolographicGlassBoard'],
  ['hologram-projector','projector','HologramProjector'],
+ ['natural-spirals','natural','PHOTO_SIZE PHOTO_CROP PHOTO_RECT PHOTO_FAMILIES NATURAL_ASSETS NATURAL_DURATION naturalFrame photoPoint sampledPhotoPath makePhotoPlane'],
+ ['local-glb','glb','parseLocalGLB createNaturalModel loadNaturalModel'],
  ['figurative-projection','figProjection','FigurativeProjection'],
  ['figurative-board','figBoard','FigurativeBoardLesson'],
  ['geometry-holograms','geometry','HolographicGlassBoard HologramProjector GEOMETRY_LAYOUT TUTORIAL_LAYOUT hologramLayout installGeometryHolograms']
@@ -23,13 +25,13 @@ for(const [file,ns,keys] of modules){
   if(!available.has(dep))throw new Error('Unbekannte Importreihenfolge: '+file+' -> '+dep);
   return 'const {'+names+'}='+available.get(dep)+';\n';
  });
- source=source.replace(/^export \{[^}]+\};\r?\n/gm,'').replace(/^export (?=(?:const|class|function) )/gm,'');
+ source=source.replace(/^export \{[^}]+\};\r?\n/gm,'').replace(/^export (?=(?:const|class|function|async function) )/gm,'');
  if(/^(import|export)\s/m.test(source))throw new Error('Nicht unterstütztes Modul: '+file);
  out+='\n// '+file+'.js\nconst '+ns+'=(()=>{\n'+source+'\nreturn {'+keys.split(' ').join(',')+'};\n})();\n';
  available.set(file,ns);
 }
 out+='\nexport const {HolographicGlassBoard,HologramProjector,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,hologramLayout,installGeometryHolograms}=geometry;\nexport const {LESSONS,lessonFor}=lessonMath;\n';
-const destination=fileURLToPath(new URL('holograms-v092.js',base));
+const destination=fileURLToPath(new URL('holograms-v093.js',base));
 if(process.argv.includes('--check')){
  if(readFileSync(destination,'utf8')!==out)throw new Error('Hologramm-Bundle ist veraltet. node scripts/build-holograms.mjs ausführen.');
 }else writeFileSync(destination,out);

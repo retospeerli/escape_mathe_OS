@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as T from '../vendor/three.module.min.js';
+import {parseLocalGLB,createNaturalModel} from '../levels/local-glb.js';
+import {NATURAL_ASSETS,NATURAL_DURATION,PHOTO_FAMILIES,PHOTO_RECT,PHOTO_SIZE,PHOTO_CROP,photoPoint,sampledPhotoPath,naturalFrame} from '../levels/natural-spirals.js';
+import {FIB_DURATION,SPIRAL_TOTAL} from '../levels/figurative-maths.js';
+import {createTaskProgress} from '../core/level-progress.js';
+import {tutorialSteps} from '../levels/tutorial-room.js';
+
+test('Alle Aufgaben, auch SOMA und Tangram, müssen in jeder beliebigen Reihenfolge erledigt werden',()=>{
+ for(const ids of [tutorialSteps.map(x=>x.id),['f0','f1','holo-fibonacci','tangram','soma']]){
+  for(const order of [ids,[...ids].reverse(),['soma',...ids.filter(i=>i!=='soma')],ids.filter(i=>i!=='soma').concat('soma'),ids.filter(i=>i!=='tangram').concat('tangram')]){
+   let unlocked=0;const jingles=[],p=createTaskProgress(ids,{onDone:id=>jingles.push(id),onComplete:()=>unlocked++});
+   assert.ok(ids.every(id=>p.require(id)));assert.equal(p.done('unbekannt'),false);
+   order.forEach((id,i)=>{assert.equal(p.done(id),true);assert.equal(p.done(id),false);assert.equal(p.require(id),false);assert.equal(unlocked,i===ids.length-1?1:0);});
+   assert.equal(p.completed.size,ids.length);assert.deepEqual(jingles,order);
+  }
+ }
+});
+test('Foto: 8/13 getrennte, händisch nachgezeichnete Schuppenreihen in entgegengesetzter Richtung',()=>{
+ assert.deepEqual(PHOTO_SIZE,[1024,572]);assert.ok(readFileSync(new URL(NATURAL_ASSETS.photo)).length>50000);
+ const [sx,sy,sw,sh]=PHOTO_CROP,r=PHOTO_RECT;
+ for(const n of [8,13]){
+  const paths=PHOTO_FAMILIES[n];assert.equal(paths.length,n);
+  for(const path of paths){
+   assert.ok(path.length>=4);for(const [x,y] of path)assert.ok(x>=sx&&x<=sx+sw&&y>=sy&&y<=sy+sh);
+   const pts=sampledPhotoPath(path);assert.ok(pts.length>50);
+   assert.ok(pts.every(([x,y])=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h));
+   for(let i=0;i<path.length;i++){const target=photoPoint(path[i]),actual=pts[i*20];assert.ok(Math.hypot(actual[0]-target[0],actual[1]-target[1])<1e-6);}
+   const q=path.at(-1),p=path[0],delta=Math.atan2(q[1]-289,q[0]-510)-Math.atan2(p[1]-289,p[0]-510);
+   assert.ok(Math.sin(delta)*(n===8?1:-1)>0);
+  }
+ }
+ assert.equal(SPIRAL_TOTAL,FIB_DURATION+NATURAL_DURATION);
+ assert.equal(naturalFrame(0).count,0);assert.deepEqual([naturalFrame(9).family,naturalFrame(9).count],[8,8]);assert.deepEqual([naturalFrame(22).family,naturalFrame(22).count],[13,13]);assert.equal(naturalFrame(NATURAL_DURATION).kind,'ammonite');
+});
+test('Beide hochgeladenen GLB: echte Meshes, UVs, Originaltransformationen, exakt zentrierte Hologramme',()=>{
+ for(const [kind,meshCount] of [['cone',1],['ammonite',4]]){
+  const parsed=parseLocalGLB(readFileSync(new URL(NATURAL_ASSETS[kind])));
+  assert.ok(parsed.images.length>=2&&parsed.json.materials[0].pbrMetallicRoughness.baseColorTexture);
+  const model=createNaturalModel(parsed),meshes=[];model.root.traverse(o=>{if(o.isMesh)meshes.push(o);assert.ok(o.userData.noCollider);});
+  assert.equal(meshes.length,meshCount);assert.ok(meshes.every(m=>m.geometry.index.count>50000&&m.geometry.getAttribute('uv').count===m.geometry.getAttribute('position').count));
+  const bounds=new T.Box3().setFromObject(model.root,true),s=bounds.getSize(new T.Vector3());assert.ok(Math.abs(Math.max(s.x,s.y,s.z)-2.26)<1e-5);assert.ok(bounds.getCenter(new T.Vector3()).length()<1e-5);
+  assert.ok(model.materials.every(m=>m.isShaderMaterial));model.update(2.1);assert.equal(model.materials[0].uniforms.uTime.value,2.1);model.dispose();
+ }
+});

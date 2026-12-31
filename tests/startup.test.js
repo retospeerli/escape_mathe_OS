@@ -26,12 +26,12 @@ test('Startmenü und Admin-Login funktionieren sogar ohne sämtliche 3D-Dateien;
  const dir=mkdtempSync(join(tmpdir(),'maths-launcher-'));
  const priorError=console.error;console.error=()=>{};
  try{
-  mkdirSync(join(dir,'core'));for(const file of ['package.json','main.js','config.js','core/admin-access.js','core/crypto.js'])cpSync(new URL(file,root),join(dir,file));
+  mkdirSync(join(dir,'core'));for(const file of ['package.json','main.js','config.js','core/admin-access.js','core/crypto.js','core/level-progress.js'])cpSync(new URL(file,root),join(dir,file));
   const $=setupDom(html);await import(pathToFileURL(join(dir,'main.js')).href);
   checkMenus($);loginAdmin($);
   $('adminCampaign').value='2';$('adminCampaign').onchange();$('adminLevel').value='9';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);
   await waitForStart($);
-  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v092|holograms-v092/);
+  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v093|holograms-v093/);
   assert.equal($('campaign').options.length,3);assert.equal($('level').options.length,11);assert.ok(!$('loginSubmit').disabled);
   $('adminAccessBtn').onclick();assert.ok($('adminDialog').open&&!$('adminLevelForm').hidden);
  }finally{console.error=priorError;rmSync(dir,{recursive:true,force:true});}
@@ -59,7 +59,7 @@ test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für all
    $('adminCampaign').value=c;$('adminCampaign').onchange();$('adminLevel').value=n-1;$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
    assert.ok(!$('game').hidden,'Raum '+c+'/'+n+': '+$('loginError').textContent);
    assert.equal($('roomTitle').textContent,n===0?CAMPAIGNS[c].tutorial.name:CAMPAIGNS[c].levels[n-1].name);
-   assert.ok(!$('adminBtn').hidden);assert.equal($('world').children.length,1);assert.ok($('stations').children.length>0);const bonus=$('stations').children.filter(x=>x.className==='bonus');assert.equal(bonus.length,n===0?0:2);assert.equal($('progress').textContent,'0 / '+($('stations').children.length-bonus.length)+' gelöst');
+   assert.ok(!$('adminBtn').hidden);assert.equal($('world').children.length,1);assert.ok($('stations').children.length>0);const rows=$('stations').children;assert.ok(rows.some(x=>x.textContent.includes('SOMA'))&&rows.some(x=>x.textContent.includes('Tangram')));assert.ok(rows.every(x=>x.className!=='bonus'&&x.className!=='current'));assert.equal($('progress').textContent,'0 / '+rows.length+' gelöst');if(n===0)assert.match($('tutorialTaskText').textContent,/beliebige Station/);
   }
   $('leaveBtn').onclick();$('adminAccessBtn').onclick();$('adminLogout').onclick();$('adminAccessBtn').onclick();assert.ok(!$('adminPasswordForm').hidden);
  }finally{hook.deregister();}

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {LabEngine,THREE as T,box} from '../core/lab-engine.js';
 import {V} from '../core/stations3d.js';
 import {buildSpatial,stationInfo} from '../levels/spatial-room.js';
-import {buildTutorial} from '../levels/tutorial-room.js';
+import {buildTutorial,tutorialSteps} from '../levels/tutorial-room.js';
+import {createTaskProgress} from '../core/level-progress.js';
 import {CAMPAIGNS} from '../config.js';
 import {freshFactory} from '../core/run-variation.js';
 import {heightForML,volumeForHeight,liquidStation,makeFractionSpec,WHOLE_ML,INNER_RADIUS} from '../levels/liquid-lab.js';
@@ -26,7 +27,7 @@ test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatt
   assert.ok(built.every(x=>x.machine!=null&&x.a.instruction.length>5));
  }
 });
-test('Alle Bonusfiguren haben nahe der Tür gültige Startpositionen und einen freien Ausgang',()=>{
+test('Alle Pflichtfiguren haben nahe der Tür gültige Startpositionen und einen freien Ausgang',()=>{
  for(const [soma,tangram] of [['stairs','wing'],['chair','step'],['bathtub','cat'],['diamond','bird']]){
   for(const c of CAMPAIGNS)for(const l of c.levels){
    const ctx=context(14,c.difficulty),e=ctx.engine;buildSpatial(ctx,l.module);
@@ -51,7 +52,8 @@ test('Tutorial: fünf Werkbänke, echte 3-l- und 5-l-Eimer, tarierte Waage',()=>
  }
 });
 test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiessen und genau 4 kg messen',()=>{
- const ctx=Object.assign(context(14),{tutorialLayout:TUTORIAL_LAYOUT});ctx.tutorial=true;ctx.current=()=>ctx.completed.has('water')?'tangram':'water';ctx.require=id=>ctx.current()===id;
+ const ctx=Object.assign(context(14),{tutorialLayout:TUTORIAL_LAYOUT,tutorial:false,isTutorial:true},createTaskProgress(tutorialSteps.map(x=>x.id)));
+ assert.ok(ctx.require('water')&&ctx.require('soma')&&ctx.require('tangram'));
  const m=buildTutorial(ctx).liquid,e=ctx.engine,[small,big]=m.vessels;
  // Execute the real canvas mousedown handler rather than calling placeHeld directly.
  const listeners={},priorDocument=globalThis.document,priorWindow=globalThis.window;
@@ -120,7 +122,7 @@ test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiesse
  // Erneut 5 füllen, nur 1 l passt noch in den kleinen Eimer.
  run(big,m.tap,'left');assert.equal(big.volume,5000);
  run(big,small,'right');assert.equal(small.volume,3000);assert.equal(big.volume,4000);
- run(big,m.tank,'right');assert.equal(m.reading,4);assert.equal(big.volume,0);assert.ok(ctx.completed.has('water'));
+ run(big,m.tank,'right');assert.equal(m.reading,4);assert.equal(big.volume,0);assert.ok(ctx.completed.has('water'));assert.equal(ctx.completed.size,1);assert.ok(ctx.require('video')&&ctx.require('pc'));
  }finally{globalThis.document=priorDocument;globalThis.window=priorWindow;}
 });
 test('Wasserwerk: Rechtsklick auf Vorderseite eines Zielgefässes ohne exakte Über-Kopf-Position',()=>{
@@ -317,7 +319,7 @@ test('Bruchlabor: hinteres Gefäss tatsächlich greifen und zu vorderem Ziel tra
 });
 test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich greifen und einsetzen',()=>{
  for(let run=0;run<3;run++){
-  const ctx=context(8.5,run),r=buildTutorial(ctx),e=ctx.engine;
+  const ctx=Object.assign(context(14,run),{tutorialLayout:TUTORIAL_LAYOUT,tutorial:false,isTutorial:true},createTaskProgress(tutorialSteps.map(x=>x.id))),r=buildTutorial(ctx),e=ctx.engine;
   const put=(g,obj,x,y,z)=>{
    const p=g.worldToLocal(e.bounds(obj).getCenter(V()));
    look(e,e.bounds(obj).getCenter(V()),g.localToWorld(V(p.x,1.7,1.65)));
@@ -327,6 +329,13 @@ test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich
    look(e,g.localToWorld(V(x,y,z)),g.localToWorld(V(x,1.7,1.55)));
    e.moveHeld();e.placeHeld('left');assert.ok(e.held===null,'Einrasten: '+obj.name);assert.ok(e.validObject(obj),'Kollision: '+obj.name);
   };
+  const m=r.mental,solution=[];let rest=m.target;
+  for(const p of [...m.pieces].sort((a,b)=>b.value-a.value))if(p.value<=rest){solution.push(p);rest-=p.value;if(!rest)break;}
+  assert.equal(rest,0);
+  solution.forEach((p,i)=>{const s=m.slots[i];put(m.g,p.obj,...s.p);for(let k=0;k<35;k++)ctx.updates.forEach(fn=>fn(.016));});
+  for(let k=0;k<500;k++)ctx.updates.forEach(fn=>fn(.016));
+  assert.ok(ctx.completed.has('balance'));assert.equal(m.angle,0);
+  assert.equal(ctx.completed.size,1);assert.ok(ctx.require('video'));
   const n=r.numbers,nums=[...n.cards].sort((a,b)=>a.id-b.id);
   nums.forEach((p,i)=>{put(n.g,p.root,(i-2)*.94,1.63,-.47);assert.ok(i===4||!ctx.completed.has('numbers'));});
   assert.ok(ctx.completed.has('numbers'));
@@ -336,11 +345,6 @@ test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich
   const f=r.shapes;
   f.shapes.forEach((s,i)=>{const p=f.cards.find(q=>q.id===s.id);put(f.g,p.root,(i-3)*.84,1.42,-.47);assert.ok(i===6||!ctx.completed.has('shapes'));});
   assert.ok(ctx.completed.has('shapes'));
-  const m=r.mental,solution=[];let rest=m.target;
-  for(const p of [...m.pieces].sort((a,b)=>b.value-a.value))if(p.value<=rest){solution.push(p);rest-=p.value;if(!rest)break;}
-  assert.equal(rest,0);
-  solution.forEach((p,i)=>{const s=m.slots[i];put(m.g,p.obj,...s.p);for(let k=0;k<35;k++)ctx.updates.forEach(fn=>fn(.016));});
-  for(let k=0;k<500;k++)ctx.updates.forEach(fn=>fn(.016));
-  assert.ok(ctx.completed.has('balance'));assert.equal(m.angle,0);
+
  }
 });

@@ -1,33 +1,38 @@
-# Escape the Maths · v0.9.2
+# Escape the Maths · v0.9.3
 **Autor: Reto Speerli** · 3D-Mathematik-Escape-Room für die Schweizer Oberstufe.
 
 ## Update
-Dieses Update über die bestehende Version **v0.9.1** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+Dieses Update über die bestehende Version **v0.9.2** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
 
-## Neu in 0.9.2: Fester Lernbereich
+## Neu in 0.9.3
+- Alle Stationen sind Pflicht, einschliesslich beider Bauplatten in allen 33 Räumen. Das Tutorial hat keine vorgeschriebene Reihenfolge mehr; auch Beamer, PC, Wasserwerk und Waage können jederzeit gelöst werden.
+- Grundlagen, Level 1: Originalfoto des Zapfens, nachgezeichnete sichtbare Schuppenreihen (8/13, als Annäherung) in zwei getrennten Animationen. Der Originalzapfen und der Ammonit erscheinen nacheinander als rotierende 3D-Hologramme.
+- Die drei unveränderten Eingabedateien liegen in assets/holograms/; beim Hochladen alle drei mitnehmen. Der Offline-GLB-Reader verwendet die Originalgeometrie, Node-Transformationen, UVs und Basisfarbtexturen beider Modelle.
+
+## Seit 0.9.2: Fester Lernbereich
 - Alle 33 Räume: 28 × 28 m, Glastafel links und Hologramm rechts im Zentrum an identischen Koordinaten. Werkbänke stehen am Rand.
 - Glastafel: elf getrennte, einzeln durchblätterbare Geometrie- und Funktionsansichten; die themenspezifischen Zahlenvisualisierungen bleiben erhalten.
 - Körperprojektion: Jeder Netzzyklus beginnt beim geschlossenen Körper, öffnet das Netz und schliesst es vollständig, bevor das nächste Netz folgt.
-- SOMA und Tangram stehen beidseits der Ausgangstür. Beide sind in den regulären Levels freiwillige Bonusaufgaben; im Tutorial bleiben die beiden ursprünglichen Pflichtaufgaben und ihre Reihenfolge bestehen.
+- SOMA und Tangram stehen beidseits der Ausgangstür. Beide sind in sämtlichen Levels Pflichtaufgaben, frei in der Reihenfolge.
 - Steuerung, Physik, Modelle, Adminzugang, Zugangscodes und sonstige Rätsel bleiben unverändert.
 
 ## Startmenü / Admin (seit 0.9.1)
 - Anmeldebildschirm und Adminzugang werden unabhängig von den 3D-Modulen initialisiert. Die 3D-Dateien werden erst bei Levelstart geladen.
-- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v092.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die modularen Quelldateien bleiben separat bearbeitbar. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
-- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere core/game-dependencies-v092.js und levels/holograms-v092.js sind neu. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
+- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v093.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die modularen Quelldateien bleiben separat bearbeitbar. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
+- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere core/game-dependencies-v093.js und levels/holograms-v093.js sind neu. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
 - Keine Änderung an Adminpasswort, Zugangscodes, sonstigen Rätselinhalten, Steuerung oder Physik.
 - Neuer Startketten-Test: Beide Anmeldewege, alle drei Kampagnen und 33 tatsächliche Raumaufbauten sowie die Fehlerbehandlung bei fehlenden 3D-Dateien. Browser-DOM und GPU-Renderer werden im Test simuliert; kein Live-GitHub-/WebGL-Test.
 
 ## Neu in 0.9.0
 - Glastafel und Hologramm-Projektor in allen drei Tutorials und allen 30 Mathematiklevels. Die sechs Originalkörper des Tutorials sind nach der Zuordnung für die Projektion ausleihbar.
-- Grundlagen Level 1: Fibonacci-Folge vervollständigen; elf Quadrate mit Viertelkreisen und Zapfenmodell (8/13 gegenläufige Spiralzüge). Level 2: Summe der ersten neun ungeraden Zahlen; animiertes Umlegen zu Quadraten. Beide sind zusätzliche Pflichtstationen.
+- Grundlagen Level 1: Fibonacci-Folge vervollständigen; elf Quadrate mit Viertelkreisen und Zapfenfoto und zwei Original-GLB-Hologramme (v0.9.3). Level 2: Summe der ersten neun ungeraden Zahlen; animiertes Umlegen zu Quadraten. Beide sind zusätzliche Pflichtstationen.
 - Planimetrie (Level 4) und Körperlabor (Level 8): eigenständige Körperwerkbank mit animierten Netzen. Andere Levels: Grundfunktionen als Vorbereitung auf weitere Lernvisualisierungen. Siehe GEOMETRIE-HOLOGRAMME.md.
 
 ## Verbindlicher Aufbau
 - Drei Kampagnen mit je zehn Mathematikleveln und einem gemeinsamen Tutorial. Niveau und Werte variieren mit der Kampagne. Alle 33 Räume sind als Entwicklungsprototypen betretbar.
-- Tutorial: ursprüngliche Werkbänke im grösseren Raum am Rand, Beamer, PC-Recherche, Zahlentafeln, Körper auf Stellplätze stellen, Flächennamen zuordnen, Balkenwaage mit Messinggewichten, 3-/5-Liter-Eimerrätsel an der tarierten Digitalwaage, Tangram-Quadrat, zuletzt SOMA-Würfel. Keine Quiz- oder Texteingabe-Aufgaben; PC-Recherche bleibt als Bedienungsübung.
+- Tutorial: ursprüngliche Werkbänke im grösseren Raum am Rand, Beamer, PC-Recherche, Zahlentafeln, Körper auf Stellplätze stellen, Flächennamen zuordnen, Balkenwaage mit Messinggewichten, 3-/5-Liter-Eimerrätsel an der tarierten Digitalwaage, Tangram-Quadrat und SOMA-Würfel, in freier Reihenfolge. Keine Quiz- oder Texteingabe-Aufgaben; PC-Recherche bleibt als Bedienungsübung.
 - Keine Mathe-Tastenfelder, +/- Eingaben, Multiple-Choice-Tafeln, isolierten Textfragen oder Prüfknöpfe bei den bestehenden Stationen. Die neuen Zahlenaufgaben auf der Glastafel haben bewusst eine direkte Zahleneingabe. Mathematische Grössen, Namen, Einheiten und Formen sind direkt am Werkstück oder an der Apparatur sichtbar. Jede Station besitzt zusätzlich genau einen kurzen schriftlichen Arbeitsauftrag oberhalb der Apparatur; die Aufgaben der Flüssigkeitsstationen enthalten die tatsächlich generierten Brüche.
-- Die Aufgabe wird durch den räumlichen Endzustand gelöst. Erst die korrekte vollständige Anordnung führt zum Aufgabenjingle und zur Freigabe. Die Tür öffnet sich automatisch nach allen Pflichtstationen (im Tutorial einschliesslich beider Bauplatten). Die Statusleuchte der Apparatur wechselt von Bernstein zu Grün.
+- Die Aufgabe wird durch den räumlichen Endzustand gelöst. Erst die korrekte vollständige Anordnung führt zum Aufgabenjingle und zur Freigabe. Die Tür öffnet sich automatisch nach allen Stationen einschliesslich SOMA und Tangram, in jedem Level. Die Statusleuchte der Apparatur wechselt von Bernstein zu Grün.
 - Werkstücke können aus einer Fehlanordnung wieder herausgenommen werden. Die grüne Vorschau bezeichnet einen freien passenden Stellplatz, nicht die mathematische Richtigkeit. Werkstücktransporte benutzen die Kollisionsprüfung der bestehenden Engine.
 - levels/soma-room.js, levels/tangram-room.js, core/soma-model.js, core/tangram-model.js, components/soma-geometry.js und core/lab-engine.js wurden nicht verändert. Die Steuerung der beiden Goldstandard-Module bleibt exakt erhalten.
 
