@@ -32,9 +32,20 @@ function angle(c,a,o,b,{radius=28,color=GOLD,mark='',right=false}={}){
  if(right)dot(c,[o[0]+Math.cos(middle)*radius*.53,o[1]+Math.sin(middle)*radius*.53],3.5,color);
  else if(mark)label(c,mark,o[0]+Math.cos(middle)*(radius+19),o[1]+Math.sin(middle)*(radius+19),color,22);
 }
+// Der Massstab zeigt vier ganze Durchmesser. Die tatsächlich abgerollte
+// Strecke nutzt die ersten drei Farben und eine eigene Restfarbe für π−3.
+export const ROLL_DIAMETER_COLORS=Object.freeze([GOLD,CYAN,PINK,GREEN]);
+export const ROLL_REMAINDER_COLOR='#ff8b4b';
+export function circleRollSegments(radius,theta){
+ const d=2*radius,total=TAU*radius,distance=Math.max(0,Math.min(total,radius*theta));
+ return [0,1,2,3].map((i)=>({start:i*d,end:Math.min((i+1)*d,total),travelled:Math.max(0,Math.min(distance,Math.min((i+1)*d,total))-i*d),color:i===3?ROLL_REMAINDER_COLOR:ROLL_DIAMETER_COLORS[i]}));
+}
 function ruler(c,x,y,length,units,unitName=''){
- line(c,[x,y],[x+length,y],WHITE,2);
- for(let i=0;i<=Math.floor(units*10+1e-6);i++){const p=x+length*i/(units*10),major=i%10===0;line(c,[p,y],[p,y+(major?19:8)],'#b7d4e3',major?2:1);if(major)label(c,String(i/10),p,y+35,WHITE,19);}
+ const d=length/units;
+ c.save();c.globalAlpha*=.65;
+ for(let i=0;i<units;i++)line(c,[x+i*d,y],[x+(i+1)*d,y],ROLL_DIAMETER_COLORS[i],3);
+ c.restore();
+ for(let i=0;i<=Math.floor(units*10+1e-6);i++){const p=x+length*i/(units*10),major=i%10===0,color=ROLL_DIAMETER_COLORS[Math.min(units-1,Math.floor(i/10))];line(c,[p,y],[p,y+(major?19:8)],color,major?3:1.5);if(major)label(c,String(i/10),p,y+35,i===0?WHITE:ROLL_DIAMETER_COLORS[i-1],19);}
  if(unitName)label(c,unitName,x+length+27,y+35,WHITE,19);
 }
 function polygonFrame(c,id,t){
@@ -65,10 +76,28 @@ function circleFrame(c,half,t){
   const intro=between(t,6.2,6.7)*(1-between(t,18.3,19.3)),p=mix(center,o,intro);
   ruler(c,start,base+8,8*r,4,'d');
   c.save();c.globalAlpha=.23;c.fillStyle=CYAN;c.beginPath();c.arc(...p,r,0,TAU);c.fill();c.restore();
-  arc(c,p,r,0,TAU,CYAN,3);if(theta<TAU-.001)arc(c,p,r,PI/2+theta,PI/2+TAU,GOLD,5);line(c,p,[p[0]-r*Math.sin(theta),p[1]+r*Math.cos(theta)],GOLD,3);dot(c,p,5);
-  line(c,[start,base],[start+roll.distance,base],GOLD,6);dot(c,[p[0]-r*Math.sin(theta),p[1]+r*Math.cos(theta)]);
-  label(c,'d = 2r',p[0],p[1]-20,WHITE,25);
-  if(t>10.5){label(c,'U = π · d',500,515,CYAN,32);label(c,'π ≈ 3,14159…',500,558,GOLD,32);}if(q>.995)label(c,'π',start+TAU*r,base+57,GOLD,24);
+  const segments=circleRollSegments(r,theta),active=segments[Math.min(3,Math.floor(roll.distance/(2*r)))].color;
+  arc(c,p,r,0,TAU,CYAN,3);
+  for(const segment of segments){
+   // Derselbe farbige Bogen wird beim Abrollen zur gleich langen geraden Strecke.
+   const remainingStart=Math.max(segment.start,roll.distance);
+   if(segment.end>remainingStart+.0001)arc(c,p,r,PI/2+theta-segment.end/r,PI/2+theta-remainingStart/r,segment.color,5);
+   if(segment.travelled>.0001)line(c,[start+segment.start,base],[start+segment.start+segment.travelled,base],segment.color,8);
+   if(segment.start<6*r-.001&&segment.travelled>=2*r-.001){
+    const mark=start+segment.start+2*r;line(c,[mark,base-9],[mark,base+2],WHITE,2.5);
+    label(c,'1 d',mark-r,base-19,segment.color,21);
+   }
+  }
+  // Durchmesser statt Radius: beide Endpunkte rotieren gemeinsam um den Mittelpunkt.
+  const dx=-r*Math.sin(theta),dy=r*Math.cos(theta),a=[p[0]+dx,p[1]+dy],b=[p[0]-dx,p[1]-dy];
+  line(c,a,b,active,4);dot(c,a,5,active);dot(c,b,5,active);dot(c,p,4,WHITE);
+  label(c,'d = 2r',p[0]+Math.cos(theta)*44,p[1]+Math.sin(theta)*44,WHITE,24);
+  if(t>10.5){label(c,'U = π · d',500,515,CYAN,32);label(c,'π ≈ 3,14159…',500,558,GOLD,32);}
+  if(q>.995){
+   const mark=start+TAU*r;line(c,[mark,base-12],[mark,base+22],ROLL_REMAINDER_COLOR,3);
+   label(c,'π',mark,base+57,ROLL_REMAINDER_COLOR,22);
+   label(c,'0,14159… d',mark+99,base+57,ROLL_REMAINDER_COLOR,19);
+  }
   return;
  }
  const end=-PI/2+TAU*draw;
@@ -126,16 +155,26 @@ export function drawPlanarFrame(c,w,h,kind,time){
  if(POLYGONS[kind])polygonFrame(c,kind,t);else if(kind==='circle'||kind==='semicircle')circleFrame(c,kind==='semicircle',t);else if(kind==='pythagoras')pythagorasFrame(c,t);else if(kind==='altitude')altitudeFrame(c,t);else if(kind==='thales')thalesFrame(c,t);
  c.restore();
 }
-export function drawPlanarCard(c,w,h,kind){
- c.fillStyle='#edf4eb';c.fillRect(0,0,w,h);const cx=w/2,cy=h*.47,r=Math.min(w,h)*.30,pts=POLYGONS[kind];
- if(pts){c.fillStyle='#9ed7db';path(c,pts.map(p=>[cx+p[0]*r,cy+p[1]*r]),true);c.fill();c.strokeStyle='#1b5060';c.lineWidth=3;c.stroke();}
- else if(kind==='circle'||kind==='semicircle'){c.fillStyle='#9ed7db';c.beginPath();c.arc(cx,cy+(kind==='semicircle'?r*.3:0),r,kind==='semicircle'?PI:0,TAU);c.closePath();c.fill();c.strokeStyle='#1b5060';c.lineWidth=3;c.stroke();}
- else{
-  const a=[cx-r,cy+r*.4],b=[cx+r,cy+r*.4],p=kind==='pythagoras'?[a[0],a[1]-1.4*r]:kind==='altitude'?[a[0]+.4*r,a[1]-.8*r]:[cx-r*.34,cy+r*.4-r*Math.sqrt(1-.34*.34)];
-  if(kind==='thales')arc(c,[cx,cy+r*.4],r,PI,TAU,'#197e95',3);
-  line(c,a,b,'#214c61',3);line(c,a,p,'#214c61',3);line(c,b,p,'#214c61',3);
-  if(kind==='altitude')line(c,p,[p[0],a[1]],'#bd7135',3);
- }
+// Echte ebene Flächen: nur Dreiecks-Meshes innerhalb der mathematischen
+// Kontur, keine Trägerkarte, Textur, Extrusion oder seitlichen Wände.
+// Alle Geometrie-Vertices liegen exakt auf z = 0; beidseitig sichtbar.
+export function makeFlatFigure(kind,maxWidth=.72,maxHeight=.42){
+ const colors={rectangle:0x68c9e6,square:0xf6c777,equilateral:0xabe6a8,isosceles:0xed9991,circle:0xac9fe8,semicircle:0x67d5c7,quadrilateral:0xe5b277,pythagoras:0x6fcaff,altitude:0xf3b766,thales:0xdf9cf1};
+ const pts=POLYGONS[kind]||(kind==='pythagoras'?[[0,0],[4,0],[0,-3]]:kind==='altitude'?altitudeGeometry().triangle:null);
+ const contour=new T.Shape();
+ if(pts){pts.forEach(([x,y],i)=>i?contour.lineTo(x,-y):contour.moveTo(x,-y));contour.closePath();}
+ else if(kind==='circle'){contour.absarc(0,0,1,0,TAU,false);contour.closePath();}
+ else if(kind==='semicircle'||kind==='thales'){contour.absarc(0,0,1,0,PI,false);contour.closePath();}
+ else throw Error('Unbekannte ebene Figur: '+kind);
+ const geometry=new T.ShapeGeometry(contour,64);
+ geometry.computeBoundingBox();
+ const size=geometry.boundingBox.getSize(new T.Vector3()),center=geometry.boundingBox.getCenter(new T.Vector3());
+ geometry.translate(-center.x,-center.y,0);
+ const factor=Math.min(maxWidth/size.x,maxHeight/size.y);
+ geometry.scale(factor,factor,1);geometry.computeBoundingBox();geometry.computeBoundingSphere();
+ const face=new T.Mesh(geometry,new T.MeshBasicMaterial({color:colors[kind],side:T.DoubleSide,toneMapped:false}));
+ face.userData.flatFigure=kind;
+ return face;
 }
 export function makePlanarModel(kind,width=5.3,height=3.31){
  const root=ghost(new T.Group()),canvas=document.createElement('canvas');canvas.width=1600;canvas.height=1000;const c=canvas.getContext('2d'),tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;

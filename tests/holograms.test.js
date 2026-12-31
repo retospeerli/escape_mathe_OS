@@ -169,11 +169,12 @@ test('Greifbare Relationen: nach Drehung bleiben Geraden parallel bzw. orthogona
  }
 });
 
-test('Planimetrie: alle zehn Papierkarten über Raycast aufnehmen, projizieren, zurückholen, erneut ablegen',()=>{
+test('Planimetrie: alle zehn ebenen Figuren über Raycast aufnehmen, projizieren, zurückholen, erneut ablegen',()=>{
  const e=makeEngine(),p=new HologramProjector(e,{table:false,standalone:false});
  p.makeTheoremCards(1,0);
  assert.equal(p.bodyItems.length,10);
  for(const item of p.bodyItems)withInput(e,click=>{
+  assert.equal(item.body.children.length,1);assert.equal(item.body.children[0].geometry.type,'ShapeGeometry');assert.equal(item.body.children[0].geometry.boundingBox.min.z,0);assert.equal(item.body.children[0].geometry.boundingBox.max.z,0);
   const at=item.home.clone();look(e,at.clone().add(V(0,.8,-.85)),at);
   assert.equal(e.pick(),item.body,item.kind+' greifbar');click(0);assert.equal(e.held,item.body);
   const goal=p.pos.clone().add(V(0,1.3,0));look(e,goal.clone().add(V(0,.35,-1.05)),goal);e.moveHeld();p.update(.016);

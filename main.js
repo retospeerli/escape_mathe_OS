@@ -1,8 +1,8 @@
 // Der Login bleibt unabhängig von der Engine, Three.js und den Hologrammen.
-import {CAMPAIGNS} from './config.js?v=0.10.3';
+import {CAMPAIGNS} from './config.js?v=0.10.4';
 import {clean,roomForLevel,accessGranted,nextUnlock,entryCode,indexToLevel,levelToIndex,parseLevelIndex} from './core/crypto.js';
-import {createTaskProgress} from './core/level-progress.js?v=0.10.3';
-import {installAdminMenu} from './core/admin-access.js?v=0.10.3';
+import {createTaskProgress} from './core/level-progress.js?v=0.10.4';
+import {installAdminMenu} from './core/admin-access.js?v=0.10.4';
 let freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,T,table,screen,box,material,text,V,
  buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,
  buildSpatial,stationInfo,instructionPanel,installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor;
@@ -11,14 +11,14 @@ function loadGameModules(){
  if(!dependencies){
   const load=(file,promise)=>promise.catch(error=>{throw new Error(file+' · '+(error?.message||String(error)),{cause:error});});
   dependencies=Promise.all([
-   load('core/game-dependencies-v0103.js',import('./core/game-dependencies-v0103.js')),
-   load('levels/holograms-v0103.js',import('./levels/holograms-v0103.js'))
+   load('core/game-dependencies-v0104.js',import('./core/game-dependencies-v0104.js')),
+   load('levels/holograms-v0104.js',import('./levels/holograms-v0104.js'))
   ]).then(([base,holo])=>{
    ({freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,THREE:T,table,screen,box,material,text,V,
     buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,buildSpatial,stationInfo,instructionPanel}=base);
    ({installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor}=holo);
    if(typeof LabEngine!=='function'||typeof installGeometryHolograms!=='function'||typeof lessonFor!=='function')
-    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.3.');
+    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.4.');
   }).catch(error=>{dependencies=null;throw error;});
  }
  return dependencies;

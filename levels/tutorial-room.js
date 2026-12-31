@@ -4,13 +4,14 @@ import {workbench,tableScale,tableWater} from './tutorial-workbenches.js';
 import {fresh,rand,shuffle} from '../core/run-variation.js';
 import {buildSoma} from './soma-room.js';
 import {buildTangram} from './tangram-room.js';
+import {makeFlatFigure} from './planar-holograms.js?v=0.10.4';
 
 export const tutorialSteps=[
  {id:'video',name:'Beamer',instruction:'Gehe mit WASD zum Beamer und starte das Video per Linksklick.'},
  {id:'pc',name:'PC-Recherche',instruction:'Öffne am PC das Mathe-Lexikon und suche nach «Würfel».'},
  {id:'numbers',name:'Zahlen ordnen',instruction:'Greife die Zahlenkarten und setze sie von links nach rechts aufsteigend in die Halterungen.'},
  {id:'bodies',name:'Körper benennen',instruction:'Stelle alle sechs Körper zu den passenden Namen; mit Q/E, R/F und T/G kannst du drehen.'},
- {id:'shapes',name:'Flächen benennen',instruction:'Greife die flachen Bildkarten und ordne sie den Namen zu. Danach kannst du sie im Hologramm untersuchen.'},
+ {id:'shapes',name:'Flächen benennen',instruction:'Greife die geometrischen Flächen und ordne sie den Namen zu. Danach kannst du sie im Hologramm untersuchen.'},
  {id:'balance',name:'Balkenwaage',instruction:'Lege Gewichte auf die rechte Waagschale, bis der Zeiger genau auf 0 steht.'},
  {id:'water',name:'Wasserwerk',instruction:'Miss mit den 3- und 5-Liter-Eimern genau 4 Liter ab und giesse sie in den Behälter auf der Waage; Linksklick greift und stellt unter den Hahn, Rechtsklick giesst um oder leert über dem Ausguss.'},
  {id:'tangram',name:'Tangram',instruction:'Fülle den Quadratumriss mit allen sieben Teilen; Q/E dreht um 45°.'},
@@ -63,15 +64,23 @@ function targetIndex(e,g,xs,{z=-.47,y=1.55,dy=.34,dx=.40}={}){
  return !p||Math.abs(p.y-y)>dy?-1:xs.findIndex(x=>Math.abs(p.x-x)<=dx);
 }
 // Physical label plaques, not menu entries. No return-to-start on release.
-function plaque(ctx,g,{id,label,x,y,z=.40,width=.76,height=.42,active,grab,place,drawPicture=null}){
- const e=ctx.engine,root=new T.Group();root.name=drawPicture?'Geometrische Bildkarte':label;root.userData.tutorialTile=id;
- root.position.set(x,y??.8+height/2+.003,z);g.add(root);
- // Dünnes, beidseitig bedrucktes Papier mit minimalem physischem Träger.
- root.add(box(width,height,.006,material(0xf1f3e9)));
+function plaque(ctx,g,{id,label,x,y,z=.40,width=.76,height=.42,active,grab,place,figure=false}){
+ const e=ctx.engine,root=new T.Group();root.name=figure?'Geometrische Fläche':label;root.userData.tutorialTile=id;
+ let face=null,back=null;
  root.userData.walkThrough=true;
- const draw=(c,w,h)=>drawPicture?drawPicture(c,w,h,id):labelText(c,w,h,label);
- const face=panel(root,width-.006,height-.006,0,0,.0034,draw,'#e7eee4');
- const back=panel(root,width-.006,height-.006,0,0,-.0034,draw,'#e7eee4');back.mesh.rotation.y=Math.PI;
+ if(figure){
+  const shape=makeFlatFigure(id,width-.035,height);root.add(shape);
+  // Die tatsächliche Unterkante der Figur sitzt exakt auf der Tischfläche.
+  root.position.set(x,y??.803-shape.geometry.boundingBox.min.y,z);
+ }else{
+  // Zahlen sind weiterhin auf beschrifteten, dünnen Papierkarten.
+  root.position.set(x,y??.8+height/2+.003,z);
+  root.add(box(width,height,.006,material(0xf1f3e9)));
+  const draw=(c,w,h)=>labelText(c,w,h,label);
+  face=panel(root,width-.006,height-.006,0,0,.0034,draw,'#e7eee4');
+  back=panel(root,width-.006,height-.006,0,0,-.0034,draw,'#e7eee4');back.mesh.rotation.y=Math.PI;
+ }
+ g.add(root);
  g.updateMatrixWorld(true);e.levelRoot.attach(root);
  let mounted=false,locked=false;
  function mount(local){
@@ -85,9 +94,9 @@ function plaque(ctx,g,{id,label,x,y,z=.40,width=.76,height=.42,active,grab,place
   }
   mounted=true;return true;
  }
- const self={root,id,label,mount,lock(){locked=true;for(const p of [face,back])p.render((c,w,h)=>{if(drawPicture)drawPicture(c,w,h,id);else{c.fillStyle='#e4f5e9';c.fillRect(0,0,w,h);labelText(c,w,h,label,'#12513c');}});}};
+ const self={root,id,label,mount,lock(){locked=true;if(!figure)for(const p of [face,back])p.render((c,w,h)=>{c.fillStyle='#e4f5e9';c.fillRect(0,0,w,h);labelText(c,w,h,label,'#12513c');});}};
  e.register(root,{draggable:true,solid:true,carryAssist:true,isMounted:()=>mounted,
-  hoverHint:drawPicture?'Bildkarte aufnehmen':'Zahlenkarte aufnehmen: '+label,carryTarget:(obj,eng)=>eng.ray.ray.at(Math.min(1.35,eng.carryDistance),V()).add(V(0,-.20,0)),
+  hoverHint:figure?'Fläche aufnehmen':'Zahlenkarte aufnehmen: '+label,carryTarget:(obj,eng)=>eng.ray.ray.at(Math.min(1.35,eng.carryDistance),V()).add(V(0,-.20,0)),
   onGrab(){if(locked||!active())return false;mounted=false;grab?.(self);return true;},
   onHeldPlace:()=>place(self)
  });
@@ -181,33 +190,15 @@ function bodiesStation(ctx){
  });
  return {g,bodies,names,done,assigned};
 }
-// Proportionsgenaue Silhouetten. Das gleichschenklige Dreieck ist bewusst
-// nicht gleichseitig; das beliebige Viereck hat keine besonderen Winkel.
-export function drawShape(c,w,h,id){
- c.fillStyle='#f3f5ed';c.fillRect(0,0,w,h);
- const cx=w/2,cy=h/2,r=Math.min(w,h)*.31,colors={rectangle:'#68c9e6',square:'#f6c777',equilateral:'#abe6a8',isosceles:'#ed9991',circle:'#ac9fe8',semicircle:'#67d5c7',quadrilateral:'#e5b277'};
- c.beginPath();c.fillStyle=colors[id];c.strokeStyle='#345463';c.lineWidth=Math.max(2,h*.012);
- const poly=pts=>{pts.forEach(([x,y],i)=>i?c.lineTo(cx+x*r,cy+y*r):c.moveTo(cx+x*r,cy+y*r));c.closePath();};
- switch(id){
-  case 'rectangle':poly([[-1.16,-.66],[1.16,-.66],[1.16,.66],[-1.16,.66]]);break;
-  case 'square':poly([[-.88,-.88],[.88,-.88],[.88,.88],[-.88,.88]]);break;
-  case 'equilateral':poly([[0,-Math.sqrt(3)*2/3],[-1.0,Math.sqrt(3)/3],[1.0,Math.sqrt(3)/3]]);break;
-  case 'isosceles':poly([[0,-1.19],[-.72,.78],[.72,.78]]);break;
-  case 'circle':c.arc(cx,cy,r*.98,0,2*Math.PI);break;
-  case 'semicircle':c.arc(cx,cy+r*.30,r,Math.PI,2*Math.PI);c.closePath();break;
-  case 'quadrilateral':poly([[-.90,-.76],[1.02,-.98],[.68,.81],[-1.13,.43]]);break;
- }
- c.fill();c.stroke();
-}
 function shapesStation(ctx){
  const g=workbench(ctx.engine,...(ctx.tutorialLayout?.shapes||[6.25,-2.65,-Math.PI/2]),'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[],assigned=Array(7).fill(null);let locked=false;
  const heading=screen(g,5.98,.40,0,2.86,-.55);
  const shapes=fresh(ctx,'tutorial-shape-models',()=>shuffle(TUTORIAL_SHAPES),[4,1,3,0,6,2,5].map(i=>TUTORIAL_SHAPES[i]));
- // Feste Namen statt fest montierter Modelle. Die Figuren selbst sind Papierkarten.
+ // Feste Namen statt fest montierter Modelle. Die Figuren selbst bestehen aus echten ebenen Konturen.
  shapes.forEach((spec,i)=>panel(g,.77,.48,xs[i],1.98,-.53,(c,w,h)=>labelText(c,w,h,spec.label,'#e6faf9'),'#17343f'));
- const slots=shapes.map((s,i)=>screen(g,.77,.44,xs[i],1.42,-.53,(c,w,h)=>text(c,'Bild hier',w/2,h/2,h*.21,'#a4bec7')));
- const draw=()=>countLine(heading,'Ordne die Bildkarten den Namen zu. Danach: Hologramm.',done.size,7);draw();
- fresh(ctx,'tutorial-shape-labels',()=>shuffle(TUTORIAL_SHAPES),TUTORIAL_SHAPES).forEach((spec,i)=>cards.push(plaque(ctx,g,{id:spec.id,label:spec.label,x:xs[i],width:.76,height:.42,drawPicture:drawShape,
+ const slots=shapes.map((s,i)=>screen(g,.77,.44,xs[i],1.42,-.53,(c,w,h)=>text(c,'Fläche hier',w/2,h/2,h*.21,'#a4bec7')));
+ const draw=()=>countLine(heading,'Ordne die Flächen den Namen zu. Danach: Hologramm.',done.size,7);draw();
+ fresh(ctx,'tutorial-shape-labels',()=>shuffle(TUTORIAL_SHAPES),TUTORIAL_SHAPES).forEach((spec,i)=>cards.push(plaque(ctx,g,{id:spec.id,label:spec.label,x:xs[i],width:.76,height:.42,figure:true,
   active:()=>!locked&&allowed(ctx,'shapes'),grab(c){const old=assigned.indexOf(c);if(old>=0)assigned[old]=null;done.delete(c.id);draw();},place(c){
    const k=targetIndex(e,g,xs,{y:1.56,dy:.46,dx:.39});
    if(k<0)return undefined;

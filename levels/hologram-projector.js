@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {PLANAR_NAMES,makePlanarModel,drawPlanarCard} from './planar-holograms.js';
+import {PLANAR_NAMES,makePlanarModel,makeFlatFigure,THEOREM_KINDS} from './planar-holograms.js';
 import {BODY_NAMES,POLYHEDRA,getNetModels,polyGeometry,foldNet} from './hologram-nets.js';
 import {V,ghost,decor,glow,mesh,ring,label,lightMat,studioMap,ghostCarry,hologramMaterial,coneMaterial,coneSparks,batchDecor} from './hologram-visuals.js';
 const TAU=2*Math.PI,PI=Math.PI,clamp=T.MathUtils.clamp,ease=t=>t*t*(3-2*t);
@@ -137,21 +137,22 @@ export class HologramProjector{
   o.onGrab=(...args)=>{if(!available())return oldGrab?.(...args);enable();item.loaned=true;return true;};
   this.bodyItems.push(item);return item;
  }
- // Sieben ebene Figuren und drei Lehrsatzkarten auf einem eigenen Lesepult.
+ // Sieben ebene Figuren und drei Lehrsatz-Symbole auf einem eigenen Lesepult.
  // Die Pultgruppe ist wie der Projektor selbst nicht kollidierbar.
  makeTheoremCards(x,z){
   this.hasPlanarCards=true;
-  const e=this.engine,g=ghost(new T.Group());g.name='Planimetrie · Lehrsatzkarten';g.position.set(x,0,z);e.add(g,{solid:false});
+  const e=this.engine,g=ghost(new T.Group());g.name='Planimetrie · Flächen und Lehrsätze';g.position.set(x,0,z);e.add(g,{solid:false});
   const metal=new T.MeshStandardMaterial({color:0x344b58,metalness:.78,roughness:.29,envMap:this.env}),wood=new T.MeshStandardMaterial({color:0x846344,roughness:.48,envMap:this.env});
   const tray=decor(new T.Group());g.add(tray);tray.add(mesh(new T.CylinderGeometry(.47,.57,.075,48),metal,-1.65,.04,0),mesh(new T.CylinderGeometry(.065,.13,.97,32),metal,-1.65,.52,0),mesh(new T.CylinderGeometry(.47,.57,.075,48),metal,1.65,.04,0),mesh(new T.CylinderGeometry(.065,.13,.97,32),metal,1.65,.52,0),mesh(new T.BoxGeometry(4.85,.055,1.48),wood,0,1.02,0));
   batchDecor(tray);
-  const title=label(g,4.6,.24,0,1.63,.80,['FLÄCHEN & LEHRSÄTZE · Karte in Lichtkegel legen']);title.mesh.rotation.y=Math.PI;
+  const title=label(g,4.6,.24,0,1.63,.80,['FLÄCHEN & LEHRSÄTZE · Figur in Lichtkegel legen']);title.mesh.rotation.y=Math.PI;
   Object.keys(PLANAR_NAMES).forEach((kind,i)=>{
-   const body=ghost(new T.Group());body.name=PLANAR_NAMES[kind];const c=document.createElement('canvas');c.width=512;c.height=384;const d=c.getContext('2d');drawPlanarCard(d,512,300,kind);d.fillStyle='#edf4eb';d.fillRect(0,300,512,84);d.fillStyle='#17384a';d.font='600 35px system-ui';d.textAlign='center';d.textBaseline='middle';d.fillText(PLANAR_NAMES[kind],256,342,492);
-   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-   const geo=new T.PlaneGeometry(.81,.61),mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false});const card=mesh(geo,mat);body.add(card);card.rotation.x=-Math.PI/2;card.rotation.z=Math.PI;
+   const body=ghost(new T.Group());body.name=PLANAR_NAMES[kind];
+   const card=makeFlatFigure(kind,.77,.48);body.add(card);card.rotation.x=-Math.PI/2;card.rotation.z=Math.PI;
    const home=V(x+(i%5-2)*.91,1.057,z+(i<5?-.37:.37));body.position.copy(home);e.add(body,{solid:false});
-   const item={kind,body,home,homeQ:body.quaternion.clone(),carry:null,cardTexture:tex};
+   // Nur fest montierte Beschriftung der drei Lehrsatz-Symbole, keine Trägerplatten.
+   if(THEOREM_KINDS.includes(kind)){const name=label(g,.87,.13,(i%5-2)*.91,1.053,.675,[PLANAR_NAMES[kind]]);name.mesh.rotation.x=-Math.PI/2;name.mesh.rotation.z=Math.PI;}
+   const item={kind,body,home,homeQ:body.quaternion.clone(),carry:null};
    item.carry=ghostCarry(e,body,{boundsMesh:card,hint:PLANAR_NAMES[kind]+' aufnehmen',step:45,release:()=>this.place(item)});this.bodyItems.push(item);
   });this.setInfo();
  }
@@ -222,9 +223,9 @@ export class HologramProjector{
  setInfo(){
   const kind=this.body?.kind||this.demoKind;
   if(!kind){
-   this.setLessonInfo(this.lessonMode?'ZAHLENPROJEKTION':'GEOMETRIE-HOLOGRAMM',this.lessonMode?'Löse die Aufgabe an der Glastafel.':this.standalone?'Würfelnetz an der Basis starten.':this.externalTutorial?'Nach der Zuordnung Körper oder Bildkarten hineinlegen.':this.hasPlanarCards?'Körper oder Bildkarte in den Lichtkegel legen.':'Körper vom Tisch in den Lichtkegel legen.');return;
+   this.setLessonInfo(this.lessonMode?'ZAHLENPROJEKTION':'GEOMETRIE-HOLOGRAMM',this.lessonMode?'Löse die Aufgabe an der Glastafel.':this.standalone?'Würfelnetz an der Basis starten.':this.externalTutorial?'Nach der Zuordnung Körper oder Flächen hineinlegen.':this.hasPlanarCards?'Körper oder Fläche in den Lichtkegel legen.':'Körper vom Tisch in den Lichtkegel legen.');return;
   }
-  if(PLANAR_NAMES[kind]){this.setLessonInfo(PLANAR_NAMES[kind],'Anklicken, um die Bildkarte herauszunehmen.');return;}
+  if(PLANAR_NAMES[kind]){this.setLessonInfo(PLANAR_NAMES[kind],'Anklicken, um die Fläche herauszunehmen.');return;}
   const desc=kind==='sphere'?'Kein exaktes ebenes Netz · Streifen-Annäherung':kind==='cone'?'Mantelsektor + Grundkreis':kind==='cylinder'?'Mantelrechteck + zwei Kreise':`Netz ${this.index+1} / ${this.total} · Anklicken zum Herausnehmen`;
   this.setLessonInfo(BODY_NAMES[kind],desc);
  }
@@ -264,5 +265,5 @@ export class HologramProjector{
   else if(t<8.4)p=ease((t-6.0)/2.4);
   if(changed||Math.abs(this.progress-p)>1e-6)this.setFoldingProgress(p);
  }
- dispose(){this.clearModel();for(const item of this.bodyItems)item.cardTexture?.dispose();this.shaderPrewarm.geometry.dispose();this.sparks.dispose();this.materials.forEach(m=>m.dispose());this.env.dispose();}
+ dispose(){this.clearModel();this.shaderPrewarm.geometry.dispose();this.sparks.dispose();this.materials.forEach(m=>m.dispose());this.env.dispose();}
 }

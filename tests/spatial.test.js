@@ -344,10 +344,10 @@ test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich
   assert.ok(ctx.completed.has('bodies'));
   const f=r.shapes;
   const projector=new HologramProjector(e,{position:V(...GEOMETRY_LAYOUT.projector),yaw:GEOMETRY_LAYOUT.projectorYaw,table:false,scale:GEOMETRY_LAYOUT.projectorScale});
-  for(const card of f.cards){assert.ok(e.bounds(card.root).getSize(V()).x<.012,'Bild ist nur wenige Millimeter dick');projector.addExistingBody(card.root,card.id,()=>ctx.completed.has('shapes'));}
+  for(const card of f.cards){assert.equal(card.root.children.length,1,'Kein rechteckiger Träger');assert.equal(card.root.children[0].geometry.type,'ShapeGeometry');assert.equal(card.root.children[0].geometry.boundingBox.getSize(V()).z,0,'Exakt null Dicke');assert.ok(e.bounds(card.root).getSize(V()).x<1e-10);projector.addExistingBody(card.root,card.id,()=>ctx.completed.has('shapes'));}
   f.shapes.forEach((s,i)=>{const p=f.cards.find(q=>q.id===s.id);put(f.g,p.root,(i-3)*.84,1.42,-.47);assert.ok(i===6||!ctx.completed.has('shapes'));});
   assert.ok(ctx.completed.has('shapes'));
-  // Erst nach vollständiger Zuordnung werden die Bildkarten ausleihbar.
+  // Erst nach vollständiger Zuordnung werden die Flächen ausleihbar.
   projector.update(.016);
   const item=projector.bodyItems.find(x=>x.kind==='circle'),home=item.home.clone();
   const start=f.g.localToWorld(V(f.g.worldToLocal(home.clone()).x,1.7,1.55));

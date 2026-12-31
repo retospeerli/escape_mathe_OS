@@ -11,9 +11,9 @@ const locked={
   'core/spatial-station-tutorial-v080.js':'c85a0909aaf7d4d33c54264b9fd7cfeea78762f6674a1f1cbb9d65bf2c96b5f1',
   'levels/spatial-machines-tutorial-v080.js':'70d60d00ebe53572aafd909b3b55a09edc69aafecb7a233b7be0c3624dc8a903',
   'levels/liquid-lab-tutorial-v080.js':'0628ea994a4877379d1532ff5b45630091a9acca9faa209684c0a19ca0d5afb7',
-  // v0.10.3: Reto hat ausschliesslich Papier-Zahlenkarten mit < und
-  // umgekehrte Flächenzuordnung ausdrücklich beauftragt. Neuer Stand gesperrt.
-  'levels/tutorial-room.js':'725c24d2fa0700019c2c9577965a48284c9d5e703039bbff38f49f648d4e765a',
+  // v0.10.4: Nur ausdrücklich beauftragte echte konturgenaue Flächen.
+  // Zahlenkarten und restliches Tutorial unverändert.
+  'levels/tutorial-room.js':'9a9aa39e126a44f88198bf3b01c0ff4581fc0738e69ba6eb9d3b0761653f228e',
   'core/lab-engine.js':'b4a8b71e6430a3003cbec313bd643c5aebbc85e21b23ad86722702fd330a668c',
   'core/stations3d.js':'4a72cfb3dc4397b9581ad9f9a4038e27c015213954168ee204afdff8b75b0a01',
   'core/run-variation.js':'ac464d926808ac7e79e413b13cc3f1ca74f71dbe301dafc22cde2ce5c0d28820',
