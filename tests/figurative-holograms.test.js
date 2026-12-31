@@ -24,7 +24,7 @@ import {FigurativeBoardLesson} from '../levels/figurative-board.js';
 import {readFileSync} from 'node:fs';
 import {NATURAL_ASSETS} from '../levels/natural-spirals.js';
 import {parseLocalGLB,createNaturalModel} from '../levels/local-glb.js';
-import {FIBONACCI,FIB_TILES,FIB_DURATION,SPIRAL_TOTAL,arcPoint,fibonacciFrame,oddCells,oddFrame,ODD_DURATION,ODD_TERMS,ODD_SUM,spiralFamilies,CONE_COUNT,GOLDEN_ANGLE,coneFrame,lessonFor} from '../levels/figurative-maths.js';
+import {FIBONACCI,FIB_TILES,FIB_DURATION,SPIRAL_TOTAL,arcPoint,fibonacciFrame,oddCells,oddFrame,ODD_STEP,FALL_GRAVITY,FALL_DT,FALL_UNIT,FALL_TOTAL,fallFrame,ODD_DURATION,ODD_TERMS,ODD_SUM,spiralFamilies,CONE_COUNT,GOLDEN_ANGLE,coneFrame,lessonFor} from '../levels/figurative-maths.js';
 
 test('Fibonacci: elf Quadrate füllen ein Rechteck exakt und alle Viertelkreise schliessen tangential aneinander an',()=>{
  assert.deepEqual(FIBONACCI,[1,1,2,3,5,8,13,21,34,55,89]);
@@ -54,6 +54,42 @@ test('Ungerade Zahlen: Rechteck plus exakt ein Eckquadrat, lückenloser Winkel, 
  const f=oddFrame(ODD_DURATION);assert.equal(f.k,9);assert.equal(f.stage,'square');
  assert.equal(new Set([...f.completed,...f.active].map(c=>[c.x,c.y].join(','))).size,81);
 });
+test('Freier Fall: gleiche Zeitintervalle, quadratische Gesamtstrecke und ungerade Teilstrecken',()=>{
+ assert.equal(FALL_GRAVITY,9.81);assert.equal(FALL_DT,.1);assert.ok(Math.abs(FALL_TOTAL-3.97305)<1e-9);
+ let previous=0;
+ for(let n=1;n<=9;n++){
+  const f=fallFrame(n*ODD_STEP);
+  assert.ok(Math.abs(f.seconds-n*FALL_DT)<1e-9);
+  assert.ok(Math.abs(f.distance-FALL_GRAVITY*f.seconds**2/2)<1e-9);
+  assert.ok(Math.abs((f.distance-previous)/FALL_UNIT-(2*n-1))<1e-9);
+  assert.equal(f.intervals.filter(s=>s.complete).length,n);assert.equal(f.units,n*n);previous=f.distance;
+ }
+ const half=fallFrame(.5*ODD_STEP);assert.equal(half.units,.25);assert.equal(half.intervals[0].filled,.25);
+ assert.equal(fallFrame(ODD_DURATION).units,81);assert.ok(fallFrame(ODD_DURATION).finished);
+});
+test('Hologramm: Strecken wachsen lückenlos von oben nach unten, der Fallkörper folgt dem Fallgesetz',()=>{
+ const e=makeEngine(),ctx=ctxFor(e);renderer(e);
+ const {lesson,projector}=installGeometryHolograms(ctx,{module:'primes',lessonKind:'odd'});
+ lesson.setValue(0,'81');assert.ok(lesson.submit());
+ const p=lesson.projection,initial=fallFrame(0);p.update(0);const top=p.fallBall.position.y;
+ assert.equal(initial.units,0);assert.ok(p.fallSegments.every(s=>!s.bar.visible));
+ let previous=top;
+ for(let n=1;n<=9;n++){
+  p.update((n-.5)*ODD_STEP);const y=p.fallBall.position.y;assert.ok(y<previous);
+  const active=p.fallSegments[n-1];assert.ok(active.bar.visible&&!active.tick.visible);
+  assert.ok(Math.abs(active.bar.position.y-active.bar.scale.y/2-y)<1e-8);
+  p.update(n*ODD_STEP);const end=p.fallBall.position.y;assert.ok(end<y);
+  assert.ok(active.tick.visible);assert.ok(Math.abs(active.bar.position.y-active.bar.scale.y/2-end)<1e-8);
+  if(n>1){const prior=p.fallSegments[n-2];assert.ok(Math.abs(prior.bar.position.y-prior.bar.scale.y/2-(active.bar.position.y+active.bar.scale.y/2))<1e-8);}
+  assert.ok(Math.abs(active.bar.scale.y/p.fallSegments[0].bar.scale.y-(2*n-1))<1e-8);
+  previous=end;
+ }
+ assert.ok(p.fallResult.mesh.visible);
+ for(const s of p.fallSegments)assert.equal(e.collisionBoxes(s.bar).length,0);
+ assert.equal(e.collisionBoxes(p.fallBall).length,0);
+ p.update(0);assert.equal(p.fallBall.position.y,top);assert.ok(p.fallSegments.every(s=>!s.bar.visible&&!s.tick.visible));assert.equal(p.fallResult.mesh.visible,false);
+ e.levelCleanup();
+});
 test('Zapfenmodell: beide Spiralzüge umfassen jede Schuppe genau einmal, mit entgegengesetzten Drehsinnen',()=>{
  for(const step of [8,13]){
   const families=spiralFamilies(step);assert.equal(families.length,step);
@@ -82,7 +118,7 @@ test('Beide Lernaufgaben: physische Raycasts der Glasfelder, Eingabe mit Tastatu
    assert.equal(ctx.completed.size,0);ctx.updates.forEach(fn=>fn(1));
    assert.deepEqual(ctx.doneCalls,[lesson.spec.id]);assert.ok(lesson.projection.root.visible);
    if(kind==='fibonacci'){assert.ok(lesson.projection.nature.visible);assert.equal(lesson.currentNature().kind,'ammonite');assert.equal(lesson.reviewHits.length,3);assert.ok(lesson.reviewHits.every(r=>r.hit.visible));}
-   else assert.equal(lesson.projection.blocks.count,81);
+   else{assert.equal(lesson.projection.lastFallFrame.units,81);assert.ok(lesson.projection.fallSegments.every(s=>s.bar.visible&&s.tick.visible));assert.ok(lesson.projection.fallResult.mesh.visible);assert.match(projector.infoKey,/9,81 m\/s²/);}
    lesson.replay();ctx.updates.forEach(fn=>fn(duration+1));assert.equal(ctx.doneCalls.length,1);
    assert.equal(e.solids.has(lesson.projection.root),false);assert.equal(e.collisionBoxes(lesson.projection.root).length,0);
   });

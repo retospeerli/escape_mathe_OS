@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const base=new URL('../levels/',import.meta.url);
 const modules=[
- ['figurative-maths','lessonMath','FIBONACCI FIBONACCI_ANSWERS ODD_TERMS ODD_SUM NUMBER_COLORS fibonacciTiles FIB_TILES arcPoint FIB_STEP FIB_DURATION CONE_DURATION SPIRAL_TOTAL fibonacciFrame ODD_STEP ODD_DURATION oddCells oddFrame GOLDEN_ANGLE CONE_COUNT conePoints spiralFamilies coneFrame LESSONS lessonFor'],
+ ['figurative-maths','lessonMath','FIBONACCI FIBONACCI_ANSWERS ODD_TERMS ODD_SUM NUMBER_COLORS fibonacciTiles FIB_TILES arcPoint FIB_STEP FIB_DURATION CONE_DURATION SPIRAL_TOTAL fibonacciFrame ODD_STEP ODD_DURATION oddCells oddFrame FALL_GRAVITY FALL_DT FALL_UNIT FALL_TOTAL fallFrame GOLDEN_ANGLE CONE_COUNT conePoints spiralFamilies coneFrame LESSONS lessonFor'],
  ['hologram-visuals','visuals','V GLOW_LAYER ghost decor glow mesh lightMat ring studioMap label ghostCarry clipLine hologramMaterial coneMaterial SelectiveHologramBloom'],
  ['hologram-nets','nets','BODY_NAMES POLYHEDRA getNetModels polyGeometry foldNet'],
  ['holographic-glass-board','glassBoard','GRAPH_FUNCTIONS GLASS_PAGES HolographicGlassBoard'],
@@ -31,7 +31,7 @@ for(const [file,ns,keys] of modules){
  available.set(file,ns);
 }
 out+='\nexport const {HolographicGlassBoard,HologramProjector,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,hologramLayout,installGeometryHolograms}=geometry;\nexport const {LESSONS,lessonFor}=lessonMath;\n';
-const destination=fileURLToPath(new URL('holograms-v093.js',base));
+const destination=fileURLToPath(new URL('holograms-v094.js',base));
 if(process.argv.includes('--check')){
  if(readFileSync(destination,'utf8')!==out)throw new Error('Hologramm-Bundle ist veraltet. node scripts/build-holograms.mjs ausführen.');
 }else writeFileSync(destination,out);

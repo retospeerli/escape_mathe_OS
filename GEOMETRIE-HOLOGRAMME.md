@@ -1,6 +1,6 @@
-# Escape the Maths · v0.9.3 — Holografische Lernwerkzeuge
+# Escape the Maths · v0.9.4 — Holografische Lernwerkzeuge
 
-Dieses Update über das vollständige Projekt v0.9.2 entpacken, Dateien ersetzen und Ordner zusammenführen. Keine zusätzlichen CDN-Abhängigkeiten.
+Dieses Update über das vollständige Projekt v0.9.3 entpacken, Dateien ersetzen und Ordner zusammenführen. Keine zusätzlichen CDN-Abhängigkeiten.
 
 ## Raumaufbau und Bedienung
 
@@ -22,6 +22,8 @@ Die gelieferten Dateien unter assets/holograms/ bleiben unverändert. levels/loc
 
 ### Level 2 · Ungerade Zahlen
 Gib die Summe der ersten neun ungeraden Zahlen auf der Glastafel ein. Danach wird jede Zahl als zwei Reihen von n−1 Einheitsquadraten und einem farbigen Eckquadrat aufgebaut. Dieselben Quadrate werden animiert zu einem Winkel umgeordnet und an das vorhergehende Quadrat geschoben. Am Ende steht das 9×9-Quadrat.
+
+Gleichzeitig fällt im Hologramm eine Kugel (idealer freier Fall aus der Ruhe, ohne Luftwiderstand) von oben nach unten. Bei 9,81 m/s² und neun gleich langen Zeitabschnitten von je 0,10 s wachsen die neun verbundenen, farbig unterschiedenen Strecken nach s = ½gt². Eine Längeneinheit entspricht 4,905 cm; die Teilstrecken entsprechen 1, 3, 5, …, 17 Einheiten. Die Zeitlupe läuft synchron zu den neun Schritten der Quadratanimation; Strecken und Anzeigen sind proportional, das Modell ist verkleinert. Nach 0,90 s beträgt die Strecke 3,97305 m = 81 Einheiten. Beim Wiederholen beginnen Ball und alle Strecken wieder am Start.
 
 Die beiden Lernstationen zählen nach richtiger Eingabe und vollständigem Animationsdurchlauf als gelöst. Die Glastafel kann auch auf die Geometrieansicht umgeschaltet werden. Die mathematischen Stationen und beide Bauplatten sind in allen Räumen Pflicht, ohne vorgeschriebene Reihenfolge.
 

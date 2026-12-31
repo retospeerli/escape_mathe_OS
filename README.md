@@ -1,10 +1,14 @@
-# Escape the Maths · v0.9.3
+# Escape the Maths · v0.9.4
 **Autor: Reto Speerli** · 3D-Mathematik-Escape-Room für die Schweizer Oberstufe.
 
 ## Update
-Dieses Update über die bestehende Version **v0.9.2** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+Dieses Update über die bestehende Version **v0.9.3** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
 
-## Neu in 0.9.3
+## Neu in 0.9.4
+- Grundlagen Level 2: Parallel zur unveränderten Quadratanimation auf der Glastafel wächst im Hologramm eine vertikale Fallstrecke aus der Ruhe. Die neun gleich langen realen Zeitintervalle (je 0,10 s, in Zeitlupe) ergeben Teilstrecken im Verhältnis 1 : 3 : … : 17. Fallkörper, farbige Teilstrecken und Anzeigen folgen s = ½gt² mit g = 9,81 m/s², ohne Luftwiderstand. Die Gesamtstrecke nach 0,90 s beträgt rund 3,97 m (Projektion verkleinert).
+- Alle übrigen Aufgaben und Modelle bleiben unverändert.
+
+## Seit 0.9.3
 - Alle Stationen sind Pflicht, einschliesslich beider Bauplatten in allen 33 Räumen. Das Tutorial hat keine vorgeschriebene Reihenfolge mehr; auch Beamer, PC, Wasserwerk und Waage können jederzeit gelöst werden.
 - Grundlagen, Level 1: Originalfoto des Zapfens, nachgezeichnete sichtbare Schuppenreihen (8/13, als Annäherung) in zwei getrennten Animationen. Der Originalzapfen und der Ammonit erscheinen nacheinander als rotierende 3D-Hologramme.
 - Die drei unveränderten Eingabedateien liegen in assets/holograms/; beim Hochladen alle drei mitnehmen. Der Offline-GLB-Reader verwendet die Originalgeometrie, Node-Transformationen, UVs und Basisfarbtexturen beider Modelle.
@@ -18,8 +22,8 @@ Dieses Update über die bestehende Version **v0.9.2** entpacken (Dateien ersetze
 
 ## Startmenü / Admin (seit 0.9.1)
 - Anmeldebildschirm und Adminzugang werden unabhängig von den 3D-Modulen initialisiert. Die 3D-Dateien werden erst bei Levelstart geladen.
-- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v093.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die modularen Quelldateien bleiben separat bearbeitbar. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
-- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere core/game-dependencies-v093.js und levels/holograms-v093.js sind neu. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
+- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v094.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die modularen Quelldateien bleiben separat bearbeitbar. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
+- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere die neue Datei levels/holograms-v094.js; core/game-dependencies-v093.js bleibt unverändert vorhanden. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
 - Keine Änderung an Adminpasswort, Zugangscodes, sonstigen Rätselinhalten, Steuerung oder Physik.
 - Neuer Startketten-Test: Beide Anmeldewege, alle drei Kampagnen und 33 tatsächliche Raumaufbauten sowie die Fehlerbehandlung bei fehlenden 3D-Dateien. Browser-DOM und GPU-Renderer werden im Test simuliert; kein Live-GitHub-/WebGL-Test.
 

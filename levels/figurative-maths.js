@@ -53,6 +53,21 @@ export function oddFrame(time){
  const active=oddCells(k).map(c=>({...c,x:lerp(c.source[0],c.target[0],morph)+11*(1-slide),y:lerp(c.source[1],c.target[1],morph),layer:k}));
  return {k,phase,completed,active,morph,slide,finished:time>=ODD_STEP*9,stage:phase<.19?'rectangle':phase<.60?'angle':phase<.91?'join':'square'};
 }
+// Idealer freier Fall aus der Ruhe. Dieselben neun Zeitschritte wie
+// bei der Quadratanimation; jeder reale Zeitabschnitt ist 0,10 s lang.
+// s(t)=½gt². Die Strecken in gleichen Zeitintervallen verhalten sich
+// daher wie 1:3:5:…:17, nicht die Geschwindigkeiten.
+export const FALL_GRAVITY=9.81,FALL_DT=.1,FALL_UNIT=.5*FALL_GRAVITY*FALL_DT**2;
+export const FALL_TOTAL=FALL_UNIT*ODD_SUM;
+export function fallFrame(time){
+ const steps=clamp(time/ODD_STEP,0,ODD_TERMS.length),seconds=steps*FALL_DT;
+ const units=steps**2,distance=FALL_UNIT*units;
+ const intervals=ODD_TERMS.map((term,i)=>{
+  const n=i+1,from=i*i,to=n*n,filled=clamp(units-from,0,term);
+  return {n,term,from,to,filled,complete:units>=to-1e-9,color:NUMBER_COLORS[i]};
+ });
+ return {steps,seconds,units,distance,velocity:FALL_GRAVITY*seconds,intervals,finished:steps>=ODD_TERMS.length};
+}
 // Zapfenmodell: die Skalenschuppen werden im Goldenen Winkel angeordnet.
 // Die Restklassen modulo 8 bzw. 13 ergeben 8 bzw. 13 disjunkte Spiralzüge.
 // 8*goldener Winkel und 13*goldener Winkel haben entgegengesetzte Drehsinne.

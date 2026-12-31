@@ -164,7 +164,7 @@ export class FigurativeBoardLesson{
   if(this.kind==='fibonacci'){
    if(this.time<FIB_DURATION)this.projector.setLessonInfo('FIBONACCI-SPIRALE','Quadrat und Viertelkreis · n = '+(fibonacciFrame(this.time).idx+1));
    else {const frame=this.currentNature(),status=this.projection.models[frame.kind].status;this.projector.setLessonInfo(frame.kind==='cone'?'FICHTENZAPFEN':'AMMONIT',status==='ready'?(frame.kind==='cone'?'Original-3D-Modell · Schuppenstruktur':'Original-3D-Modell · Discoscaphites conradi'):status==='error'?'GLB-Datei fehlt oder konnte nicht gelesen werden':'3D-Modell wird geladen …');}
-  }else this.projector.setLessonInfo('UNGERADE ZAHLEN','Vom Rechteck zur Quadratzahl · n = '+oddFrame(this.time).k);
+  }else this.projector.setLessonInfo('FREIER FALL AUS DER RUHE','g = 9,81 m/s² · ohne Luftwiderstand');
   if(this.time>=this.spec.duration&&!this.complete){this.complete=true;this.refreshControls();this.board.dirty=true;this.ctx.done(this.spec.id);}
  }
  render(c){
