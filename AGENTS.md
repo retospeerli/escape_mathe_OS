@@ -3,7 +3,7 @@
 Die früheren Verbote von Tischen und Tafeln sind aufgehoben. Die folgenden Anforderungen gelten für alle neu erstellten bzw. überarbeiteten Stationen. Bestehende reguläre Levels müssen bei ihrer Überarbeitung daran angepasst werden; Level 0 ist ab v0.8.3 geschützt.
 
 ## Architektur und Aufgabenstellung
-- Seit v0.9.2: einheitliche Raumgrösse 28 × 28 m. Glastafel links und Hologramm rechts in der Raummitte auf festen Koordinaten (GEOMETRY_LAYOUT), ohne Kollision. SOMA und Tangram beidseits der Ausgangstür, seit v0.9.3 in allen Räumen Pflicht. Alle Aufgaben können in beliebiger Reihenfolge gelöst werden, auch im Tutorial.
+- Seit v0.9.2: einheitliche Raumgrösse 28 × 28 m. Glastafel links und Hologramm rechts seit v0.9.5 nahe der Beamerleinwand (+Z), beide zur Raummitte ausgerichtet, auf festen Koordinaten (GEOMETRY_LAYOUT), ohne Kollision. SOMA und Tangram beidseits der Ausgangstür, seit v0.9.3 in allen Räumen Pflicht. Alle Aufgaben können in beliebiger Reihenfolge gelöst werden, auch im Tutorial.
 - Labor-, Mess-, Waage- und Geometrieaufgaben auf hochwertigen, unterschiedlich gestalteten Werkbänken, Labortischen oder Podesten.
 - Jede Station hat eine integrierte Schiefertafel, ein Messing-Schild oder ein Labor-Display mit einem bis zwei prägnanten Sätzen sowie relevanten Zielwerten/Formeln.
 - Physische Interaktion und automatische Zustandsprüfung; keine blossen Quiz-Menüs oder Prüfknöpfe im Level 0.

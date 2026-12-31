@@ -4,11 +4,13 @@ import {HologramProjector} from './hologram-projector.js';
 import {FigurativeBoardLesson} from './figurative-board.js';
 export {HolographicGlassBoard,HologramProjector};
 // Fester Lernbereich in sämtlichen 33 Räumen (28 × 28 m).
-// Die Projektionen liegen symmetrisch im Zentrum. Die Tür bleibt auf −Z.
+// Die Projektionen flankieren die Beamerleinwand (+Z) und blicken zur Raummitte.
+// Die Tür und Bauplatten bleiben auf −Z. Nur die Position/Ausrichtung der Werkzeuge ändert sich.
+const MEDIA_X=5.15,MEDIA_Z=9.0,INWARD=Math.atan2(MEDIA_X,MEDIA_Z);
 export const GEOMETRY_LAYOUT=Object.freeze({
- board:Object.freeze([-3.8,2.12,0]),projector:Object.freeze([3.8,0,0]),
+ board:Object.freeze([-MEDIA_X,2.12,MEDIA_Z]),projector:Object.freeze([MEDIA_X,0,MEDIA_Z]),
  tangram:Object.freeze([-5.2,-9.0]),soma:Object.freeze([5.2,-9.0]),
- boardScale:1.12,projectorScale:1.12,boardYaw:0,projectorYaw:Math.PI,
+ boardScale:1.12,projectorScale:1.12,boardYaw:Math.PI-INWARD,projectorYaw:INWARD,
  tableX:7.6,tableZ:4.2
 });
 export const TUTORIAL_LAYOUT=Object.freeze({

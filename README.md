@@ -1,10 +1,13 @@
-# Escape the Maths · v0.9.4
+# Escape the Maths · v0.9.5
 **Autor: Reto Speerli** · 3D-Mathematik-Escape-Room für die Schweizer Oberstufe.
 
 ## Update
-Dieses Update über die bestehende Version **v0.9.3** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+Dieses Update über die bestehende Version **v0.9.4** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
 
-## Neu in 0.9.4
+## Neu in 0.9.5
+- Glastafel und Hologramm flankieren die Beamerleinwand, beide zeigen exakt zur Raummitte. Alle übrigen Positionen, Aufgaben, Spielmechaniken und Projektionen bleiben unverändert.
+
+## Seit 0.9.4
 - Grundlagen Level 2: Parallel zur unveränderten Quadratanimation auf der Glastafel wächst im Hologramm eine vertikale Fallstrecke aus der Ruhe. Die neun gleich langen realen Zeitintervalle (je 0,10 s, in Zeitlupe) ergeben Teilstrecken im Verhältnis 1 : 3 : … : 17. Fallkörper, farbige Teilstrecken und Anzeigen folgen s = ½gt² mit g = 9,81 m/s², ohne Luftwiderstand. Die Gesamtstrecke nach 0,90 s beträgt rund 3,97 m (Projektion verkleinert).
 - Alle übrigen Aufgaben und Modelle bleiben unverändert.
 
@@ -14,7 +17,7 @@ Dieses Update über die bestehende Version **v0.9.3** entpacken (Dateien ersetze
 - Die drei unveränderten Eingabedateien liegen in assets/holograms/; beim Hochladen alle drei mitnehmen. Der Offline-GLB-Reader verwendet die Originalgeometrie, Node-Transformationen, UVs und Basisfarbtexturen beider Modelle.
 
 ## Seit 0.9.2: Fester Lernbereich
-- Alle 33 Räume: 28 × 28 m, Glastafel links und Hologramm rechts im Zentrum an identischen Koordinaten. Werkbänke stehen am Rand.
+- Alle 33 Räume: 28 × 28 m, Glastafel links und Hologramm rechts in jedem Raum an identischen Koordinaten, seit v0.9.5 näher an der Beamerleinwand. Werkbänke stehen am Rand.
 - Glastafel: elf getrennte, einzeln durchblätterbare Geometrie- und Funktionsansichten; die themenspezifischen Zahlenvisualisierungen bleiben erhalten.
 - Körperprojektion: Jeder Netzzyklus beginnt beim geschlossenen Körper, öffnet das Netz und schliesst es vollständig, bevor das nächste Netz folgt.
 - SOMA und Tangram stehen beidseits der Ausgangstür. Beide sind in sämtlichen Levels Pflichtaufgaben, frei in der Reihenfolge.
@@ -22,8 +25,8 @@ Dieses Update über die bestehende Version **v0.9.3** entpacken (Dateien ersetze
 
 ## Startmenü / Admin (seit 0.9.1)
 - Anmeldebildschirm und Adminzugang werden unabhängig von den 3D-Modulen initialisiert. Die 3D-Dateien werden erst bei Levelstart geladen.
-- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v094.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die modularen Quelldateien bleiben separat bearbeitbar. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
-- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere die neue Datei levels/holograms-v094.js; core/game-dependencies-v093.js bleibt unverändert vorhanden. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
+- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v095.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die modularen Quelldateien bleiben separat bearbeitbar. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
+- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere die neue Datei levels/holograms-v095.js; core/game-dependencies-v093.js bleibt unverändert vorhanden. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
 - Keine Änderung an Adminpasswort, Zugangscodes, sonstigen Rätselinhalten, Steuerung oder Physik.
 - Neuer Startketten-Test: Beide Anmeldewege, alle drei Kampagnen und 33 tatsächliche Raumaufbauten sowie die Fehlerbehandlung bei fehlenden 3D-Dateien. Browser-DOM und GPU-Renderer werden im Test simuliert; kein Live-GitHub-/WebGL-Test.
 

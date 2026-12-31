@@ -8,7 +8,7 @@ const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=
 globalThis.document={createElement:canvasMock};
 function makeEngine(){
  const e=Object.create(LabEngine.prototype);e.scene=new T.Scene();e.levelRoot=new T.Group();e.scene.add(e.levelRoot);e.objects=new Map();e.solids=new Set();e.falling=new Map();e.rotations=new Map();e.furniture=[];e.furnitureParts=[];e.rideTargets=new Map();
- e.roomHalf=11;e.interactionReach=2.4;e.ray=new T.Raycaster();e.pointer=new T.Vector2();e.camera=new T.PerspectiveCamera(62,1,.06,70);e.camera.rotation.order='YXZ';e.camera.position.set(0,1.7,4.35);e.mainTable=new T.Group();e.mainTable.visible=false;e.mainTableHalf={x:1.9,z:.85};e.audio={play(){},unlock(){}};e.selectionBox={visible:false,box:new T.Box3()};e.state='playing';e.keys=new Set();e.yaw=0;e.pitch=0;return e;
+ e.roomHalf=14;e.interactionReach=2.4;e.ray=new T.Raycaster();e.pointer=new T.Vector2();e.camera=new T.PerspectiveCamera(62,1,.06,70);e.camera.rotation.order='YXZ';e.camera.position.set(0,1.7,4.35);e.mainTable=new T.Group();e.mainTable.visible=false;e.mainTableHalf={x:1.9,z:.85};e.audio={play(){},unlock(){}};e.selectionBox={visible:false,box:new T.Box3()};e.state='playing';e.keys=new Set();e.yaw=0;e.pitch=0;return e;
 }
 function look(e,eye,target){e.camera.position.copy(eye);e.camera.lookAt(target);e.camera.updateMatrixWorld(true);}
 function withInput(e,run){
@@ -105,7 +105,7 @@ test('Beide Lernaufgaben: physische Raycasts der Glasfelder, Eingabe mit Tastatu
  for(const [kind,answers,duration] of [['fibonacci',['21','34','55','89'],SPIRAL_TOTAL],['odd',['81'],ODD_DURATION]]){
   const e=makeEngine(),ctx=ctxFor(e);renderer(e);
   const {board,projector,lesson}=installGeometryHolograms(ctx,{module:kind==='fibonacci'?'fractions':'primes',lessonKind:kind});
-  function aim(o){const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45)),at);assert.ok(e.pick()===o,'Tafel-Ray: '+e.pick()?.name);}
+  function aim(o){const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45).applyQuaternion(board.root.quaternion)),at);assert.ok(e.pick()===o,'Tafel-Ray: '+e.pick()?.name);}
   assert.ok(lesson instanceof FigurativeBoardLesson);
   withInput(e,click=>{
    const type=s=>{for(const key of s)lesson.key({key,preventDefault(){}});};
@@ -138,7 +138,7 @@ test('Fibonacci: Originalmodelle wechseln synchron zum Foto, Ansichten lassen si
  ctx.updates.forEach(fn=>fn(12));assert.ok(lesson.projection.models.ammonite.model.root.visible);assert.ok(!lesson.projection.models.cone.model.root.visible);
  ctx.updates.forEach(fn=>fn(30));assert.ok(lesson.complete);
  withInput(e,click=>{
-  const hit=lesson.reviewHits[0].hit,at=hit.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45)),at);assert.equal(e.pick(),hit);click(0);ctx.updates.forEach(fn=>fn(.016));assert.equal(lesson.currentNature().family,8);assert.ok(lesson.projection.models.cone.model.root.visible);
+  const hit=lesson.reviewHits[0].hit,at=hit.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45).applyQuaternion(board.root.quaternion)),at);assert.equal(e.pick(),hit);click(0);ctx.updates.forEach(fn=>fn(.016));assert.equal(lesson.currentNature().family,8);assert.ok(lesson.projection.models.cone.model.root.visible);
  });
  assert.equal(e.collisionBoxes(lesson.photo.plane).length,0);assert.equal(e.collisionBoxes(lesson.projection.models.cone.model.root).length,0);
  board.setMode('geometry');assert.equal(lesson.photo.plane.visible,false);assert.ok(lesson.reviewHits.every(r=>!r.hit.visible));
@@ -187,11 +187,24 @@ test('Tutorial: sechs Originalkörper, ursprüngliche Zuordnung tatsächlich gel
  });
  assert.ok(e.collisionBoxes(board.root).length===0);assert.ok(e.collisionBoxes(projector.root).length===0);e.levelCleanup();
 });
-test('Alle Kampagnen haben dieselben zentralen Projektionszonen und Bauplatten bei der Tür',()=>{
+test('Alle Kampagnen haben dieselben Projektionszonen bei der Beamerleinwand und Bauplatten bei der Tür',()=>{
  const base=hologramLayout(14,{tutorial:true,module:'soma'});
  for(const c of CAMPAIGNS){
   assert.equal(c.tutorial.roomHalf,14);assert.ok(!base.table);
-  assert.ok(base.board[0]<0&&base.projector[0]>0&&base.board[2]===0&&base.projector[2]===0);
+  assert.ok(base.board[0]<0&&base.projector[0]>0&&base.board[2]===9&&base.projector[2]===9);
+  const direction=(pos)=>V(-pos[0],0,-pos[2]).normalize();
+  const normal=(yaw)=>V(Math.sin(yaw),0,Math.cos(yaw));
+  assert.ok(normal(base.boardYaw).dot(direction(base.board))>.99999);
+  // Projektor-Anzeige und Modell sind im Root um π gedreht.
+  assert.ok(normal(base.projectorYaw+Math.PI).dot(direction(base.projector))>.99999);
+  // Die vollen sichtbaren Breiten lassen die Leinwand im Blickfeld
+  // aus dem Raumzentrum frei (Leinwand: 4,8 m breit, Z=13,31).
+  const edge=Math.atan2(2.4,13.31);
+  for(const sign of [-1,1]){
+   const offset=V(sign*2.5*base.boardScale,0,0).applyAxisAngle(V(0,1,0),base.boardYaw);
+   assert.ok(Math.abs(Math.atan2(base.board[0]+offset.x,base.board[2]+offset.z))>edge);
+  }
+  assert.ok(Math.atan2(base.projector[0]-1.58*base.projectorScale,base.projector[2]+1.58*base.projectorScale)>edge);
   assert.ok(base.tangram[0]<0&&base.soma[0]>0&&base.tangram[1]<-8&&base.soma[1]<-8);
   c.levels.forEach((level,i)=>{
    assert.equal(level.roomHalf,14);

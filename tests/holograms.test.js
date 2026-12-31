@@ -89,7 +89,7 @@ test('Raumaufbau: ursprüngliche Geometrieaufgaben + Tangram und zusätzliches S
  const e=makeEngine(),ctx={engine:e,completed:new Set(),difficulty:0,updates:[],fresh:freshFactory('holograms'),active:true,done(){return true;},feedback(){}};e.roomHalf=14;
  buildSpatial(ctx,'geometry');buildTangram(ctx,{figure:t,center:GEOMETRY_LAYOUT.tangram});buildSoma(ctx,{center:GEOMETRY_LAYOUT.soma,compact:true,figure:s});
  const before=[...e.objects].filter(([o,v])=>v.draggable&&!e.validObject(o)).map(([o])=>o.name);
- const b=new HolographicGlassBoard(e,{position:V(...GEOMETRY_LAYOUT.board)}),p=new HologramProjector(e,{position:V(...GEOMETRY_LAYOUT.projector),tableZ:GEOMETRY_LAYOUT.tableZ});
+ const b=new HolographicGlassBoard(e,{position:V(...GEOMETRY_LAYOUT.board),yaw:GEOMETRY_LAYOUT.boardYaw,scale:GEOMETRY_LAYOUT.boardScale}),p=new HologramProjector(e,{position:V(...GEOMETRY_LAYOUT.projector),yaw:GEOMETRY_LAYOUT.projectorYaw,scale:GEOMETRY_LAYOUT.projectorScale,tableZ:GEOMETRY_LAYOUT.tableZ,tableX:GEOMETRY_LAYOUT.tableX});
  const after=[...e.objects].filter(([o,v])=>v.draggable&&!e.validObject(o)).map(([o])=>o.name);
  assert.deepEqual(before,[],t+' / '+s);assert.deepEqual(after,before);
  for(const o of [b.root,p.root,...b.items.map(i=>i.root),...p.bodyItems.map(i=>i.body)]){assert.equal(e.collisionBoxes(o).length,0);assert.equal(e.solids.has(o),false);}
