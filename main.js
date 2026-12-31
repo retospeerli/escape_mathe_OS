@@ -1,8 +1,8 @@
 // Der Login bleibt unabhängig von der Engine, Three.js und den Hologrammen.
-import {CAMPAIGNS} from './config.js?v=0.10.2';
+import {CAMPAIGNS} from './config.js?v=0.10.3';
 import {clean,roomForLevel,accessGranted,nextUnlock,entryCode,indexToLevel,levelToIndex,parseLevelIndex} from './core/crypto.js';
-import {createTaskProgress} from './core/level-progress.js?v=0.10.2';
-import {installAdminMenu} from './core/admin-access.js?v=0.10.2';
+import {createTaskProgress} from './core/level-progress.js?v=0.10.3';
+import {installAdminMenu} from './core/admin-access.js?v=0.10.3';
 let freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,T,table,screen,box,material,text,V,
  buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,
  buildSpatial,stationInfo,instructionPanel,installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor;
@@ -11,14 +11,14 @@ function loadGameModules(){
  if(!dependencies){
   const load=(file,promise)=>promise.catch(error=>{throw new Error(file+' · '+(error?.message||String(error)),{cause:error});});
   dependencies=Promise.all([
-   load('core/game-dependencies-v093.js',import('./core/game-dependencies-v093.js')),
-   load('levels/holograms-v0102.js',import('./levels/holograms-v0102.js'))
+   load('core/game-dependencies-v0103.js',import('./core/game-dependencies-v0103.js')),
+   load('levels/holograms-v0103.js',import('./levels/holograms-v0103.js'))
   ]).then(([base,holo])=>{
    ({freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,THREE:T,table,screen,box,material,text,V,
     buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,buildSpatial,stationInfo,instructionPanel}=base);
    ({installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor}=holo);
    if(typeof LabEngine!=='function'||typeof installGeometryHolograms!=='function'||typeof lessonFor!=='function')
-    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.2.');
+    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.3.');
   }).catch(error=>{dependencies=null;throw error;});
  }
  return dependencies;
@@ -114,7 +114,7 @@ async function startRoom(i){
    }
   }
   if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
-  installMedia();ctx.holograms=installGeometryHolograms(ctx,{module,tutorialBodies:tutorialBuilt?.bodies,lessonKind});engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();upgradeInterior(engine);update();
+  installMedia();ctx.holograms=installGeometryHolograms(ctx,{module,tutorialBodies:tutorialBuilt?.bodies,tutorialShapes:tutorialBuilt?.shapes,lessonKind});engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();upgradeInterior(engine);update();
   if(engine.renderer.compileAsync){const loading=$('bridgeLoading');loading.hidden=false;$('bridgeLoadingText').textContent='Labor wird vorbereitet …';$('bridgeLoadProgress').value=70;try{await engine.renderer.compileAsync(engine.scene,engine.camera);$('bridgeLoadProgress').value=100;}finally{loading.hidden=true;}}
   engine.start();
  }catch(err){

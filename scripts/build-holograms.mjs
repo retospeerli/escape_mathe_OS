@@ -9,6 +9,7 @@ const modules=[
  ['hologram-visuals','visuals','V GLOW_LAYER ghost decor glow mesh lightMat ring studioMap label ghostCarry clipLine clipLineInto hologramMaterial coneMaterial magicSparkTexture coneSparks hudMaterial grabMagic HologramAudio batchDecor SelectiveHologramBloom'],
  ['hologram-nets','nets','BODY_NAMES POLYHEDRA getNetModels polyGeometry foldNet'],
  ['holographic-glass-board','glassBoard','GRAPH_FUNCTIONS GLASS_PAGES HolographicGlassBoard'],
+ ['planar-holograms','planar','PLANAR_NAMES THEOREM_KINDS makePlanarModel drawPlanarCard'],
  ['hologram-projector','projector','HologramProjector'],
  ['natural-spirals','natural','PHOTO_SIZE PHOTO_CROP PHOTO_RECT PHOTO_FAMILIES NATURAL_ASSETS NATURAL_DURATION naturalFrame photoPoint sampledPhotoPath makePhotoPlane'],
  ['local-glb','glb','parseLocalGLB createNaturalModel loadNaturalModel'],
@@ -31,7 +32,7 @@ for(const [file,ns,keys] of modules){
  available.set(file,ns);
 }
 out+='\nexport const {HolographicGlassBoard,HologramProjector,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,hologramLayout,installGeometryHolograms}=geometry;\nexport const {LESSONS,lessonFor}=lessonMath;\n';
-const destination=fileURLToPath(new URL('holograms-v0102.js',base));
+const destination=fileURLToPath(new URL('holograms-v0103.js',base));
 if(process.argv.includes('--check')){
  if(readFileSync(destination,'utf8')!==out)throw new Error('Hologramm-Bundle ist veraltet. node scripts/build-holograms.mjs ausführen.');
 }else writeFileSync(destination,out);

@@ -21,15 +21,17 @@ export const TUTORIAL_LAYOUT=Object.freeze({
 export function hologramLayout(roomHalf,{tutorial=false,module='geometry'}={}){
  return {...GEOMETRY_LAYOUT,table:!tutorial&&['geometry','volume'].includes(module)};
 }
-export function installGeometryHolograms(ctx,{module='geometry',tutorialBodies=null,lessonKind=null}={}){
+export function installGeometryHolograms(ctx,{module='geometry',tutorialBodies=null,tutorialShapes=null,lessonKind=null}={}){
  const e=ctx.engine,tutorial=!!tutorialBodies,l=hologramLayout(e.roomHalf,{tutorial,module});
  const board=new HolographicGlassBoard(e,{position:V(...l.board),scale:l.boardScale,yaw:l.boardYaw});
  const projector=new HologramProjector(e,{position:V(...l.projector),tableZ:l.tableZ,tableX:l.tableX,yaw:l.projectorYaw,scale:l.projectorScale,table:l.table,standalone:!l.table&&!tutorial&&!lessonKind,lesson:!!lessonKind});
  if(tutorial){
   projector.externalTutorial=true;
   for(const body of tutorialBodies.bodies)projector.addExistingBody(body,body.userData.tutorialBody,()=>ctx.completed.has('bodies'));
+  for(const card of tutorialShapes?.cards||[])projector.addExistingBody(card.root,card.id,()=>ctx.completed.has('shapes'));
   projector.setInfo();
  }
+ if(!tutorial&&module==='geometry')projector.makeTheoremCards(l.tableX-5.15,l.tableZ);
  const lesson=lessonKind?new FigurativeBoardLesson(ctx,board,projector,lessonKind):null;
  if(lesson)board.setLesson(lesson);
  const bloom=new SelectiveHologramBloom(e);

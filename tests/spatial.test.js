@@ -11,8 +11,8 @@ import {heightForML,volumeForHeight,liquidStation,makeFractionSpec,WHOLE_ML,INNE
 import {apparatus} from '../core/spatial-station.js';
 import {buildSoma} from '../levels/soma-room.js';
 import {buildTangram} from '../levels/tangram-room.js';
-import {GEOMETRY_LAYOUT,TUTORIAL_LAYOUT} from '../levels/geometry-holograms.js';
-const canvasMock=()=>{const canvas={};const context=new Proxy({canvas},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
+import {GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,HologramProjector} from '../levels/geometry-holograms.js';
+const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=new Proxy({canvas,createLinearGradient(){return gradient;},createRadialGradient(){return gradient;}},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
 globalThis.document={createElement:canvasMock};
 function engine(h=8.5){
  const e=Object.create(LabEngine.prototype);e.scene=new T.Scene();e.levelRoot=new T.Group();e.scene.add(e.levelRoot);e.objects=new Map();e.solids=new Set();e.falling=new Map();e.rotations=new Map();e.furniture=[];e.furnitureParts=[];e.rideTargets=new Map();
@@ -343,8 +343,19 @@ test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich
   b.names.forEach((s,i)=>{const o=b.bodies.find(q=>q.userData.tutorialBody===s.id);put(b.g,o,(i-2.5)*.92,1.35,-.54);assert.ok(i===5||!ctx.completed.has('bodies'));});
   assert.ok(ctx.completed.has('bodies'));
   const f=r.shapes;
+  const projector=new HologramProjector(e,{position:V(...GEOMETRY_LAYOUT.projector),yaw:GEOMETRY_LAYOUT.projectorYaw,table:false,scale:GEOMETRY_LAYOUT.projectorScale});
+  for(const card of f.cards){assert.ok(e.bounds(card.root).getSize(V()).x<.012,'Bild ist nur wenige Millimeter dick');projector.addExistingBody(card.root,card.id,()=>ctx.completed.has('shapes'));}
   f.shapes.forEach((s,i)=>{const p=f.cards.find(q=>q.id===s.id);put(f.g,p.root,(i-3)*.84,1.42,-.47);assert.ok(i===6||!ctx.completed.has('shapes'));});
   assert.ok(ctx.completed.has('shapes'));
-
+  // Erst nach vollständiger Zuordnung werden die Bildkarten ausleihbar.
+  projector.update(.016);
+  const item=projector.bodyItems.find(x=>x.kind==='circle'),home=item.home.clone();
+  const start=f.g.localToWorld(V(f.g.worldToLocal(home.clone()).x,1.7,1.55));
+  look(e,home,start);assert.equal(e.pick(),item.body);e.grab(item.body);assert.equal(e.held,item.body);
+  const end=projector.pos.clone().add(V(0,1.7,-1.1)),N=Math.ceil(start.distanceTo(end)/.18);
+  for(let j=1;j<=N;j++){const pos=start.clone().lerp(end,j/N),dir=end.clone().sub(start).normalize();look(e,pos.clone().add(dir),pos);e.moveHeld();assert.equal(e.held,item.body);}
+  look(e,projector.pos.clone().add(V(0,1.4,0)),end);e.moveHeld();projector.update(.016);assert.ok(projector.target.visible);e.placeHeld('left');assert.equal(projector.body,item);assert.ok(projector.model.planar);assert.equal(e.held,null);
+  // Greifen von realistischer Augenhöhe, nicht aus dem Projektionszentrum.
+  const view=projector.display.localToWorld(V(0,-1.38,0));look(e,view,end);assert.equal(e.pick(),projector.display);projector.retrieve();assert.equal(e.held,item.body);assert.equal(projector.model,null);e.placeHeld('right');assert.equal(e.held,null);assert.ok(item.body.position.distanceTo(home)<1e-7);assert.ok(ctx.completed.has('shapes'));assert.equal(f.assigned.filter(Boolean).length,7);
  }
 });

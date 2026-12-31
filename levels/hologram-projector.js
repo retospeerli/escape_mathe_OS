@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {PLANAR_NAMES,makePlanarModel,drawPlanarCard} from './planar-holograms.js';
 import {BODY_NAMES,POLYHEDRA,getNetModels,polyGeometry,foldNet} from './hologram-nets.js';
 import {V,ghost,decor,glow,mesh,ring,label,lightMat,studioMap,ghostCarry,hologramMaterial,coneMaterial,coneSparks,batchDecor} from './hologram-visuals.js';
 const TAU=2*Math.PI,PI=Math.PI,clamp=T.MathUtils.clamp,ease=t=>t*t*(3-2*t);
@@ -117,7 +118,7 @@ export class HologramProjector{
  }
  // Existing models can be borrowed only after their original task is solved.
  addExistingBody(body,kind,available){
-  const e=this.engine,o=e.objects.get(body);if(!o||!BODY_NAMES[kind])return null;
+  const e=this.engine,o=e.objects.get(body);if(!o||!(BODY_NAMES[kind]||PLANAR_NAMES[kind]))return null;
   const oldGrab=o.onGrab;
   const item={kind,body,external:true,home:null,homeQ:null,loaned:false,available,carry:{grab(){e.select(body);e.grab(body);},update(){}}};
   // Vor dem Abschluss werden keinerlei Ablege-, Fall- oder Drehhandler
@@ -135,6 +136,24 @@ export class HologramProjector{
   item.remember=enable;
   o.onGrab=(...args)=>{if(!available())return oldGrab?.(...args);enable();item.loaned=true;return true;};
   this.bodyItems.push(item);return item;
+ }
+ // Sieben ebene Figuren und drei Lehrsatzkarten auf einem eigenen Lesepult.
+ // Die Pultgruppe ist wie der Projektor selbst nicht kollidierbar.
+ makeTheoremCards(x,z){
+  this.hasPlanarCards=true;
+  const e=this.engine,g=ghost(new T.Group());g.name='Planimetrie · Lehrsatzkarten';g.position.set(x,0,z);e.add(g,{solid:false});
+  const metal=new T.MeshStandardMaterial({color:0x344b58,metalness:.78,roughness:.29,envMap:this.env}),wood=new T.MeshStandardMaterial({color:0x846344,roughness:.48,envMap:this.env});
+  const tray=decor(new T.Group());g.add(tray);tray.add(mesh(new T.CylinderGeometry(.47,.57,.075,48),metal,-1.65,.04,0),mesh(new T.CylinderGeometry(.065,.13,.97,32),metal,-1.65,.52,0),mesh(new T.CylinderGeometry(.47,.57,.075,48),metal,1.65,.04,0),mesh(new T.CylinderGeometry(.065,.13,.97,32),metal,1.65,.52,0),mesh(new T.BoxGeometry(4.85,.055,1.48),wood,0,1.02,0));
+  batchDecor(tray);
+  const title=label(g,4.6,.24,0,1.63,.80,['FLÄCHEN & LEHRSÄTZE · Karte in Lichtkegel legen']);title.mesh.rotation.y=Math.PI;
+  Object.keys(PLANAR_NAMES).forEach((kind,i)=>{
+   const body=ghost(new T.Group());body.name=PLANAR_NAMES[kind];const c=document.createElement('canvas');c.width=512;c.height=384;const d=c.getContext('2d');drawPlanarCard(d,512,300,kind);d.fillStyle='#edf4eb';d.fillRect(0,300,512,84);d.fillStyle='#17384a';d.font='600 35px system-ui';d.textAlign='center';d.textBaseline='middle';d.fillText(PLANAR_NAMES[kind],256,342,492);
+   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+   const geo=new T.PlaneGeometry(.81,.61),mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false});const card=mesh(geo,mat);body.add(card);card.rotation.x=-Math.PI/2;card.rotation.z=Math.PI;
+   const home=V(x+(i%5-2)*.91,1.057,z+(i<5?-.37:.37));body.position.copy(home);e.add(body,{solid:false});
+   const item={kind,body,home,homeQ:body.quaternion.clone(),carry:null,cardTexture:tex};
+   item.carry=ghostCarry(e,body,{boundsMesh:card,hint:PLANAR_NAMES[kind]+' aufnehmen',step:45,release:()=>this.place(item)});this.bodyItems.push(item);
+  });this.setInfo();
  }
  addPreviewControl(){
   const p=label(this.root,2.58,.44,0,1.0,-1.27,['Würfelnetz ansehen','Anklicken · öffnen / schliessen']);p.mesh.rotation.y=Math.PI;
@@ -184,10 +203,12 @@ export class HologramProjector{
   this.setInfo();
  }
  clearModel(){
+  if(this.model?.planar){this.model.dispose();this.model=null;return;}
   if(this.modelCache){for(const model of this.modelCache.models)disposeModel(model.root,this.materials);this.modelCache=null;}else if(this.model)disposeModel(this.model.root,this.materials);this.model=null;
  }
  createModel(){
   const kind=this.body?.kind||this.demoKind;
+  if(PLANAR_NAMES[kind]){this.clearModel();this.total=1;this.display.rotation.set(0,Math.PI,0);this.model=makePlanarModel(kind,Math.min(5.3,this.fitHeight*1.6),Math.min(3.31,this.fitHeight));this.display.add(this.model.root);return;}
   // Build the entire current body's net family on user activation: the timed
   // transitions only switch cached roots, never allocate Three objects.
   if(!this.modelCache||this.modelCache.kind!==kind){
@@ -201,14 +222,15 @@ export class HologramProjector{
  setInfo(){
   const kind=this.body?.kind||this.demoKind;
   if(!kind){
-   this.setLessonInfo(this.lessonMode?'ZAHLENPROJEKTION':'KÖRPERNETZE',this.lessonMode?'Löse die Aufgabe an der Glastafel.':this.standalone?'Würfelnetz an der Basis starten.':this.externalTutorial?'Nach der Zuordnung Körper vom Originaltisch hineinlegen.':'Körper vom Tisch in den Lichtkegel legen.');return;
+   this.setLessonInfo(this.lessonMode?'ZAHLENPROJEKTION':'GEOMETRIE-HOLOGRAMM',this.lessonMode?'Löse die Aufgabe an der Glastafel.':this.standalone?'Würfelnetz an der Basis starten.':this.externalTutorial?'Nach der Zuordnung Körper oder Bildkarten hineinlegen.':this.hasPlanarCards?'Körper oder Bildkarte in den Lichtkegel legen.':'Körper vom Tisch in den Lichtkegel legen.');return;
   }
+  if(PLANAR_NAMES[kind]){this.setLessonInfo(PLANAR_NAMES[kind],'Anklicken, um die Bildkarte herauszunehmen.');return;}
   const desc=kind==='sphere'?'Kein exaktes ebenes Netz · Streifen-Annäherung':kind==='cone'?'Mantelsektor + Grundkreis':kind==='cylinder'?'Mantelrechteck + zwei Kreise':`Netz ${this.index+1} / ${this.total} · Anklicken zum Herausnehmen`;
   this.setLessonInfo(BODY_NAMES[kind],desc);
  }
  setLessonInfo(title,subtitle){const key=title+"|"+subtitle;if(this.infoKey!==key){this.infoKey=key;this.info.set([title,subtitle]);}}
  setFoldingProgress(p){
-  if(!this.model)return;this.progress=clamp(p,0,1);this.model.setProgress(this.progress);
+  if(!this.model||this.model.planar)return;this.progress=clamp(p,0,1);this.model.setProgress(this.progress);
   this.display.rotation.set(-.22*this.progress,Math.PI+.38*this.progress,0);this.display.updateWorldMatrix(true,false);
   const r=this.model.root;r.position.set(0,0,0);r.scale.setScalar(1);r.updateMatrixWorld(true);
   const inv=this.fitInverse.copy(this.display.matrixWorld).invert(),b=this.fitBounds.makeEmpty();
@@ -227,6 +249,7 @@ export class HologramProjector{
   for(const b of this.bodyItems){if(b.external&&b.available()&&!b.home)b.remember();b.carry.update(dt);}
   const held=this.bodyItems.find(i=>i.body===this.engine.held);this.target.visible=!!held&&this.inProjector(held);
   if(!this.model)return;this.elapsed+=dt;
+  if(this.model.planar){this.model.update(this.elapsed);return;}
   // Start geschlossen; öffnen, flaches Netz betrachten, wieder
   // schliessen. Der nächste Schnitt wird erst am geschlossenen Körper
   // gewählt, sodass weder Lage noch Grösse des Körpers springen.
@@ -241,5 +264,5 @@ export class HologramProjector{
   else if(t<8.4)p=ease((t-6.0)/2.4);
   if(changed||Math.abs(this.progress-p)>1e-6)this.setFoldingProgress(p);
  }
- dispose(){this.clearModel();this.shaderPrewarm.geometry.dispose();this.sparks.dispose();this.materials.forEach(m=>m.dispose());this.env.dispose();}
+ dispose(){this.clearModel();for(const item of this.bodyItems)item.cardTexture?.dispose();this.shaderPrewarm.geometry.dispose();this.sparks.dispose();this.materials.forEach(m=>m.dispose());this.env.dispose();}
 }
