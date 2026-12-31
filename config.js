@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
 // Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
-export const VERSION='0.9.5';
+export const VERSION='0.10.0';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
@@ -32,3 +32,7 @@ export const CAMPAIGNS=meta.map(([name,age,focus],difficulty)=>({
   prototype:true,difficulty,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
   accent:accents[i],puzzles:[{id:'tangram'},{id:'soma'}]}))
 }));
+
+// Additional examination mission, without reindexing existing levels.
+export const LEVEL_1A={name:'Prüfungsraum · Aussenmission',word:'AUSSENMISSION',topic:'Bruchrechnung · 7. Schuljahr',module:'bridge-exam',available:true,exam:true,levelNumber:'1a'};
+CAMPAIGNS[0].exams={'1a':LEVEL_1A};

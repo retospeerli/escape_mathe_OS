@@ -1,4 +1,4 @@
-import {roomForLevel} from './crypto.js';
+import {roomForLevel,indexToLevel,parseLevelIndex} from './crypto.js';
 
 // Clientseitiger Testzugang für GitHub Pages. Kein Server-Login.
 // Das Passwort wird niemals als Spielername oder Zugangscode ausgewertet.
@@ -23,7 +23,7 @@ export function installAdminMenu({elements,campaigns,onStart,onOpen=()=>{},onClo
   const c=campaigns[+campaign.value];level.replaceChildren();
   if(!c)return;
   const tutorial=option('0 · Gameplay-Tutorial',-1);tutorial.disabled=!c.tutorial.available;level.add(tutorial);
-  c.levels.forEach((r,i)=>{const o=option((i+1)+' · '+r.name,i);o.disabled=!r.available;level.add(o);});
+  c.levels.forEach((r,i)=>{const o=option((i+1)+' · '+r.name,i);o.disabled=!r.available;level.add(o);if(i===0&&c.exams?.['1a'])level.add(option('1a · '+c.exams['1a'].name,'1a'));});
  }
  function render(){
   title.textContent=session.authenticated?'Admin · Levelwahl':'Adminzugang';
@@ -37,7 +37,7 @@ export function installAdminMenu({elements,campaigns,onStart,onOpen=()=>{},onClo
   }else{password.value='';passwordError.textContent='';}
  }
  function open(c=0,i=-1){
-  selectedCampaign=Number.isInteger(c)&&campaigns[c]?c:0;selectedLevel=Number.isInteger(i)?i:-1;
+  selectedCampaign=Number.isInteger(c)&&campaigns[c]?c:0;selectedLevel=(Number.isInteger(i)||i==='1a')?i:-1;
   render();onOpen();if(!dialog.open)dialog.showModal();
   (session.authenticated?campaign:password).focus();
  }
@@ -47,12 +47,12 @@ export function installAdminMenu({elements,campaigns,onStart,onOpen=()=>{},onClo
   passwordError.textContent='';render();campaign.focus();
  };
  campaign.onchange=()=>{selectedCampaign=+campaign.value;selectedLevel=-1;fill();};
- level.onchange=()=>{selectedLevel=+level.value;};
+ level.onchange=()=>{selectedLevel=parseLevelIndex(level.value);};
  levelForm.onsubmit=e=>{
   e.preventDefault();
   if(!campaign.value.length||!level.value.length)return;
-  const c=+campaign.value,i=+level.value;
-  if(!Number.isInteger(c)||!Number.isInteger(i)||!campaigns[c]||!session.canEnter(campaigns[c],i+1))return;
+  const c=+campaign.value,i=parseLevelIndex(level.value);
+  if(!Number.isInteger(c)||(!Number.isInteger(i)&&i!=='1a')||!campaigns[c]||!session.canEnter(campaigns[c],indexToLevel(i)))return;
   selectedCampaign=c;selectedLevel=i;dialog.close();onStart(c,i);
  };
  function signOut(){

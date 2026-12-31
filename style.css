@@ -52,3 +52,18 @@
 .research-results{display:grid;gap:8px;margin:14px 0}.research-results .panel p{font-size:18px}
 @media(max-width:900px){#tutorialTask{width:calc(100% - 220px);left:auto;right:12px;transform:none;top:88px;min-width:0}#tutorialTask p{font-size:14px}#tutorialTask:not([hidden])~#toast{top:240px}}
 @media(max-width:600px){#tutorialTask{width:calc(100% - 24px);top:70px;right:12px}#stationList{display:none}#tutorialTask p{font-size:14px}}
+
+/* Eigenständiger Admin-Testzugang, ausserhalb des Spielerformulars. */
+.admin-access{margin-top:8px;border-color:var(--gold);color:var(--gold);background:#17313a}
+.admin-access:hover{background:#30434a}
+#adminDialog{width:min(450px,94vw)}
+.admin-dialog-body{padding:22px}
+#adminPasswordError{min-height:1.2em;color:var(--red);margin:0 0 10px}
+#adminLogout{margin-top:10px;width:100%}
+
+/* Math presentation only. Raw input values and solution comparisons are unchanged. */
+.math-fraction{display:inline-flex;vertical-align:middle;flex-direction:column;align-items:stretch;text-align:center;line-height:1.06;margin:0 .12em;font-variant-numeric:tabular-nums}
+.math-fraction>span{padding:0 .16em}.math-fraction>span:first-child{border-bottom:1.5px solid currentColor;padding-bottom:.08em}.math-fraction>span:last-child{padding-top:.08em}
+#bridgeLoading{position:absolute;z-index:12;inset:0;display:grid;place-content:center;background:#07131e;color:#ddf7ff;text-align:center;gap:12px}
+#bridgeLoading[hidden]{display:none}#bridgeLoading progress{width:min(380px,80vw);height:12px;accent-color:#55dccf}
+body.bridge-mode .walkbar span:nth-child(4),body.bridge-mode .walkbar span:nth-child(5){display:none}
