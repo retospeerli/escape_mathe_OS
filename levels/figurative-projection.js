@@ -20,7 +20,7 @@ function wireSquare(size,color){return glow(decor(new T.LineLoop(new T.BufferGeo
 export class FigurativeProjection {
  constructor(projector,kind){
   this.projector=projector;this.kind=kind;this.root=decor(new T.Group());this.root.name='Figurative Mathematik · '+kind;
-  this.root.position.set(0,2.02,0);this.root.rotation.y=Math.PI;this.root.visible=false;projector.root.add(this.root);
+  this.root.position.set(0,projector.projectionY,0);this.root.scale.setScalar(Math.min(1.72,projector.fitHeight/2.65));this.root.rotation.y=Math.PI;this.root.visible=false;projector.root.add(this.root);
   this.stage=decor(new T.Group());this.root.add(this.stage);
   this.fib=decor(new T.Group());this.odd=decor(new T.Group());this.nature=decor(new T.Group());this.stage.add(this.fib,this.odd,this.nature);
   this.fib.visible=this.odd.visible=this.nature.visible=false;

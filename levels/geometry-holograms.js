@@ -33,6 +33,8 @@ export function installGeometryHolograms(ctx,{module='geometry',tutorialBodies=n
  const lesson=lessonKind?new FigurativeBoardLesson(ctx,board,projector,lessonKind):null;
  if(lesson)board.setLesson(lesson);
  const bloom=new SelectiveHologramBloom(e);
+ // Audio also fades when gameplay is paused or the room is completed.
+ bloom.beforeRender=()=>board.syncAudio();
  ctx.updates.push(dt=>{lesson?.update(dt);board.update(dt);projector.update(dt);});
  const previous=e.levelCleanup;e.setCleanup(()=>{try{lesson?.dispose();bloom.dispose();board.dispose();projector.dispose();}finally{previous?.();}});
  return {board,projector,bloom,lesson,layout:l};

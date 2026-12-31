@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {BODY_NAMES,POLYHEDRA,getNetModels,polyGeometry,foldNet} from './hologram-nets.js';
-import {V,ghost,decor,glow,mesh,ring,label,lightMat,studioMap,ghostCarry,hologramMaterial,coneMaterial} from './hologram-visuals.js';
+import {V,ghost,decor,glow,mesh,ring,label,lightMat,studioMap,ghostCarry,hologramMaterial,coneMaterial,coneSparks,batchDecor} from './hologram-visuals.js';
 const TAU=2*Math.PI,PI=Math.PI,clamp=T.MathUtils.clamp,ease=t=>t*t*(3-2*t);
-const COLORS=[0x48dffc,0x71f2de,0xf4c477,0x97adff,0x6cdfff,0xa2f4cc];
+const COLORS=[0x24e4ff,0x32f9c7,0xffcf4b,0xe16bfa,0x549aff,0x89ffe0];
 const R=.86,CYL_H=1.95,CONE_H=1.9,SLANT=Math.hypot(R,CONE_H);
 const KINDS=Object.keys(BODY_NAMES);
 const solidGeo=kind=>POLYHEDRA[kind]?polyGeometry(kind):kind==='cylinder'?new T.CylinderGeometry(R,R,CYL_H,48):kind==='cone'?new T.ConeGeometry(R,CONE_H,48):new T.SphereGeometry(1,48,32);
@@ -24,62 +24,67 @@ function paramSurface(nu,nv,material,color){
  const g=new T.BufferGeometry(),arr=new Float32Array((nu+1)*(nv+1)*3),indices=[];
  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;indices.push(a,a+1,b,a+1,b+1,b);}
  g.setAttribute('position',new T.BufferAttribute(arr,3).setUsage(T.DynamicDrawUsage));g.setIndex(indices);const m=glow(mesh(g,material));m.frustumCulled=false;
- const border=Array.from({length:2*(nu+nv)+1},()=>V()),edge=boundary(border,color,false);edge.frustumCulled=false;const root=new T.Group();root.add(m,edge);
+ const border=Array.from({length:2*(nu+nv)+1},()=>V()),edge=boundary(border,color,false);edge.frustumCulled=false;const root=new T.Group();root.add(m,edge);const scratch=V();g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();edge.geometry.computeBoundingBox();edge.geometry.computeBoundingSphere();
  function update(fn){
-  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const p=fn(i/nu,j/nv);p.toArray(arr,(j*(nu+1)+i)*3);}
+  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){fn(i/nu,j/nv,scratch).toArray(arr,(j*(nu+1)+i)*3);}
   g.attributes.position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();let k=0;
-  for(let i=0;i<=nu;i++)border[k++].copy(fn(i/nu,0));
-  for(let j=1;j<=nv;j++)border[k++].copy(fn(1,j/nv));
-  for(let i=nu-1;i>=0;i--)border[k++].copy(fn(i/nu,1));
-  for(let j=nv-1;j>=0;j--)border[k++].copy(fn(0,j/nv));
-  const a=edge.geometry.attributes.position;for(let i=0;i<border.length;i++)a.setXYZ(i,...border[i].toArray());a.needsUpdate=true;edge.geometry.computeBoundingBox();edge.geometry.computeBoundingSphere();
+  for(let i=0;i<=nu;i++)fn(i/nu,0,border[k++]);
+  for(let j=1;j<=nv;j++)fn(1,j/nv,border[k++]);
+  for(let i=nu-1;i>=0;i--)fn(i/nu,1,border[k++]);
+  for(let j=nv-1;j>=0;j--)fn(0,j/nv,border[k++]);
+  const a=edge.geometry.attributes.position;for(let i=0;i<border.length;i++)a.setXYZ(i,border[i].x,border[i].y,border[i].z);a.needsUpdate=true;edge.geometry.computeBoundingBox();edge.geometry.computeBoundingSphere();
  }
  return {root,update};
 }
 function cylinderNet(materials){
  const root=new T.Group(),surf=paramSurface(64,8,materials[0],COLORS[0]);root.add(surf.root);
  const caps=[-1,1].map(sign=>{const pivot=new T.Group();pivot.position.y=sign*CYL_H/2;const face=disk(R,materials[sign===1?1:2],COLORS[sign===1?1:2]);face.position.y=sign*R;pivot.add(face);root.add(pivot);return {pivot,sign};});
- return {root,setProgress(p){const k=p/R;surf.update((u,v)=>{const s=(u-.5)*TAU*R,theta=s*k;return V(k<1e-7?s:Math.sin(theta)/k,(v-.5)*CYL_H,k<1e-7?0:(1-Math.cos(theta))/k);});for(const {pivot,sign} of caps)pivot.rotation.x=sign*p*PI/2;},extent:TAU*R};
+ return {root,setProgress(p){const k=p/R;surf.update((u,v,out)=>{const s=(u-.5)*TAU*R,theta=s*k;return out.set(k<1e-7?s:Math.sin(theta)/k,(v-.5)*CYL_H,k<1e-7?0:(1-Math.cos(theta))/k);});for(const {pivot,sign} of caps)pivot.rotation.x=sign*p*PI/2;},extent:TAU*R};
 }
 function coneNet(materials){
  const root=new T.Group(),surf=paramSurface(64,20,materials[0],COLORS[0]);root.add(surf.root);
- const cap=new T.Group(),face=disk(R,materials[2],COLORS[2]);face.position.y=R;cap.add(face);root.add(cap);
+ const axis=V(1,0,0),capPoint=V();const cap=new T.Group(),face=disk(R,materials[2],COLORS[2]);face.position.y=R;cap.add(face);root.add(cap);
  return {root,setProgress(p){
   const beta=T.MathUtils.lerp(PI/2,Math.asin(R/SLANT),p),rot=PI/2*(1-p),az=PI*R/SLANT,sin=Math.sin(beta),cos=Math.cos(beta);
-  const point=(u,v)=>{const l=v*SLANT,theta=(2*u-1)*az/sin;return V(l*sin*Math.sin(theta),l*cos,-l*sin*Math.cos(theta)).applyAxisAngle(V(1,0,0),rot);};
-  surf.update(point);cap.position.copy(point(.5,1));cap.rotation.x=T.MathUtils.lerp(-PI/2,PI/2,p)+rot;
+  const point=(u,v,out)=>{const l=v*SLANT,theta=(2*u-1)*az/sin;return out.set(l*sin*Math.sin(theta),l*cos,-l*sin*Math.cos(theta)).applyAxisAngle(axis,rot);};
+  surf.update(point);cap.position.copy(point(.5,1,capPoint));cap.rotation.x=T.MathUtils.lerp(-PI/2,PI/2,p)+rot;
  },extent:Math.max(2*SLANT,SLANT+2*R)};
 }
 function sphereNet(materials){
- const root=new T.Group(),n=8,r=1,step=TAU/n,gores=[];
+ const root=new T.Group(),n=8,r=1,step=TAU/n,gores=[],folded=V();
  for(let i=0;i<n;i++){const item=paramSurface(8,40,materials[i%materials.length],COLORS[i%COLORS.length]);root.add(item.root);gores.push(item);}
- return {root,setProgress(p){gores.forEach((item,i)=>item.update((u,v)=>{
+ return {root,setProgress(p){gores.forEach((item,i)=>item.update((u,v,out)=>{
   const lat=(v-.5)*PI,offset=(u-.5)*step,lon=(i-(n-1)/2)*step+offset;
   // Flache Sinusstreifen: flächentreue Annäherung, KEIN exaktes Kugelnetz.
-  const flat=V((i-(n-1)/2)*(step*r+.09)+r*offset*Math.cos(lat),r*lat,0);
-  const folded=V(r*Math.cos(lat)*Math.sin(lon),r*Math.sin(lat),r*Math.cos(lat)*Math.cos(lon));return flat.lerp(folded,p);
+  out.set((i-(n-1)/2)*(step*r+.09)+r*offset*Math.cos(lat),r*lat,0);
+  folded.set(r*Math.cos(lat)*Math.sin(lon),r*Math.sin(lat),r*Math.cos(lat)*Math.cos(lon));return out.lerp(folded,p);
  }));},extent:TAU+.7};
 }
 function disposeModel(root,shared){root.traverse(o=>{o.geometry?.dispose();if(o.material&&!shared.includes(o.material))o.material.dispose();});root.removeFromParent();}
 export class HologramProjector{
  constructor(engine,{position=V(5.35,0,4.7),tableZ=7.45,tableX=position.x,table=true,scale=1,yaw=0,standalone=false,lesson=false}={}){
   this.engine=engine;this.pos=position.clone();this.time=0;this.elapsed=0;this.index=0;this.body=null;this.model=null;this.bodyItems=[];this.progress=1;this.scale=scale;this.standalone=standalone;this.lessonMode=lesson;this.hasTable=table;this.demoKind=null;
+  const ceiling=(engine.roomLimits().max.y-position.y)/scale;this.coneHeight=Math.min(5.8,ceiling-.72);this.projectionY=.43+this.coneHeight*.49;this.fitHeight=2*Math.min(this.projectionY-.48,ceiling-this.projectionY-.30);this.modelCache=null;this.fitBounds=new T.Box3();this.fitPart=new T.Box3();this.fitInverse=new T.Matrix4();this.fitMatrix=new T.Matrix4();this.fitCenter=V();this.fitSize=V();
   const root=this.root=ghost(new T.Group());root.position.copy(position);root.rotation.y=yaw;root.scale.setScalar(scale);root.name='Hologramm-Projektor · Geometrische Körper';engine.add(root,{solid:false});
   this.env=studioMap();
   const steel=new T.MeshStandardMaterial({color:0x627681,metalness:.9,roughness:.2,envMap:this.env,envMapIntensity:1.25}),dark=new T.MeshStandardMaterial({color:0x122b36,metalness:.83,roughness:.28,envMap:this.env}),brass=new T.MeshStandardMaterial({color:0xb5975d,metalness:.85,roughness:.22,envMap:this.env});
   const base=decor(new T.Group());root.add(base);
   base.add(mesh(new T.CylinderGeometry(.8,.88,.16,72),dark,0,.082,0),mesh(new T.CylinderGeometry(.76,.8,.08,72),steel,0,.20,0),mesh(new T.CylinderGeometry(.45,.54,.12,64),brass,0,.30,0),mesh(new T.CylinderGeometry(.42,.43,.033,64),new T.MeshPhysicalMaterial({color:0x7ac7d9,metalness:.23,roughness:.075,clearcoat:1,envMap:this.env,emissive:0x073242}),0,.376,0));
   for(let i=0;i<12;i++){const a=i*TAU/12;base.add(mesh(new T.CylinderGeometry(.035,.035,.021,12),steel,.65*Math.cos(a),.249,.65*Math.sin(a)));}
-  for(const [r,y] of [[.48,.342],[.68,.245],[.84,.13]]){const r0=ring(r,0x7deeff,.009);r0.position.y=y;base.add(r0);}
+  let ringMaterial;for(const [r,y] of [[.48,.342],[.68,.245],[.84,.13]]){const r0=ring(r,0x7deeff,.009);if(ringMaterial){r0.material.dispose();r0.material=ringMaterial;}else ringMaterial=r0.material;r0.position.y=y;base.add(r0);}
   this.target=ring(1.24,0x4eafff,.022);this.target.position.y=.035;root.add(this.target);this.target.visible=false;
   const subtle=ring(1.12,0x467a90,.008);subtle.position.y=.033;root.add(subtle);
-  const coneMat=this.coneMat=coneMaterial(),cone=decor(mesh(new T.CylinderGeometry(1.58,.34,2.9,72,1,true),coneMat,0,1.85,0));cone.renderOrder=2;root.add(cone);
+  batchDecor(base);
+  const coneMat=this.coneMat=coneMaterial(this.coneHeight),cone=this.cone=decor(mesh(new T.CylinderGeometry(1.92,.34,this.coneHeight,64,1,true),coneMat,0,.39+this.coneHeight/2,0));cone.renderOrder=2;root.add(cone);
+  this.sparks=coneSparks(this.coneHeight,.34,1.92,96);root.add(this.sparks.points);
   this.materials=COLORS.map(hologramMaterial);
+  // compileAsync traversiert auch unsichtbare Meshes. Shader vor dem ersten Einlegen vorwärmen.
+  this.shaderPrewarm=decor(mesh(new T.PlaneGeometry(.01,.01),this.materials[0]));this.shaderPrewarm.visible=false;root.add(this.shaderPrewarm);
   // Einmal beim Aufbau berechnen; beim Wechseln des Körpers kein Rechenstopp.
   for(const kind of Object.keys(POLYHEDRA))getNetModels(kind);
-  this.display=ghost(new T.Group());this.display.name='Greifbares Körpernetz';this.display.position.set(0,2.05,0);this.display.rotation.y=Math.PI;root.add(this.display);
+  this.display=ghost(new T.Group());this.display.name='Greifbares Körpernetz';this.display.position.set(0,this.projectionY,0);this.display.rotation.y=Math.PI;root.add(this.display);
   engine.register(this.display,{solid:false,interactive:true,hoverHint:'Netz greifen · Körper aus der Projektion nehmen',onClick:()=>this.retrieve()});
-  this.info=label(root,3.1,.48,0,3.67,-.02,['KÖRPERNETZE','Körper vom Tisch in den Lichtkegel legen.'],{dark:true});this.info.mesh.rotation.y=Math.PI;
+  this.info=label(root,3.1,.44,0,.53,-1.36,['KÖRPERNETZE','Körper vom Tisch in den Lichtkegel legen.'],{dark:true});this.info.mesh.rotation.y=Math.PI;
   if(table)this.makeTable(tableZ,steel,dark,brass,tableX);
   if(standalone&&!lesson)this.addPreviewControl();
   this.setInfo();
@@ -108,6 +113,7 @@ export class HologramProjector{
    item.carry=ghostCarry(e,body,{boundsMesh:m,hint:BODY_NAMES[kind]+' aufnehmen',step:45,release:()=>this.place(item)});
    this.bodyItems.push(item);
   }
+  batchDecor(staticParts);
  }
  // Existing models can be borrowed only after their original task is solved.
  addExistingBody(body,kind,available){
@@ -177,14 +183,20 @@ export class HologramProjector{
   if(e.held!==item.body){if(!this.returnToTable(item)){item.body.position.copy(oldP);item.body.quaternion.copy(oldQ);this.activate(item);}}
   this.setInfo();
  }
- clearModel(){if(this.model){disposeModel(this.model.root,this.materials);this.model=null;}}
+ clearModel(){
+  if(this.modelCache){for(const model of this.modelCache.models)disposeModel(model.root,this.materials);this.modelCache=null;}else if(this.model)disposeModel(this.model.root,this.materials);this.model=null;
+ }
  createModel(){
-  this.clearModel();const kind=this.body?.kind||this.demoKind,models=getNetModels(kind);
-  if(models.length){
-   const def=models[this.index%models.length];const folded=foldNet(def,(poly,i)=>polygonMesh(poly,this.materials[i%COLORS.length],COLORS[i%COLORS.length]));
-   this.model={...folded,extent:Math.max(...models.map(d=>d.extent))};this.total=models.length;
-  }else{this.model=kind==='cylinder'?cylinderNet(this.materials):kind==='cone'?coneNet(this.materials):sphereNet(this.materials);this.total=1;}
-  this.model.root.scale.setScalar(Math.min(.8,2.83/this.model.extent));this.display.add(this.model.root);
+  const kind=this.body?.kind||this.demoKind;
+  // Build the entire current body's net family on user activation: the timed
+  // transitions only switch cached roots, never allocate Three objects.
+  if(!this.modelCache||this.modelCache.kind!==kind){
+   this.clearModel();const defs=getNetModels(kind);let models;
+   if(defs.length){const extent=Math.max(...defs.map(d=>d.extent));models=defs.map(def=>({...foldNet(def,(poly,i)=>polygonMesh(poly,this.materials[i%COLORS.length],COLORS[i%COLORS.length])),extent}));}
+   else models=[kind==='cylinder'?cylinderNet(this.materials):kind==='cone'?coneNet(this.materials):sphereNet(this.materials)];
+   this.modelCache={kind,models};
+  }
+  this.model?.root.removeFromParent();this.total=this.modelCache.models.length;this.model=this.modelCache.models[this.index%this.total];this.display.add(this.model.root);
  }
  setInfo(){
   const kind=this.body?.kind||this.demoKind;
@@ -197,16 +209,21 @@ export class HologramProjector{
  setLessonInfo(title,subtitle){const key=title+"|"+subtitle;if(this.infoKey!==key){this.infoKey=key;this.info.set([title,subtitle]);}}
  setFoldingProgress(p){
   if(!this.model)return;this.progress=clamp(p,0,1);this.model.setProgress(this.progress);
-  // Geschlossen räumlich betrachten, offen frontal. Gleicher Massstab für sämtliche Netze eines Körpers.
   this.display.rotation.set(-.22*this.progress,Math.PI+.38*this.progress,0);this.display.updateWorldMatrix(true,false);
-  // Das Netz bleibt während der Drehungen gut sichtbar im Projektionszentrum.
-  const r=this.model.root;r.position.set(0,0,0);r.updateMatrixWorld(true);
-  // Bounds im lokalen Koordinatensystem der Anzeige, nicht entlang der Weltachsen.
-  const worldInv=this.display.matrixWorld.clone().invert(),b=new T.Box3();r.traverse(o=>{if(!o.geometry)return;o.geometry.computeBoundingBox();const q=o.geometry.boundingBox.clone().applyMatrix4(worldInv.clone().multiply(o.matrixWorld));b.union(q);});
-  if(!b.isEmpty())r.position.copy(b.getCenter(V()).negate());
+  const r=this.model.root;r.position.set(0,0,0);r.scale.setScalar(1);r.updateMatrixWorld(true);
+  const inv=this.fitInverse.copy(this.display.matrixWorld).invert(),b=this.fitBounds.makeEmpty();
+  r.traverse(o=>{if(!o.geometry)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();this.fitMatrix.multiplyMatrices(inv,o.matrixWorld);this.fitPart.copy(o.geometry.boundingBox).applyMatrix4(this.fitMatrix);b.union(this.fitPart);});
+  if(!b.isEmpty()){
+   // Uniform, smooth display magnification (mathematical shape / fold timing
+   // unchanged). Fit expanded nets inside the room while greatly enlarging
+   // the folded solids. No stretching of any individual face.
+   const size=b.getSize(this.fitSize),openScale=Math.min(1.22,5.2/this.model.extent),desired=T.MathUtils.lerp(openScale,1.28,ease(this.progress));
+   const zoom=Math.min(desired,5.5/Math.max(.001,size.x),this.fitHeight/Math.max(.001,size.y),4.3/Math.max(.001,size.z));
+   const stableZoom=Math.floor((zoom+1e-9)*1e6)/1e6;r.scale.setScalar(stableZoom);r.position.copy(b.getCenter(this.fitCenter)).multiplyScalar(-stableZoom);
+  }
  }
  update(dt){
-  this.time+=dt;this.coneMat.uniforms.uTime.value=this.time;for(const m of this.materials)m.uniforms.uTime.value=this.time;
+  this.time+=dt;this.coneMat.uniforms.uTime.value=this.time;this.sparks.mat.uniforms.uTime.value=this.time;for(const m of this.materials)m.uniforms.uTime.value=this.time;
   for(const b of this.bodyItems){if(b.external&&b.available()&&!b.home)b.remember();b.carry.update(dt);}
   const held=this.bodyItems.find(i=>i.body===this.engine.held);this.target.visible=!!held&&this.inProjector(held);
   if(!this.model)return;this.elapsed+=dt;
@@ -224,5 +241,5 @@ export class HologramProjector{
   else if(t<8.4)p=ease((t-6.0)/2.4);
   if(changed||Math.abs(this.progress-p)>1e-6)this.setFoldingProgress(p);
  }
- dispose(){this.clearModel();this.materials.forEach(m=>m.dispose());this.env.dispose();}
+ dispose(){this.clearModel();this.shaderPrewarm.geometry.dispose();this.sparks.dispose();this.materials.forEach(m=>m.dispose());this.env.dispose();}
 }

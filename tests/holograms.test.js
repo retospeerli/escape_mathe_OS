@@ -8,7 +8,7 @@ import {buildSpatial} from '../levels/spatial-room.js';
 import {buildTangram} from '../levels/tangram-room.js';
 import {buildSoma} from '../levels/soma-room.js';
 import {freshFactory} from '../core/run-variation.js';
-const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=new Proxy({canvas,createLinearGradient(){return gradient;}},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
+const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=new Proxy({canvas,createLinearGradient(){return gradient;},createRadialGradient(){return gradient;}},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
 globalThis.document={createElement:canvasMock};
 function makeEngine(){
  const e=Object.create(LabEngine.prototype);e.scene=new T.Scene();e.levelRoot=new T.Group();e.scene.add(e.levelRoot);e.objects=new Map();e.solids=new Set();e.falling=new Map();e.rotations=new Map();e.furniture=[];e.furnitureParts=[];e.rideTargets=new Map();
@@ -47,7 +47,7 @@ test('Gerade und Strahl: 3D-Clipping bis zu den Raumwänden, Strahl beginnt exak
  const [l,r]=clipLine(a,V(1,0,0),b);assert.deepEqual(l.toArray(),[-10,2,0]);assert.deepEqual(r.toArray(),[10,2,0]);
  const [s,t]=clipLine(a,V(-1,0,0),b,true);assert.deepEqual(s.toArray(),a.toArray());assert.deepEqual(t.toArray(),[-10,2,0]);
 });
-test('Glastafel: echte Raycasts/Linksklick greifen alle vier Figuren, Q dreht, Rechtsklick und X geben sie frei',()=>{
+test('Glastafel: echte Raycasts/Linksklick greifen alle fünf Figuren, Q dreht, Rechtsklick und X geben sie frei',()=>{
  const e=makeEngine(),b=new HolographicGlassBoard(e);
  for(const item of b.items){
   b.setPage(item.id);assert.equal(b.items.filter(i=>i.hit.visible).length,1);
@@ -124,8 +124,33 @@ test('Glastafel: nur ein Inhalt und nur dessen Greiffläche; Weiter/Zurück per 
  const e=makeEngine(),b=new HolographicGlassBoard(e);
  withInput(e,click=>{
   const aim=o=>{const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,-1.5)),at);assert.ok(e.pick()===o);};
-  const ids=['curve','line','ray','segment','point','angle','coordinates','linear','quadratic','trig','exp'];
-  for(const id of ids){assert.equal(b.page.id,id);assert.equal(b.items.filter(x=>x.hit.visible).length,ids.indexOf(id)<4?1:0);aim(b.navNext);click(0);b.update(.1);}
-  assert.equal(b.page.id,'curve');aim(b.navPrevious);click(0);assert.equal(b.page.id,'exp');
+  const ids=['curve','line','ray','segment','point','angle','coordinates','perpendicular','parallel'];
+  for(const id of ids){assert.equal(b.page.id,id);assert.equal(b.items.filter(x=>x.hit.visible).length,ids.indexOf(id)<5?1:0);aim(b.navNext);click(0);b.update(.1);}
+  assert.equal(b.page.id,'curve');aim(b.navPrevious);click(0);assert.equal(b.page.id,'parallel');
  });
+});
+
+test('Glastafel und Projektor: neue Effekte bleiben reine Lichtobjekte, Höhe und Punktposition stimmen',()=>{
+ const e=makeEngine(), b=new HolographicGlassBoard(e),p=new HologramProjector(e,{table:false,scale:1.12});
+ assert.equal(p.sparks.points.geometry.attributes.position.count,96);assert.equal(p.sparks.points.isPoints,true);
+ assert.ok(p.cone.position.y*p.scale+p.coneHeight*p.scale/2>e.roomLimits().max.y*.85);
+ assert.ok(p.cone.position.y*p.scale+p.coneHeight*p.scale/2<e.roomLimits().max.y);
+ for(const o of [p.sparks.points,p.cone,b.hud,b.magic.trail,b.magic.burst]){assert.equal(o.userData.noCollider,true);assert.equal(o.castShadow,false);assert.ok(!e.solids.has(o));}
+ const before=p.sparks.mat.uniforms.uTime.value;p.update(.2);assert.ok(p.sparks.mat.uniforms.uTime.value>before);
+ const item=b.items.find(x=>x.id==='point');assert.ok(item.root.children.some(x=>x.isLineSegments&&x.geometry.attributes.position.count===6));
+ assert.ok(item.home.distanceTo(b.pos(1234,440,.08))<1e-8);assert.ok(item.hit.position.distanceTo(b.pos(1234,440,.055))<1e-8);
+ assert.equal(b.setPage('linear'),false);assert.equal(b.setPage('parallel'),true);assert.equal(b.setPage('perpendicular'),true);
+ assert.ok(p.previewNet('cube'));const cubeBox=new T.Box3().setFromObject(p.model.root);assert.ok(cubeBox.getSize(V()).y>1.9);
+});
+
+test('Elektrisches Greifgeräusch: startet erst mit Benutzeraktion, Hum und Ausblendung über gemeinsamen Audiokontext',async()=>{
+ const {HologramAudio}=await import('../levels/hologram-visuals.js');
+ const events=[],nodes=[];
+ const param=()=>({value:0,setValueAtTime(v){this.value=v;},exponentialRampToValueAtTime(v){this.value=v;},cancelAndHoldAtTime(){},setTargetAtTime(v,t,k){events.push(['fade',v,t,k]);}});
+ const node=kind=>{const n={kind,frequency:param(),gain:param(),Q:param(),connect(to){return to;},disconnect(){events.push(['disconnect',kind]);},start(t){events.push(['start',kind,t]);},stop(t){events.push(['stop',kind,t]);}};nodes.push(n);return n;};
+ const c={state:'running',currentTime:5,sampleRate:1000,destination:node('out'),createGain:()=>node('gain'),createOscillator:()=>node('osc'),createBiquadFilter:()=>node('filter'),createBufferSource:()=>node('noise'),createBuffer:(ch,n,rate)=>({sampleRate:rate,getChannelData:()=>new Float32Array(n)})};
+ let unlocks=0;const a=new HologramAudio({ctx:c,unlock(){unlocks++;}});
+ assert.equal(unlocks,0);assert.equal(a.voice,null);a.start();assert.equal(unlocks,1);assert.ok(a.voice);assert.equal(a.voice.sine.frequency.value,64);assert.equal(a.voice.tri.frequency.value,96);
+ a.stop();assert.equal(a.voice,null);assert.equal(a.wanted,false);assert.ok(events.some(x=>x[0]==='fade'&&x[3]===.047));assert.ok(events.some(x=>x[0]==='stop'&&x[1]==='osc'));
+ a.dispose();
 });

@@ -4,7 +4,7 @@ import {LabEngine,THREE as T} from '../core/lab-engine.js';
 import {V} from '../levels/hologram-visuals.js';
 import {HolographicGlassBoard,HologramProjector,TUTORIAL_LAYOUT,hologramLayout,installGeometryHolograms} from '../levels/geometry-holograms.js';
 import {freshFactory} from '../core/run-variation.js';
-const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=new Proxy({canvas,createLinearGradient(){return gradient;}},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
+const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=new Proxy({canvas,createLinearGradient(){return gradient;},createRadialGradient(){return gradient;}},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
 globalThis.document={createElement:canvasMock};
 function makeEngine(){
  const e=Object.create(LabEngine.prototype);e.scene=new T.Scene();e.levelRoot=new T.Group();e.scene.add(e.levelRoot);e.objects=new Map();e.solids=new Set();e.falling=new Map();e.rotations=new Map();e.furniture=[];e.furnitureParts=[];e.rideTargets=new Map();
