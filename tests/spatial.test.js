@@ -10,6 +10,7 @@ import {heightForML,volumeForHeight,liquidStation,makeFractionSpec,WHOLE_ML,INNE
 import {apparatus} from '../core/spatial-station.js';
 import {buildSoma} from '../levels/soma-room.js';
 import {buildTangram} from '../levels/tangram-room.js';
+import {GEOMETRY_LAYOUT,TUTORIAL_LAYOUT} from '../levels/geometry-holograms.js';
 const canvasMock=()=>{const canvas={};const context=new Proxy({canvas},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
 globalThis.document={createElement:canvasMock};
 function engine(h=8.5){
@@ -18,17 +19,30 @@ function engine(h=8.5){
 }
 function context(h,d=0){const e=engine(h),completed=new Set();return {engine:e,difficulty:d,updates:[],active:true,feedback(){},completed,fresh:freshFactory('test'+Math.random()),done(id){completed.add(id);return true;}};}
 test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatten',()=>{
- for(const c of CAMPAIGNS)for(const l of c.levels){const ctx=context(l.roomHalf,c.difficulty);const built=buildSpatial(ctx,l.module);assert.equal(built.length,stationInfo(l.module).length);const ps=l.puzzles;
-  for(const p of ps){const center=ps.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:ps.length===2,figure:'cube'});else buildTangram(ctx,{figure:'square',center});}
+ for(const c of CAMPAIGNS)for(const l of c.levels){const ctx=context(l.roomHalf,c.difficulty);const built=buildSpatial(ctx,l.module);assert.equal(built.length,stationInfo(l.module).length);
+  buildSoma(ctx,{center:GEOMETRY_LAYOUT.soma,compact:true,figure:'cube'});buildTangram(ctx,{figure:'square',center:GEOMETRY_LAYOUT.tangram});
   const bad=[...ctx.engine.objects].filter(([o,v])=>v.draggable&&!ctx.engine.validObject(o)).map(([o])=>o.name);
   assert.deepEqual(bad,[],c.difficulty+' '+l.module+' Greifobjekte');
   assert.ok(built.every(x=>x.machine!=null&&x.a.instruction.length>5));
  }
 });
+test('Alle Bonusfiguren haben nahe der Tür gültige Startpositionen und einen freien Ausgang',()=>{
+ for(const [soma,tangram] of [['stairs','wing'],['chair','step'],['bathtub','cat'],['diamond','bird']]){
+  for(const c of CAMPAIGNS)for(const l of c.levels){
+   const ctx=context(14,c.difficulty),e=ctx.engine;buildSpatial(ctx,l.module);
+   buildSoma(ctx,{center:GEOMETRY_LAYOUT.soma,compact:true,figure:soma});buildTangram(ctx,{figure:tangram,center:GEOMETRY_LAYOUT.tangram});
+   const bad=[...e.objects].filter(([o,v])=>v.draggable&&!e.validObject(o)).map(([o])=>o.name);
+   assert.deepEqual(bad,[],l.module+' '+soma+' '+tangram);
+   e.camera.position.set(0,1.7,0);e.yaw=0;e.keys.add('KeyW');e.doorOpen=true;e.motion={forward:0,back:0,right:0,left:0};e.doorShiftZ=-5.5;
+   for(let i=0;i<180;i++){e.movePlayer(.025);if(e.camera.position.z<-13)break;}
+   assert.ok(e.camera.position.z<-13,l.module+' freier Mittelgang zur Tür');
+  }
+ }
+});
 test('Tutorial baut dieselben originalen Puzzleformen',()=>{for(let i=0;i<3;i++){const ctx=context(8.5,i);const built=buildTutorial(ctx);assert.ok(built.tangram&&built.soma);}});
 test('Tutorial: fünf Werkbänke, echte 3-l- und 5-l-Eimer, tarierte Waage',()=>{
  for(let i=0;i<3;i++){
-  const ctx=context(8.5,i),built=buildTutorial(ctx),m=built.liquid;
+  const ctx=Object.assign(context(14,i),{tutorialLayout:TUTORIAL_LAYOUT}),built=buildTutorial(ctx),m=built.liquid;
   assert.deepEqual(m.vessels.map(v=>v.capacity),[3000,5000]);
   assert.equal(m.reading,0);assert.equal(m.tank.volume,0);assert.ok(m.tank.capacity>4000);
   assert.equal(ctx.engine.furniture.length,5);
@@ -37,7 +51,7 @@ test('Tutorial: fünf Werkbänke, echte 3-l- und 5-l-Eimer, tarierte Waage',()=>
  }
 });
 test('Tutorial-Wasserwerk: aufheben, blau anvisieren, abstellen, rechts umgiessen und genau 4 kg messen',()=>{
- const ctx=context(8.5);ctx.tutorial=true;ctx.current=()=>ctx.completed.has('water')?'tangram':'water';ctx.require=id=>ctx.current()===id;
+ const ctx=Object.assign(context(14),{tutorialLayout:TUTORIAL_LAYOUT});ctx.tutorial=true;ctx.current=()=>ctx.completed.has('water')?'tangram':'water';ctx.require=id=>ctx.current()===id;
  const m=buildTutorial(ctx).liquid,e=ctx.engine,[small,big]=m.vessels;
  // Execute the real canvas mousedown handler rather than calling placeHeld directly.
  const listeners={},priorDocument=globalThis.document,priorWindow=globalThis.window;
@@ -193,8 +207,9 @@ test('Variierte Bruchzylinder: identischer Durchmesser, exakte Volumen, volle od
   assert.ok(Math.abs(v.h-heightForML(v.capacity))<1e-9);
   const shell=v.group.children.find(x=>x.geometry?.type==='CylinderGeometry'&&Math.abs(x.geometry.parameters.radiusTop-INNER_RADIUS-.007)<1e-6);
   assert.ok(shell);assert.equal(shell.geometry.parameters.radiusBottom,shell.geometry.parameters.radiusTop);
+  const prints=[],plates=[];v.group.traverse(n=>{if(n.userData.caption)prints.push(n);if(n.geometry?.type==='PlaneGeometry')plates.push(n);});assert.equal(prints.length,1);assert.equal(plates.length,0);
   for(const p of [V(3,1.7,-3.5),V(-3,2.1,-4.3),V(0,2.7,-3.8)]){
-   ctx.engine.camera.position.copy(p);v.faceViewer();const pos=v.badge.mesh.getWorldPosition(V()),normal=V(0,0,1).applyQuaternion(v.badge.mesh.getWorldQuaternion(new T.Quaternion()));assert.ok(normal.dot(p.clone().sub(pos).normalize())>.999,'Bruchbeschriftung schaut zum Spieler');
+   ctx.engine.camera.position.copy(p);v.faceViewer();const pos=v.badge.mesh.getWorldPosition(V()),normal=V(0,0,1).applyQuaternion(v.badge.mesh.getWorldQuaternion(new T.Quaternion())),dir=p.clone().sub(pos);dir.y=0;assert.ok(normal.dot(dir.normalize())>.999,'Bruchaufdruck ist auf der Glasrundung zum Spieler gedreht');assert.equal(v.badge.mesh.geometry.type,'CylinderGeometry');assert.equal(v.badge.mesh.material.transparent,true);assert.equal(v.badge.mesh.userData.fraction,v.caption);
   }
  }
 });
@@ -222,16 +237,84 @@ test('Restmengenlabor: richtiger leerer Messzylinder nimmt den Subtrahenden auf'
   assert.ok(m.isSolved());assert.ok(ctx.completed.has('subtract'));assert.equal(Math.round(src.volume),spec.subtraction.rest);
  }
 });
-test('Die vordere und hintere Zylinderreihe sind über die zum Spieler gerichteten Bruchschilder anwählbar',()=>{
+test('Die vordere und hintere Zylinderreihe sind über die zum Spieler gerichteten Bruchaufdrucke anwählbar',()=>{
  const ctx=context(8.5),a=apparatus(ctx,'select','Auswahl',[0,0,-5,0]),m=liquidStation(a,{spec:makeFractionSpec('mix')}),e=ctx.engine;
  for(const v of m.vessels){
   const base=v.group.getWorldPosition(V());e.camera.position.set(base.x,1.7,-3.42);v.faceViewer();
-  const p=v.badge.mesh.getWorldPosition(V());look(e,p,e.camera.position.clone());
-  const hit=e.aimTarget();assert.equal(hit?.object,v.group,'das sichtbare Bruchschild wählt den Zylinder '+v.caption);
+  const p=v.badge.mesh.localToWorld(V(0,0,INNER_RADIUS+.010));look(e,p,e.camera.position.clone());
+  const hit=e.aimTarget();assert.equal(hit?.object,v.group,'der sichtbare Glasaufdruck wählt den Zylinder '+v.caption);
   assert.ok(hit.distance<=e.interactionReach);
  }
 });
 
+// Real mousedown handlers with mocked DOM; no direct begin() calls.
+function waterMouse(e,fn){
+ const listeners={},doc=globalThis.document,win=globalThis.window;
+ e.canvas={addEventListener(type,f){listeners[type]=f;}};e.audio.unlock=()=>{};
+ globalThis.document={...doc,pointerLockElement:e.canvas,addEventListener(){}};
+ globalThis.window={addEventListener(){}};e.bindInput();
+ try{fn(button=>listeners.mousedown({button,preventDefault(){}}));}
+ finally{globalThis.document=doc;globalThis.window=win;}
+}
+test('Level 1: Bruch-Eimerrätsel durch wirkliche Linksklicks, Mausbewegung und Rechtsklicks gelöst',()=>{
+ for(const yaw of [0,Math.PI/2]){
+  const ctx=context(8.5),a=apparatus(ctx,'jug','Bruchwerk',[0,0,-4.4,yaw]),m=liquidStation(a,{spec:{mode:'jug',whole:1200,capacities:[450,750],initial:[0,0],goals:[null,600],fractions:[[3,8],[5,8]],colors:[0,1]}}),e=ctx.engine,[small,big]=m.vessels;
+  let audioStarts=0,audioStops=0;
+  const node=()=>({connect(){},disconnect(){},frequency:{value:0},Q:{value:0},gain:{value:0}});
+  e.audio.ctx={state:'running',sampleRate:8000,destination:{},
+   createBuffer(_,n){const data=new Float32Array(n);return {getChannelData:()=>data};},
+   createBufferSource(){return {...node(),start(){assert.ok(this.buffer.getChannelData(0).some(x=>Math.abs(x)>.01));audioStarts++;},stop(){audioStops++;this.onended?.();}};},
+   createGain:node,createBiquadFilter:node};
+  const g=m.g,world=p=>g.localToWorld(p.clone()),pos=v=>g.worldToLocal(v.group.getWorldPosition(V()));
+  const frame=(n=1)=>{for(let i=0;i<n;i++){e.moveHeld();e.updateGravity(.025);m.update(.025);for(const v of m.vessels)assert.ok(e.validObject(v.group),'Festkörper kollisionsfrei');}};
+  const aim=(p,eye)=>look(e,world(p),world(eye));
+  waterMouse(e,click=>{
+   function park(v){
+    const other=m.vessels.find(w=>w.group===e.held);
+    if(!other||other===v)return;
+    const x=other===small?-.42:.42,from=g.worldToLocal(e.camera.position.clone()).x;
+    for(let i=1;i<=25;i++){const p=from+(x-from)*i/25;aim(V(p,1.7,.65),V(p,1.7,1.43));frame();}
+    aim(V(x,1.15,.45),V(x,1.7,1.43));frame(10);click(0);frame(25);
+    assert.ok(!e.held,'Linksklick legt frei ab');
+   }
+   function grab(v){
+    if(e.held===v.group)return;park(v);const p=pos(v);v.faceViewer();aim(p.clone().add(V(0,v.h*.55,v.h>.1?.11:.07)),V(p.x,1.7,p.z+1.05));
+    assert.ok(e.pick()===v.group,'reales Glas anvisiert');click(0);assert.ok(e.held===v.group,'Linksklick greift');frame(3);
+   }
+   function action(v,target){
+    grab(v);const q=target.p||pos(target),from=g.worldToLocal(e.camera.position.clone()).x,start=pos(v);
+    for(let i=1;i<=25;i++){const x=from+(q.x-from)*i/25;aim(V(x,1.82,.65),V(x,1.7,1.43));frame();}
+    assert.ok(e.held===v.group,'tragen statt Autopositionierung');assert.ok(pos(v).distanceTo(start)>.05,'Mausbewegung bewegt echtes Glas');
+    const targetPos=target.p?target.p.clone():pos(target).add(V(0,target.h*.5,INNER_RADIUS*.8));
+    aim(targetPos,V(q.x,1.7,Math.max(1.43,q.z+1.09)));frame(2);
+    assert.ok(target.halo.visible,'Blauer Zielring vor Rechtsklick');assert.equal(target.halo.material.color.getHex(),0x46bfff);
+    click(2);assert.ok(m.flow,'Mousedown-Rechtsklick startet den Wassertransfer');let seen=false;
+    for(let i=0;i<500&&m.flow;i++){frame();seen||=m.stream.mesh.visible;}assert.ok(seen&&!m.flow,'Wasser fliesst und Vorgang endet');
+   }
+   action(big,m.tap);assert.equal(Math.round(big.volume),750);
+   action(big,small);assert.equal(Math.round(big.volume),300);assert.equal(Math.round(small.volume),450);
+   action(small,m.drain);assert.equal(small.volume,0);
+   action(big,small);assert.equal(Math.round(small.volume),300);
+   action(big,m.tap);assert.equal(Math.round(big.volume),750);
+   action(big,small);assert.equal(Math.round(big.volume),600);assert.ok(m.isSolved());
+   assert.ok(ctx.completed.has('jug'));assert.equal(audioStarts,6,'Wasserklang bei Füllen, Umgiessen und Entleeren');assert.equal(audioStops,6);
+  });
+ }
+});
+test('Bruchlabor: hinteres Gefäss tatsächlich greifen und zu vorderem Ziel tragen',()=>{
+ const ctx=context(8.5),a=apparatus(ctx,'mix','Mix',[0,0,-5,0]),
+ m=liquidStation(a,{spec:{mode:'mix',whole:1200,capacities:[1200,300,200,450,150,300,400,250,600],initial:[0,300,200,450,150,300,400,250,600],goals:[500,null,null,null,null,null,null,null,null],fractions:[[1,1],[1,4],[1,6],[3,8],[1,8],[1,4],[1,3],[5,24],[1,2]]}}),e=ctx.engine;
+ const src=m.vessels[5],dst=m.vessels[0],g=m.g,world=p=>g.localToWorld(p.clone()),pos=v=>g.worldToLocal(v.group.getWorldPosition(V()));
+ const frame=()=>{e.moveHeld();e.updateGravity(.025);m.update(.025);assert.ok(e.validObject(src.group));};
+ waterMouse(e,click=>{
+  const p=pos(src);look(e,world(p.clone().add(V(0,src.h*.5,.11))),world(V(p.x,1.7,1.54)));assert.ok(e.pick()===src.group);
+  click(0);assert.ok(e.held===src.group);for(let i=0;i<12;i++)frame();
+  const q=pos(dst);for(let i=1;i<=30;i++){const x=p.x+(q.x-p.x)*i/30;look(e,world(V(x,2.0,.90)),world(V(x,1.7,1.54)));frame();}
+  look(e,world(q.clone().add(V(0,dst.h*.55,.11))),world(V(q.x,1.7,1.54)));frame();
+  assert.ok(dst.halo.visible);click(2);assert.ok(m.flow);for(let i=0;i<500&&m.flow;i++)frame();
+  assert.equal(m.flow,null);assert.equal(Math.round(dst.volume),300);assert.equal(src.volume,0);
+ });
+});
 test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich greifen und einsetzen',()=>{
  for(let run=0;run<3;run++){
   const ctx=context(8.5,run),r=buildTutorial(ctx),e=ctx.engine;

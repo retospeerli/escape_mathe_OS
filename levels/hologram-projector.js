@@ -62,9 +62,9 @@ function sphereNet(materials){
 }
 function disposeModel(root,shared){root.traverse(o=>{o.geometry?.dispose();if(o.material&&!shared.includes(o.material))o.material.dispose();});root.removeFromParent();}
 export class HologramProjector{
- constructor(engine,{position=V(5.35,0,4.7),tableZ=7.45,table=true,scale=1,standalone=false,lesson=false}={}){
-  this.engine=engine;this.pos=position.clone();this.time=0;this.elapsed=0;this.index=0;this.body=null;this.model=null;this.bodyItems=[];this.progress=0;this.scale=scale;this.standalone=standalone;this.lessonMode=lesson;this.hasTable=table;this.demoKind=null;
-  const root=this.root=ghost(new T.Group());root.position.copy(position);root.scale.setScalar(scale);root.name='Hologramm-Projektor · Geometrische Körper';engine.add(root,{solid:false});
+ constructor(engine,{position=V(5.35,0,4.7),tableZ=7.45,tableX=position.x,table=true,scale=1,yaw=0,standalone=false,lesson=false}={}){
+  this.engine=engine;this.pos=position.clone();this.time=0;this.elapsed=0;this.index=0;this.body=null;this.model=null;this.bodyItems=[];this.progress=1;this.scale=scale;this.standalone=standalone;this.lessonMode=lesson;this.hasTable=table;this.demoKind=null;
+  const root=this.root=ghost(new T.Group());root.position.copy(position);root.rotation.y=yaw;root.scale.setScalar(scale);root.name='Hologramm-Projektor · Geometrische Körper';engine.add(root,{solid:false});
   this.env=studioMap();
   const steel=new T.MeshStandardMaterial({color:0x627681,metalness:.9,roughness:.2,envMap:this.env,envMapIntensity:1.25}),dark=new T.MeshStandardMaterial({color:0x122b36,metalness:.83,roughness:.28,envMap:this.env}),brass=new T.MeshStandardMaterial({color:0xb5975d,metalness:.85,roughness:.22,envMap:this.env});
   const base=decor(new T.Group());root.add(base);
@@ -80,12 +80,12 @@ export class HologramProjector{
   this.display=ghost(new T.Group());this.display.name='Greifbares Körpernetz';this.display.position.set(0,2.05,0);this.display.rotation.y=Math.PI;root.add(this.display);
   engine.register(this.display,{solid:false,interactive:true,hoverHint:'Netz greifen · Körper aus der Projektion nehmen',onClick:()=>this.retrieve()});
   this.info=label(root,3.1,.48,0,3.67,-.02,['KÖRPERNETZE','Körper vom Tisch in den Lichtkegel legen.'],{dark:true});this.info.mesh.rotation.y=Math.PI;
-  if(table)this.makeTable(tableZ,steel,dark,brass);
+  if(table)this.makeTable(tableZ,steel,dark,brass,tableX);
   if(standalone&&!lesson)this.addPreviewControl();
   this.setInfo();
  }
- makeTable(z,steel,dark,brass){
-  const e=this.engine,g=ghost(new T.Group());g.name='Körperlabor · Werkbank';g.position.set(this.pos.x,0,z);e.add(g,{solid:false});const staticParts=decor(new T.Group());g.add(staticParts);
+ makeTable(z,steel,dark,brass,x0=this.pos.x){
+  const e=this.engine,g=ghost(new T.Group());g.name='Körperlabor · Werkbank';g.position.set(x0,0,z);e.add(g,{solid:false});const staticParts=decor(new T.Group());g.add(staticParts);
   const oak=new T.MeshStandardMaterial({color:0x77553a,roughness:.46,metalness:.06,envMap:this.env});
   // Schichtplatte, Metallrahmen, eingelassene Holzleisten und verschraubte Füsse.
   staticParts.add(mesh(new T.BoxGeometry(4.45,.13,1.9),oak,0,.88,0),mesh(new T.BoxGeometry(4.52,.05,1.97),dark,0,.79,0));
@@ -103,7 +103,7 @@ export class HologramProjector{
    const geom=solidGeo(kind);geom.computeBoundingBox();const c=geom.boundingBox.getCenter(V());geom.translate(-c.x,-c.y,-c.z);geom.computeBoundingBox();const max=geom.boundingBox.getSize(V());geom.scale(.60/max.x,.60/max.x,.60/max.x);geom.computeBoundingBox();const size=geom.boundingBox.getSize(V());
    const body=ghost(new T.Group());body.name=BODY_NAMES[kind];const mat=new T.MeshPhysicalMaterial({color:COLORS[i%COLORS.length],metalness:.45,roughness:.27,clearcoat:.52,envMap:this.env,envMapIntensity:1.25});
    const m=mesh(geom,mat);body.add(m);if(POLYHEDRA[kind])body.add(decor(new T.LineSegments(new T.EdgesGeometry(geom),new T.LineBasicMaterial({color:0xd1e2e6,transparent:true,opacity:.5}))));
-   e.add(body,{solid:false});const home=V(this.pos.x+x,.986+lift+size.y/2,z+zz);body.position.copy(home);
+   e.add(body,{solid:false});const home=V(x0+x,.986+lift+size.y/2,z+zz);body.position.copy(home);
    const item={kind,body,home,homeQ:body.quaternion.clone(),height:size.y,carry:null};
    item.carry=ghostCarry(e,body,{boundsMesh:m,hint:BODY_NAMES[kind]+' aufnehmen',step:45,release:()=>this.place(item)});
    this.bodyItems.push(item);
@@ -136,7 +136,7 @@ export class HologramProjector{
   this.engine.register(hit,{solid:false,interactive:true,hoverHint:'Würfelnetz ansehen / beenden',onClick:()=>this.demoKind?this.stopPreview():this.previewNet('cube')});
  }
  previewNet(kind='cube'){
-  if(this.body||!BODY_NAMES[kind])return false;this.demoKind=kind;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(0);this.setInfo();return true;
+  if(this.body||!BODY_NAMES[kind])return false;this.demoKind=kind;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(1);this.setInfo();return true;
  }
  stopPreview(){if(!this.demoKind)return;this.demoKind=null;this.clearModel();this.setInfo();}
  inProjector(item){const p=item.body.position;return Math.hypot(p.x-this.pos.x,p.z-this.pos.z)<1.40*this.scale&&p.y>.23*this.scale&&p.y<3.7*this.scale;}
@@ -157,7 +157,7 @@ export class HologramProjector{
   return true;
  }
  activate(item){
-  this.demoKind=null;this.body=item;item.body.visible=false;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(0);this.setInfo();this.engine.audio.play('confirm');
+  this.demoKind=null;this.body=item;item.body.visible=false;this.index=0;this.elapsed=0;this.createModel();this.setFoldingProgress(1);this.setInfo();this.engine.audio.play('confirm');
  }
  retrieve(){
   if(!this.body){if(this.demoKind)this.stopPreview();return;}
@@ -182,7 +182,7 @@ export class HologramProjector{
   this.clearModel();const kind=this.body?.kind||this.demoKind,models=getNetModels(kind);
   if(models.length){
    const def=models[this.index%models.length];const folded=foldNet(def,(poly,i)=>polygonMesh(poly,this.materials[i%COLORS.length],COLORS[i%COLORS.length]));
-   this.model={...folded,extent:def.extent};this.total=models.length;
+   this.model={...folded,extent:Math.max(...models.map(d=>d.extent))};this.total=models.length;
   }else{this.model=kind==='cylinder'?cylinderNet(this.materials):kind==='cone'?coneNet(this.materials):sphereNet(this.materials);this.total=1;}
   this.model.root.scale.setScalar(Math.min(.8,2.83/this.model.extent));this.display.add(this.model.root);
  }
@@ -197,6 +197,8 @@ export class HologramProjector{
  setLessonInfo(title,subtitle){const key=title+"|"+subtitle;if(this.infoKey!==key){this.infoKey=key;this.info.set([title,subtitle]);}}
  setFoldingProgress(p){
   if(!this.model)return;this.progress=clamp(p,0,1);this.model.setProgress(this.progress);
+  // Geschlossen räumlich betrachten, offen frontal. Gleicher Massstab für sämtliche Netze eines Körpers.
+  this.display.rotation.set(-.22*this.progress,Math.PI+.38*this.progress,0);this.display.updateWorldMatrix(true,false);
   // Das Netz bleibt während der Drehungen gut sichtbar im Projektionszentrum.
   const r=this.model.root;r.position.set(0,0,0);r.updateMatrixWorld(true);
   // Bounds im lokalen Koordinatensystem der Anzeige, nicht entlang der Weltachsen.
@@ -208,10 +210,19 @@ export class HologramProjector{
   for(const b of this.bodyItems){if(b.external&&b.available()&&!b.home)b.remember();b.carry.update(dt);}
   const held=this.bodyItems.find(i=>i.body===this.engine.held);this.target.visible=!!held&&this.inProjector(held);
   if(!this.model)return;this.elapsed+=dt;
-  // offen 2 s, falten 2.4 s, geschlossen 1.8 s, öffnen 2.4 s.
-  let p=0,t=this.elapsed;if(t<2)p=0;else if(t<4.4)p=ease((t-2)/2.4);else if(t<6.2)p=1;else if(t<8.6)p=1-ease((t-6.2)/2.4);
-  else if(t>=10){this.elapsed=0;this.index=(this.index+1)%this.total;if(this.total>1)this.createModel();this.setInfo();}
-  if(Math.abs(this.progress-p)>1e-6||t>=10)this.setFoldingProgress(p);
+  // Start geschlossen; öffnen, flaches Netz betrachten, wieder
+  // schliessen. Der nächste Schnitt wird erst am geschlossenen Körper
+  // gewählt, sodass weder Lage noch Grösse des Körpers springen.
+  let changed=false;
+  if(this.elapsed>=10){const cycles=Math.floor(this.elapsed/10);this.elapsed-=10*cycles;this.index=(this.index+cycles)%this.total;
+   if(this.total>1){this.createModel();changed=true;}this.setInfo();
+  }
+  let p=1,t=this.elapsed;
+  if(t<1.6)p=1;
+  else if(t<4.0)p=1-ease((t-1.6)/2.4);
+  else if(t<6.0)p=0;
+  else if(t<8.4)p=ease((t-6.0)/2.4);
+  if(changed||Math.abs(this.progress-p)>1e-6)this.setFoldingProgress(p);
  }
  dispose(){this.clearModel();this.materials.forEach(m=>m.dispose());this.env.dispose();}
 }

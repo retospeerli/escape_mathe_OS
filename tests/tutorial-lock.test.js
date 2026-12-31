@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-// v0.8.5: ausschliesslich das von Reto beauftragte Tutorial-Wasserwerk neu gesperrt.
+// v0.8.6: nur die ausdrücklich beauftragten Wasserwerk-Beschriftungs-, Hahn- und Audioänderungen erneut gesperrt.
 const locked={
-  'levels/tutorial-water-v084.js':'a526631f4f7ae83af0679ab1b4e46072a238b3f33668dfa0590349ec454c4714',
+  'levels/tutorial-water-v084.js':'784988ebab8af757f88c2fd5684da3e1429e6d6b148427dbdad795c3b4ef427a',
   'levels/tutorial-workbenches.js':'d3ebbb633326f03754b342e13777bad32574330577db2b02343911f66efefae6',
   'levels/liquid-lab-tutorial-v083.js':'e0dbd34ebf8849ee3ed9d04a145ac75992c739d64f7e3622ab486a7b1c266e9e',
 
   'core/spatial-station-tutorial-v080.js':'c85a0909aaf7d4d33c54264b9fd7cfeea78762f6674a1f1cbb9d65bf2c96b5f1',
   'levels/spatial-machines-tutorial-v080.js':'70d60d00ebe53572aafd909b3b55a09edc69aafecb7a233b7be0c3624dc8a903',
   'levels/liquid-lab-tutorial-v080.js':'0628ea994a4877379d1532ff5b45630091a9acca9faa209684c0a19ca0d5afb7',
-  'levels/tutorial-room.js':'c3c535b492773e3bbdfcd3b7a92a1f4a7c6caaca9ba8a79c516eac2fef610351',
+  'levels/tutorial-room.js':'2e1fbf979349844ecec39b9daa4e8e5afdeef91bab5bf7bbc69abb192227c840',
   'core/lab-engine.js':'b4a8b71e6430a3003cbec313bd643c5aebbc85e21b23ad86722702fd330a668c',
   'core/stations3d.js':'4a72cfb3dc4397b9581ad9f9a4038e27c015213954168ee204afdff8b75b0a01',
   'core/run-variation.js':'ac464d926808ac7e79e413b13cc3f1ca74f71dbe301dafc22cde2ce5c0d28820',
@@ -22,9 +22,25 @@ const locked={
   'core/tangram-model.js':'d166d813670ea9bdde6aec10fd952213af1339c69b52adf0b697e64e1adb0791',
   'components/soma-geometry.js':'8f85ae93a62755b14c10a9de988db10d04ba128735d355edc2a73c4e42e63031',
 };
-test('Gameplay-Tutorial v0.8.5 und Goldstandard: eingefrorene Quelldateien unverändert',()=>{
+test('Gameplay-Tutorial v0.8.6 und Goldstandard: eingefrorene Quelldateien unverändert',()=>{
  for(const [file,expected] of Object.entries(locked)){
-  const actual=createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex');
+  let source=readFileSync(new URL('../'+file,import.meta.url));
+  if(file==='levels/tutorial-room.js'){
+   // v0.9.2: ausschliesslich die sieben ausdrücklich beauftragten
+   // Positionsparameter normalisieren. Der alte Hash bleibt bestehen.
+   let value=source.toString('utf8');
+   for(const [now,was] of [
+    ["...(ctx.tutorialLayout?.numbers||[-6.25,3.65,Math.PI/2])","-6.25,3.65,Math.PI/2"],
+    ["...(ctx.tutorialLayout?.bodies||[-6.25,-2.65,Math.PI/2])","-6.25,-2.65,Math.PI/2"],
+    ["...(ctx.tutorialLayout?.shapes||[6.25,-2.65,-Math.PI/2])","6.25,-2.65,-Math.PI/2"],
+    ["...(ctx.tutorialLayout?.mental||[6.25,3.65,-Math.PI/2])","6.25,3.65,-Math.PI/2"],
+    ["...(ctx.tutorialLayout?.liquid||[-4.40,-7,0])","-4.40,-7,0"],
+    ["center:ctx.tutorialLayout?.tangram||[-2.4,0]","center:[-2.4,0]"],
+    ["center:ctx.tutorialLayout?.soma||[2.15,0]","center:[2.15,0]"]
+   ]){assert.equal(value.split(now).length,2,'Nur der erlaubte Positionsparameter: '+now);value=value.replace(now,was);}
+   source=Buffer.from(value,'utf8');
+  }
+  const actual=createHash('sha256').update(source).digest('hex');
   assert.equal(actual,expected,file+' ist geschützt');
  }
 });

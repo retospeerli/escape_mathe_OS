@@ -50,6 +50,7 @@ test('Gerade und Strahl: 3D-Clipping bis zu den Raumwänden, Strahl beginnt exak
 test('Glastafel: echte Raycasts/Linksklick greifen alle vier Figuren, Q dreht, Rechtsklick und X geben sie frei',()=>{
  const e=makeEngine(),b=new HolographicGlassBoard(e);
  for(const item of b.items){
+  b.setPage(item.id);assert.equal(b.items.filter(i=>i.hit.visible).length,1);
   withInput(e,click=>{
    const at=b.root.localToWorld(item.home.clone()),eye=at.clone().add(V(0,0,-1.6));look(e,eye,at);
    assert.ok(e.pick(),'Karte greifbar '+item.name);click(0);assert.equal(e.held,item.root,item.name);
@@ -85,8 +86,8 @@ test('Körper: echtes Aufnehmen, in Lichtkegel tragen, Netz greifen, auf Werkban
 });
 test('Raumaufbau: ursprüngliche Geometrieaufgaben + Tangram und zusätzliches SOMA bleiben kollisionsfrei; Projektionen sind Geister',()=>{
  for(const t of ['cat','bird','wing','step'])for(const s of ['stairs','chair','bathtub','diamond']){
- const e=makeEngine(),ctx={engine:e,completed:new Set(),difficulty:0,updates:[],fresh:freshFactory('holograms'),active:true,done(){return true;},feedback(){}};
- buildSpatial(ctx,'geometry');buildTangram(ctx,{figure:t,center:[0,0]});buildSoma(ctx,{center:GEOMETRY_LAYOUT.soma,compact:true,figure:s});
+ const e=makeEngine(),ctx={engine:e,completed:new Set(),difficulty:0,updates:[],fresh:freshFactory('holograms'),active:true,done(){return true;},feedback(){}};e.roomHalf=14;
+ buildSpatial(ctx,'geometry');buildTangram(ctx,{figure:t,center:GEOMETRY_LAYOUT.tangram});buildSoma(ctx,{center:GEOMETRY_LAYOUT.soma,compact:true,figure:s});
  const before=[...e.objects].filter(([o,v])=>v.draggable&&!e.validObject(o)).map(([o])=>o.name);
  const b=new HolographicGlassBoard(e,{position:V(...GEOMETRY_LAYOUT.board)}),p=new HologramProjector(e,{position:V(...GEOMETRY_LAYOUT.projector),tableZ:GEOMETRY_LAYOUT.tableZ});
  const after=[...e.objects].filter(([o,v])=>v.draggable&&!e.validObject(o)).map(([o])=>o.name);
@@ -105,4 +106,26 @@ test('Selektiver Bloom: Rendering ausserhalb des Geometrielevels und Engine-Zust
  const tool=installGeometryHolograms(ctx);r.render(e.scene,e.camera);
  assert.equal(calls.length,5);assert.equal(calls[0].mask,1);assert.equal(calls[1].mask,1<<7);assert.equal(e.camera.layers.mask,1);assert.equal(e.scene.background,bg);assert.equal(r.target,null);assert.equal(r.autoClear,true);assert.equal(r.shadowMap.autoUpdate,true);assert.equal(r.color.getHex(),0x445566);
  e.levelCleanup();assert.equal(r.render,orig);assert.ok(!tool.bloom.active);
+});
+
+test('Projektor: beginnt geschlossen, öffnet vollständig, schliesst vor jedem nächsten Netz; Körpergrösse bleibt konstant',()=>{
+ const e=makeEngine(),p=new HologramProjector(e,{table:false,standalone:true});
+ for(const kind of ['cube','cuboid','prism','pyramid','tetra','cylinder','cone','sphere']){
+  p.stopPreview();assert.ok(p.previewNet(kind));assert.equal(p.progress,1);const scale=p.model.root.scale.x;
+  p.update(1.6);assert.equal(p.progress,1);
+  p.update(2.4);assert.ok(p.progress<1e-9);assert.equal(p.index,0);
+  p.update(2);assert.ok(p.progress<1e-9);
+  p.update(2.4);assert.ok(p.progress>1-1e-9);
+  p.update(1.61);assert.equal(p.index,p.total>1?1:0);assert.ok(p.progress>1-1e-9);assert.equal(p.model.root.scale.x,scale);
+  p.update(4);assert.ok(p.progress<1e-9);
+ }
+});
+test('Glastafel: nur ein Inhalt und nur dessen Greiffläche; Weiter/Zurück per Raycast',()=>{
+ const e=makeEngine(),b=new HolographicGlassBoard(e);
+ withInput(e,click=>{
+  const aim=o=>{const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,-1.5)),at);assert.ok(e.pick()===o);};
+  const ids=['curve','line','ray','segment','point','angle','coordinates','linear','quadratic','trig','exp'];
+  for(const id of ids){assert.equal(b.page.id,id);assert.equal(b.items.filter(x=>x.hit.visible).length,ids.indexOf(id)<4?1:0);aim(b.navNext);click(0);b.update(.1);}
+  assert.equal(b.page.id,'curve');aim(b.navPrevious);click(0);assert.equal(b.page.id,'exp');
+ });
 });

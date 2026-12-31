@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LabEngine,THREE as T} from '../core/lab-engine.js';
 import {V} from '../levels/hologram-visuals.js';
-import {HolographicGlassBoard,HologramProjector,hologramLayout,installGeometryHolograms} from '../levels/geometry-holograms.js';
+import {HolographicGlassBoard,HologramProjector,TUTORIAL_LAYOUT,hologramLayout,installGeometryHolograms} from '../levels/geometry-holograms.js';
 import {freshFactory} from '../core/run-variation.js';
 const canvasMock=()=>{const canvas={},gradient={addColorStop(){}};const context=new Proxy({canvas,createLinearGradient(){return gradient;}},{get:(o,k)=>k in o?o[k]:()=>{}});canvas.getContext=()=>context;return canvas;};
 globalThis.document={createElement:canvasMock};
@@ -66,7 +66,7 @@ test('Beide Lernaufgaben: physische Raycasts der Glasfelder, Eingabe mit Tastatu
  for(const [kind,answers,duration] of [['fibonacci',['21','34','55','89'],SPIRAL_TOTAL],['odd',['81'],ODD_DURATION]]){
   const e=makeEngine(),ctx=ctxFor(e);renderer(e);
   const {board,projector,lesson}=installGeometryHolograms(ctx,{module:kind==='fibonacci'?'fractions':'primes',lessonKind:kind});
-  function aim(o){const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,-1.45)),at);assert.ok(e.pick()===o,'Tafel-Ray: '+e.pick()?.name);}
+  function aim(o){const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45)),at);assert.ok(e.pick()===o,'Tafel-Ray: '+e.pick()?.name);}
   assert.ok(lesson instanceof FigurativeBoardLesson);
   withInput(e,click=>{
    const type=s=>{for(const key of s)lesson.key({key,preventDefault(){}});};
@@ -87,7 +87,7 @@ test('Beide Lernaufgaben: physische Raycasts der Glasfelder, Eingabe mit Tastatu
  }
 });
 test('Tutorial: sechs Originalkörper, ursprüngliche Zuordnung tatsächlich gelöst, danach Körper entleihen und zurückstellen',()=>{
- const e=makeEngine();e.roomHalf=8.5;const ctx=ctxFor(e),r=buildTutorial(ctx),b=r.bodies;renderer(e);
+ const e=makeEngine();e.roomHalf=14;const ctx=Object.assign(ctxFor(e),{tutorialLayout:TUTORIAL_LAYOUT}),r=buildTutorial(ctx),b=r.bodies;renderer(e);
  const handlers=b.bodies.map(o=>e.objects.get(o).onHeldPlace);
  const count=e.solids.size,{projector,board}=installGeometryHolograms(ctx,{module:'soma',tutorialBodies:b});
  assert.equal(e.solids.size,count);assert.equal(projector.bodyItems.length,6);assert.equal(projector.hasTable,false);
@@ -128,14 +128,16 @@ test('Tutorial: sechs Originalkörper, ursprüngliche Zuordnung tatsächlich gel
  });
  assert.ok(e.collisionBoxes(board.root).length===0);assert.ok(e.collisionBoxes(projector.root).length===0);e.levelCleanup();
 });
-test('Alle Kampagnen erhalten beide freien Projektionszonen; nur Grundlagen-Level 1 und 2 enthalten neue Pflicht-Lernaufgaben',()=>{
+test('Alle Kampagnen haben dieselben zentralen Projektionszonen und Bauplatten bei der Tür',()=>{
+ const base=hologramLayout(14,{tutorial:true,module:'soma'});
  for(const c of CAMPAIGNS){
-  const l=hologramLayout(c.tutorial.roomHalf,{tutorial:true,module:'soma'});
-  assert.ok(l.board[0]<0&&l.projector[0]>0&&l.board[2]>0&&l.projector[2]>0&&!l.table);
+  assert.equal(c.tutorial.roomHalf,14);assert.ok(!base.table);
+  assert.ok(base.board[0]<0&&base.projector[0]>0&&base.board[2]===0&&base.projector[2]===0);
+  assert.ok(base.tangram[0]<0&&base.soma[0]>0&&base.tangram[1]<-8&&base.soma[1]<-8);
   c.levels.forEach((level,i)=>{
+   assert.equal(level.roomHalf,14);
    const l=hologramLayout(level.roomHalf,{module:level.module});
-   assert.ok(l.board[0]<0&&l.projector[0]>0&&l.board[2]>0&&l.projector[2]>0);
-   assert.ok(l.projector[2]<level.roomHalf&&l.board[2]<level.roomHalf);
+   for(const key of ['board','projector','tangram','soma','boardScale','projectorScale','boardYaw','projectorYaw'])assert.deepEqual(l[key],base[key]);
    assert.equal(lessonFor(c.difficulty,i+1),c.difficulty===0&&i<2?i===0?'fibonacci':'odd':null);
    assert.equal(l.table,['geometry','volume'].includes(level.module));
   });

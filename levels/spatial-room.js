@@ -1,4 +1,3 @@
-import {precisionGearTrain} from './gear-station.js';
 import {apparatus} from '../core/spatial-station.js';
 import * as M from './spatial-machines.js';
 import {liquidStation,makeFractionSpec} from './liquid-lab.js';
@@ -12,7 +11,7 @@ const TASKS={
  'Primzahl-Sieb':'Sortiere alle Zahlentafeln in Primzahlen und zusammengesetzte Zahlen.',
  'Primfaktor-Baum':'Zerlege die angezeigte Zahl in Primfaktoren und setze diese in den Faktorbaum ein.',
  'Verpackungswerk · ggT':'Verteile alle roten und blauen Pakete auf möglichst viele gleich zusammengestellte Behälter.',
- 'Zahnradgetriebe · kgV':'Berechne die kleinste Anzahl voller Umdrehungen von Rad A bis zum ersten gemeinsamen Markentreffer.',
+ 'Zahnradgetriebe · kgV':'Stecke die Zahnräder auf ihre Achsen und drehe mit Q/E bis zum ersten gemeinsamen Markentreffer.',
  'Getriebewerk':'Stecke die Zahnräder auf ihre Achsen und drehe mit Q/E bis zum ersten gemeinsamen Markentreffer.',
  'Gleichlauf der Fahrpläne':'Drehe die Uhr bis zum ersten Zeitpunkt, an dem alle drei Züge wieder gleichzeitig abfahren.',
  'Temperaturkammer':'Bewege den Regler, bis die Temperatur den angegebenen Sollwert erreicht.',
@@ -72,7 +71,7 @@ const P=[
  station('p0','Primzahl-Sieb',M.sieve),
  station('p1','Primfaktor-Baum',M.factorTree),
  station('p2','Verpackungswerk · ggT',M.packaging),
- station('p3','Zahnradgetriebe · kgV',precisionGearTrain),
+ station('p3','Zahnradgetriebe · kgV',M.gearTrain),
  station('p4','Gleichlauf der Fahrpläne',M.trainTimetable),
 ];
 export const REGISTRY={
@@ -91,7 +90,7 @@ export const REGISTRY={
 export function stationInfo(module){return (REGISTRY[module]||[]).map(({id,name})=>({id,name}));}
 export function stationPoses(h){
  const side=h-1.02,offset=h*.54;
- return [[-side,0,-offset,Math.PI/2],[side,0,-offset,-Math.PI/2],[-side,0,offset,Math.PI/2],[side,0,offset,-Math.PI/2],[-side,0,0,Math.PI/2],[side,0,0,-Math.PI/2],[-offset,0,h-1,Math.PI],[offset,0,h-1,Math.PI],[-offset,0,-h+1,0]];
+ return [[-side,0,-offset,Math.PI/2],[side,0,-offset,-Math.PI/2],[-side,0,offset,Math.PI/2],[side,0,offset,-Math.PI/2],[-side,0,0,Math.PI/2],[side,0,0,-Math.PI/2],[-offset,0,h-1,Math.PI],[offset,0,h-1,Math.PI],[-(h>=13.5?h-3.2:offset),0,-h+1,0]];
 }
 export function buildSpatial(ctx,module){
  const defs=REGISTRY[module];if(!defs)throw new Error('Unbekanntes Raummodul '+module);

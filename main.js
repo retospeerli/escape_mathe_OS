@@ -1,23 +1,23 @@
 // Der Login bleibt unabhängig von der Engine, Three.js und den Hologrammen.
-import {CAMPAIGNS} from './config.js?v=0.9.1';
+import {CAMPAIGNS} from './config.js?v=0.9.2';
 import {clean,roomForLevel,accessGranted,nextUnlock} from './core/crypto.js';
-import {installAdminMenu} from './core/admin-access.js?v=0.9.1';
+import {installAdminMenu} from './core/admin-access.js?v=0.9.2';
 let freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,T,table,screen,box,material,text,V,
  buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,
- buildSpatial,stationInfo,instructionPanel,installGeometryHolograms,GEOMETRY_LAYOUT,LESSONS,lessonFor;
+ buildSpatial,stationInfo,instructionPanel,installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor;
 let dependencies=null,starting=false;
 function loadGameModules(){
  if(!dependencies){
   const load=(file,promise)=>promise.catch(error=>{throw new Error(file+' · '+(error?.message||String(error)),{cause:error});});
   dependencies=Promise.all([
-   load('core/game-dependencies-v091.js',import('./core/game-dependencies-v091.js')),
-   load('levels/holograms-v091.js',import('./levels/holograms-v091.js'))
+   load('core/game-dependencies-v092.js',import('./core/game-dependencies-v092.js')),
+   load('levels/holograms-v092.js',import('./levels/holograms-v092.js'))
   ]).then(([base,holo])=>{
    ({freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,THREE:T,table,screen,box,material,text,V,
     buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,buildSpatial,stationInfo,instructionPanel}=base);
-   ({installGeometryHolograms,GEOMETRY_LAYOUT,LESSONS,lessonFor}=holo);
+   ({installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor}=holo);
    if(typeof LabEngine!=='function'||typeof installGeometryHolograms!=='function'||typeof lessonFor!=='function')
-    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.9.1.');
+    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.9.2.');
   }).catch(error=>{dependencies=null;throw error;});
  }
  return dependencies;
@@ -81,9 +81,10 @@ function startRoom(i){
     puzzles=tutorial?[]:(level.puzzles||[{id:'soma'}]).map(p=>{const figure=fresh(p.id+'-figure',()=>pick(p.id==='soma'?['stairs','chair','bathtub','diamond']:['wing','step','cat','bird']));return {...p,figure,label:(p.id==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}),
     lessonKind=lessonFor(CAMPAIGNS[campaign].difficulty,i+1),
     stations=tutorial?tutorialSteps:[...stationInfo(module),...(lessonKind?[LESSONS[lessonKind]]:[])],
-    names=[...stations.map(s=>s.name),...puzzles.map(p=>p.id==='soma'?'SOMA · '+p.label:'Tangram · '+p.label)],
-    ids=[...stations.map(s=>s.id),...puzzles.map(p=>p.id)];
-  ctx={engine,fresh,difficulty:CAMPAIGNS[campaign].difficulty,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),somaCount:2,tangramCount:0,
+    names=stations.map(s=>s.name),
+    ids=stations.map(s=>s.id);
+  ctx={engine,fresh,difficulty:CAMPAIGNS[campaign].difficulty,researchTarget:tutorial?fresh('pc-search',()=>pick(RESEARCH)):null,feedback:toast,active:true,timers:new Set(),updates:[],names,ids,tutorial,completed:new Set(),bonusPuzzles:[],bonusCompleted:new Set(),somaCount:2,tangramCount:0,
+   tutorialLayout:tutorial?TUTORIAL_LAYOUT:null,
    current(){return ids.find(id=>!this.completed.has(id));},
    require(id){if(!tutorial)return true;if(this.completed.has(id))return false;if(this.current()===id)return true;toast('Zuerst: '+names[ids.indexOf(this.current())]);return false;},
    somaProgress(n){this.somaCount=n;updateTask();},
@@ -94,17 +95,28 @@ function startRoom(i){
     if(this.completed.size===ids.length){reward=nextUnlock(CAMPAIGNS[campaign],index+1,name);if(reward){$('rewardBtn').textContent='Code für Level '+reward.levelNumber+' sichern';$('rewardBtn').hidden=false;}engine.completeLevel();}return true;
    }};
   const tutorialBuilt=tutorial?buildTutorial(ctx):null;if(!tutorial)buildSpatial(ctx,module);
-  if(!tutorial)for(const p of puzzles){const center=puzzles.length===2?[p.id==='soma'?2.15:-2.4,0]:[0,0];if(p.id==='soma')buildSoma(ctx,{center,compact:puzzles.length===2,figure:p.figure||'cube'});else buildTangram(ctx,{figure:p.figure,center});
-   const sign=new T.Group();sign.position.set(center[0],3.10,center[1]);engine.add(sign,{solid:false});instructionPanel(sign,p.id==='soma'?'Baue die vorgegebene SOMA-Figur mit allen sieben Teilen.':'Fülle den Umriss mit allen sieben Tangramteilen lückenlos aus.',0,0,0,2.6,.26);ctx.updates.push(()=>{const eye=engine.camera.position;sign.rotation.y=Math.atan2(eye.x-sign.position.x,eye.z-sign.position.z);});
-  }
-  if(!tutorial&&module==='geometry'){
-   // Das vorhandene Tangram behält Position und Rätselstatus unverändert.
-   // Die zusätzliche SOMA-Aufgabe ist freiwillig (kein Eingriff in die Freischaltung).
-   if(!puzzles.some(p=>p.id==='soma')){
-    const bonus=Object.create(ctx);bonus.done=id=>{if(id==='soma'){engine.audio.play('taskComplete');toast('✓ SOMA · Zusatzaufgabe gelöst');return true;}return ctx.done(id);};
-    bonus.somaProgress=()=>{};
-    const figure=fresh('geometry-bonus-soma',()=>pick(['stairs','chair','bathtub','diamond']));
-    buildSoma(bonus,{center:GEOMETRY_LAYOUT.soma,compact:true,figure});
+  if(!tutorial){
+   // Die Bauplatten bleiben Originalmodule, stehen links/rechts vor der Tür
+   // und sind freiwillige Bonusaufgaben. Kein Bonus blockiert einen Levelcode.
+   const bonus=Object.create(ctx);
+   bonus.tutorial=false;bonus.require=id=>!ctx.bonusCompleted.has(id);
+   bonus.done=id=>{
+    if(ctx.bonusCompleted.has(id))return false;
+    ctx.bonusCompleted.add(id);engine.audio.play('taskComplete');update();
+    toast('✓ '+(id==='soma'?'SOMA':'Tangram')+' · Bonusaufgabe gelöst');return true;
+   };
+   bonus.somaProgress=()=>{};bonus.tangramProgress=()=>{};
+   // Bisherige Figuren bleiben erhalten; der jeweils zweite Puzzle-Typ
+   // ergänzt den Raum als ebenfalls freiwilliges Rätsel.
+   for(const kind of ['tangram','soma']){
+    let p=puzzles.find(x=>x.id===kind);
+    if(!p){const figure=fresh(kind+'-bonus-figure',()=>pick(kind==='soma'?['stairs','chair','bathtub','diamond']:['wing','step','cat','bird']));p={id:kind,figure,label:(kind==='soma'?SOMA_TARGETS:FIGURES)[figure].name};}
+    ctx.bonusPuzzles.push(p);
+    const center=GEOMETRY_LAYOUT[kind];
+    if(kind==='soma')buildSoma(bonus,{center,compact:true,figure:p.figure||'cube'});else buildTangram(bonus,{figure:p.figure,center});
+    const sign=new T.Group();sign.position.set(center[0],3.10,center[1]);engine.add(sign,{solid:false});
+    instructionPanel(sign,(kind==='soma'?'BONUS · SOMA: Baue die Figur mit allen sieben Teilen.':'BONUS · Tangram: Fülle den Umriss mit allen sieben Teilen.'),0,0,0,2.8,.30);
+    ctx.updates.push(()=>{const eye=engine.camera.position;sign.rotation.y=Math.atan2(eye.x-sign.position.x,eye.z-sign.position.z);});
    }
   }
   if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
@@ -127,7 +139,7 @@ function update(){
  $('stations').replaceChildren(...ctx.names.map((n,j)=>{
   const id=ctx.ids[j],done=ctx.completed.has(id),active=ctx.tutorial&&ctx.current()===id;
   return el('div',(done?'✓  ':active?'▶  ':'○  ')+n,done?'done':active?'current':'');
- }));updateTask();
+ }),...ctx.bonusPuzzles.map(p=>el('div',(ctx.bonusCompleted.has(p.id)?'✓  ':'◇  ')+'Bonus · '+(p.id==='soma'?'SOMA':'Tangram')+' · '+p.label,ctx.bonusCompleted.has(p.id)?'done':'bonus')));updateTask();
 }
 function show(title,kicker){engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;body.replaceChildren();if(!modal.open)modal.showModal();}
 function tutorialPC(){
@@ -180,7 +192,7 @@ function installMedia(){
  e.register(s.mesh,{interactive:true,solid:false,hoverHint:'Beamer ein / aus',onClick:power});
  const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,h-2.9);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
  e.wallMedia={powerOff(){video?.pause();}};
- const p=table(e,4.6,-h+1.5,0,ctx.tutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
+ const p=table(e,h>=13.5?10.6:4.6,-h+1.5,0,ctx.tutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
  if(ctx.tutorial)instructionPanel(p,'Suche im Mathe-Lexikon nach «'+ctx.researchTarget.title+'».',0,2.91,.01,2.52,.32);
  const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,H)=>{text(c,ctx.tutorial?'RECHERCHE':'SCHABI',w/2,H*.36,H*.24);text(c,ctx.tutorial?'Mathe-Lexikon öffnen':level.schabi?'Klicke für Lernmaterial':'Lernseite folgt',w/2,H*.75,H*.12,'#a2e5c5');});
  p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:ctx.tutorial?'PC-Recherche öffnen':'Schabi öffnen'});
@@ -223,4 +235,4 @@ const adminMenu=installAdminMenu({
 $('adminAccessBtn').onclick=()=>{if(!starting)adminMenu.open(campaign,+$('level').value);};
 $('adminBtn').onclick=()=>{if(!starting&&playingAsAdmin&&adminMenu.authenticated)adminMenu.open(campaign,index);};
 $('leaveBtn').onclick=()=>{if(playingAsAdmin){leave();return;}if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
-$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML=ctx?.tutorial?'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Eimer per Linksklick, stellst ihn unter dem Hahn auf die blaue Fläche und füllst ihn; über einem blau leuchtenden Gefäss oder Ausguss giesst du per Rechtsklick aus. Ziel: 4 kg auf der Waage. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>':'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Messzylinder per Linksklick und trägst ihn selbst. Visiere ein Gefäss, den Wasserhahn oder den Ausguss an, bis der Rand blau leuchtet; Rechtsklick füllt, giesst um oder leert. Linksklick stellt den Zylinder ab. Zahnräder nach Montage mit Q/E um je einen Zahn vor- oder zurückdrehen; Spiegel direkt greifen und mit der Maus drehen. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>';};
+$('helpBtn').onclick=()=>{show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML=ctx?.tutorial?'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Eimer per Linksklick, stellst ihn unter dem Hahn auf die blaue Fläche und füllst ihn; über einem blau leuchtenden Gefäss oder Ausguss giesst du per Rechtsklick aus. Ziel: 4 kg auf der Waage. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>':'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Messzylinder per Linksklick und trägst ihn selbst. Visiere ein Gefäss, den Wasserhahn oder den Ausguss an, bis der Rand blau leuchtet; Rechtsklick füllt, giesst um oder leert. Linksklick stellt den Zylinder ab. Zahnräder nach Montage mit Q/E um je einen Zahn vor- oder zurückdrehen; Spiegel direkt greifen und mit der Maus drehen. Sind alle Pflichtstationen gelöst, öffnet sich die Tür. SOMA und Tangram sind freiwillige Bonusaufgaben. Geh selbst hindurch.</p>';};

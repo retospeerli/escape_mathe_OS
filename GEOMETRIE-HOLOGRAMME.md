@@ -1,13 +1,13 @@
-# Escape the Maths · v0.9.0 — Holografische Lernwerkzeuge
+# Escape the Maths · v0.9.2 — Holografische Lernwerkzeuge
 
-Dieses Update über das vollständige Projekt v0.8.9 entpacken, Dateien ersetzen und Ordner zusammenführen. Keine zusätzlichen CDN-Abhängigkeiten.
+Dieses Update über das vollständige Projekt v0.9.1 entpacken, Dateien ersetzen und Ordner zusammenführen. Keine zusätzlichen CDN-Abhängigkeiten.
 
 ## Raumaufbau und Bedienung
 
-- Die Glastafel (vorne links) und der Projektor (vorne rechts) sind in allen 33 Räumen vorhanden. Die bestehenden Puzzle-Positionen, Aufgaben, Codes, Steuerung und Kollisionsphysik sind unverändert. Alle neuen Projektionsteile sind Geister; nur die Originalkörper aus dem Tutorial behalten ihre bisherigen physischen Eigenschaften.
-- Glastafel: geschwungene Linie, Gerade, Strahl und Strecke am Diagramm greifen. Q/E, R/F, T/G drehen um feste Raumachsen. Links-/Rechtsklick oder X geben das Lichtobjekt frei; es flitzt zur Tafel zurück. Die Gerade endet erst an den Raumwänden und wird in beide Richtungen dargestellt; der Strahl hat nur einen Anfang, die Strecke zwei Endpunkte. Vier Funktionsfamilien lassen sich an der Tafel auswählen.
+- Die Glastafel (links) und der Projektor (rechts) haben in allen 33 Räumen denselben Platz im Zentrum des 28 × 28 m grossen Raums. SOMA und Tangram stehen beidseits der Ausgangstür; in den regulären Levels sind beide freiwillige Bonusrätsel, im Tutorial weiterhin Pflicht. Die bestehenden Modelle, übrigen Aufgaben, Codes, Steuerung und Kollisionsphysik bleiben unverändert. Alle neuen Projektionsteile sind Geister; nur die Originalkörper aus dem Tutorial behalten ihre bisherigen physischen Eigenschaften.
+- Glastafel: geschwungene Linie, Gerade, Strahl und Strecke am Diagramm greifen. Q/E, R/F, T/G drehen um feste Raumachsen. Links-/Rechtsklick oder X geben das Lichtobjekt frei; es flitzt zur Tafel zurück. Die Gerade endet erst an den Raumwänden und wird in beide Richtungen dargestellt; der Strahl hat nur einen Anfang, die Strecke zwei Endpunkte. Elf einzelne Ansichten lassen sich über die beiden Pfeile durchblättern: vier Linienarten, Punkt, Winkel, Koordinatensystem und vier Funktionsfamilien. Immer nur eine Ansicht gleichzeitig.
 - Tutorial: Sobald alle sechs Originalkörper richtig zugeordnet worden sind, kann man diese am ursprünglichen Tisch aufnehmen und zum Lichtkegel tragen. Damit bleibt die ursprüngliche Station gelöst; es gibt keinen zweiten Sortimentstisch. Das Netz selbst anklicken, um den Körper aus der Projektion zu nehmen. Ausserhalb des Kegels ablegen, um ihn in seinen korrekt zugeordneten Stellplatz zurückzubringen.
-- Planimetrie (Level 4) und Körperlabor (Level 8): acht Körper am eigenen Sortimentstisch. Einen Körper greifen, in den Lichtkegel tragen (blauer Ring) und ablegen. Das Netz faltet sich, schliesst sich, öffnet sich und wechselt selbstständig zum nächsten Netz. Leuchtendes Netz anklicken, um die Animation zu stoppen und den Körper wieder zu greifen.
+- Planimetrie (Level 4) und Körperlabor (Level 8): acht Körper am eigenen Sortimentstisch. Einen Körper greifen, in den Lichtkegel tragen (blauer Ring) und ablegen. Jeder Zyklus beginnt mit dem vollständigen Körper, entfaltet das Netz, hält es offen und faltet es vollständig zurück zum Körper. Erst dann wird das nächste Netz ausgewählt. Leuchtendes Netz anklicken, um die Animation zu stoppen und den Körper wieder zu greifen.
 - Würfel 11, Quader 54, Dreiecksprisma 25, quadratische Pyramide 11, Tetraeder 2 kongruenzbereinigte, nicht überlappende Netze. Für Zylinder und Kegel wird je ein Mantelnetz mit Grundfläche(n) gezeigt. Bei der Kugel ist das Streifenmodell nur eine Annäherung (kein exaktes planares Netz).
 - In den übrigen Levels können die Geometriefunktionen und ein Würfelnetz am Projektor erkundet werden. Weitere themenspezifische Visualisierungen können später ergänzt werden.
 
@@ -21,7 +21,7 @@ Anschliessend zeigt ein mathematisch konstruiertes Zapfenmodell die gegenläufig
 ### Level 2 · Ungerade Zahlen
 Gib die Summe der ersten neun ungeraden Zahlen auf der Glastafel ein. Danach wird jede Zahl als zwei Reihen von n−1 Einheitsquadraten und einem farbigen Eckquadrat aufgebaut. Dieselben Quadrate werden animiert zu einem Winkel umgeordnet und an das vorhergehende Quadrat geschoben. Am Ende steht das 9×9-Quadrat.
 
-Die beiden Lernstationen zählen nach richtiger Eingabe und vollständigem Animationsdurchlauf als gelöst. Die Glastafel kann auch auf die Geometrieansicht umgeschaltet werden. Die bestehenden Rätsel bleiben Pflicht.
+Die beiden Lernstationen zählen nach richtiger Eingabe und vollständigem Animationsdurchlauf als gelöst. Die Glastafel kann auch auf die Geometrieansicht umgeschaltet werden. Die mathematischen Pflichtstationen bleiben unverändert; ausserhalb des Tutorials sind die Bauplatten freiwillige Bonusaufgaben.
 
 ## Schnittstellen
 - levels/geometry-holograms.js: installGeometryHolograms(ctx,{module,tutorialBodies,lessonKind}) liefert {board,projector,bloom,lesson,layout}.

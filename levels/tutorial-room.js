@@ -12,7 +12,7 @@ export const tutorialSteps=[
  {id:'bodies',name:'Körper benennen',instruction:'Stelle alle sechs Körper zu den passenden Namen; mit Q/E, R/F und T/G kannst du drehen.'},
  {id:'shapes',name:'Flächen benennen',instruction:'Greife die beschrifteten Tafeln und ordne jedem Flächenmodell den richtigen Namen zu.'},
  {id:'balance',name:'Balkenwaage',instruction:'Lege Gewichte auf die rechte Waagschale, bis der Zeiger genau auf 0 steht.'},
- {id:'water',name:'Wasserwerk',instruction:'Miss mit den 3- und 5-Liter-Eimern genau 4 Liter ab und giesse sie in den tarierten Behälter; Linksklick greift und stellt unter den Hahn, Rechtsklick giesst um oder leert über dem Ausguss.'},
+ {id:'water',name:'Wasserwerk',instruction:'Miss mit den 3- und 5-Liter-Eimern genau 4 Liter ab und giesse sie in den Behälter auf der Waage; Linksklick greift und stellt unter den Hahn, Rechtsklick giesst um oder leert über dem Ausguss.'},
  {id:'tangram',name:'Tangram',instruction:'Fülle den Quadratumriss mit allen sieben Teilen; Q/E dreht um 45°.'},
  {id:'soma',name:'SOMA-Würfel',instruction:'Baue den Würfel mit allen sieben Teilen fertig; Q/E, R/F und T/G drehen, Rechtsklick legt frei ab.'}
 ];
@@ -90,7 +90,7 @@ function plaque(ctx,g,{id,label,x,y,z=.40,width=.76,height=.42,active,grab,place
  return self;
 }
 function numbersStation(ctx){
- const g=workbench(ctx.engine,-6.25,3.65,Math.PI/2,'ZAHLEN ORDNEN',5.05),e=ctx.engine,xs=xsFor(5,.94),assigned=Array(5).fill(null),cards=[];
+ const g=workbench(ctx.engine,...(ctx.tutorialLayout?.numbers||[-6.25,3.65,Math.PI/2]),'ZAHLEN ORDNEN',5.05),e=ctx.engine,xs=xsFor(5,.94),assigned=Array(5).fill(null),cards=[];
  const heading=screen(g,4.75,.45,0,2.16,-.55);
  const slots=xs.map((x,i)=>screen(g,.82,.53,x,1.63,-.53,(c,w,h)=>{text(c,String(i+1),w*.5,h*.5,h*.40,'#9cb9bf');}));
  const draw=()=>countLine(heading,'Ordne von der kleinsten zur grössten Zahl',assigned.filter(Boolean).length,5);
@@ -130,7 +130,7 @@ function makeBody(kind,color){
  return root;
 }
 function bodiesStation(ctx){
- const e=ctx.engine,g=workbench(e,-6.25,-2.65,Math.PI/2,'KÖRPER BENENNEN',5.9),xs=xsFor(6,.92),done=new Set(),bodies=[],assigned=Array(6).fill(null);let locked=false;
+ const e=ctx.engine,g=workbench(e,...(ctx.tutorialLayout?.bodies||[-6.25,-2.65,Math.PI/2]),'KÖRPER BENENNEN',5.9),xs=xsFor(6,.92),done=new Set(),bodies=[],assigned=Array(6).fill(null);let locked=false;
  const heading=screen(g,5.55,.44,0,2.15,-.76);
  const names=fresh(ctx,'tutorial-body-labels',()=>shuffle(TUTORIAL_BODIES),[2,4,0,5,1,3].map(j=>TUTORIAL_BODIES[j]));
  const labels=names.map((spec,i)=>{
@@ -194,7 +194,7 @@ export function drawShape(c,w,h,id){
  c.fill();c.stroke();
 }
 function shapesStation(ctx){
- const g=workbench(ctx.engine,6.25,-2.65,-Math.PI/2,'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[],assigned=Array(7).fill(null);let locked=false;
+ const g=workbench(ctx.engine,...(ctx.tutorialLayout?.shapes||[6.25,-2.65,-Math.PI/2]),'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[],assigned=Array(7).fill(null);let locked=false;
  const heading=screen(g,5.98,.40,0,2.86,-.55);
  const shapes=fresh(ctx,'tutorial-shape-models',()=>shuffle(TUTORIAL_SHAPES),[4,1,3,0,6,2,5].map(i=>TUTORIAL_SHAPES[i]));
  // Tangible, bevelled shape samples on dark backing plates, not clickable answers.
@@ -234,10 +234,10 @@ function shapesStation(ctx){
 }
 export function buildTutorial(ctx){
  const numbers=numbersStation(ctx),bodies=bodiesStation(ctx),shapes=shapesStation(ctx);
- const mental=tableScale(ctx,workbench(ctx.engine,6.25,3.65,-Math.PI/2,'BALKENWAAGE',5.20));
- const liquid=tableWater(ctx,workbench(ctx.engine,-4.40,-7,0,'WASSERWERK',4.65));
- const tangram=buildTangram(ctx,{figure:'square',center:[-2.4,0]});
- const soma=buildSoma(ctx,{figure:'cube',center:[2.15,0],compact:true});
+ const mental=tableScale(ctx,workbench(ctx.engine,...(ctx.tutorialLayout?.mental||[6.25,3.65,-Math.PI/2]),'BALKENWAAGE',5.20));
+ const liquid=tableWater(ctx,workbench(ctx.engine,...(ctx.tutorialLayout?.liquid||[-4.40,-7,0]),'WASSERWERK',4.65));
+ const tangram=buildTangram(ctx,{figure:'square',center:ctx.tutorialLayout?.tangram||[-2.4,0]});
+ const soma=buildSoma(ctx,{figure:'cube',center:ctx.tutorialLayout?.soma||[2.15,0],compact:true});
  const e=ctx.engine;e.camera.position.set(0,1.7,4.35);e.yaw=Math.PI;e.pitch=.02;e.applyView();
  return {numbers,bodies,shapes,mental,liquid,soma,tangram};
 }
