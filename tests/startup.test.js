@@ -31,7 +31,7 @@ test('Startmenü und Admin-Login funktionieren sogar ohne sämtliche 3D-Dateien;
   checkMenus($);loginAdmin($);
   $('adminCampaign').value='2';$('adminCampaign').onchange();$('adminLevel').value='9';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);
   await waitForStart($);
-  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v093|holograms-v0101/);
+  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v093|holograms-v0102/);
   assert.equal($('campaign').options.length,3);assert.equal($('level').options.length,11);assert.ok(!$('loginSubmit').disabled);
   $('adminAccessBtn').onclick();assert.ok($('adminDialog').open&&!$('adminLevelForm').hidden);
  }finally{console.error=priorError;rmSync(dir,{recursive:true,force:true});}
@@ -62,7 +62,7 @@ test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für all
    assert.ok(!$('adminBtn').hidden);assert.equal($('world').children.length,1);assert.ok($('stations').children.length>0);const rows=$('stations').children;assert.ok(rows.some(x=>x.textContent.includes('SOMA'))&&rows.some(x=>x.textContent.includes('Tangram')));assert.ok(rows.every(x=>x.className!=='bonus'&&x.className!=='current'));assert.equal($('progress').textContent,'0 / '+rows.length+' gelöst');if(n===0)assert.match($('tutorialTaskText').textContent,/beliebige Station/);
   }
   $('adminBtn').onclick();$('adminCampaign').value='0';$('adminCampaign').onchange();$('adminLevel').value='1a';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
-  assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].exams['1a'].name);assert.equal($('stations').children.length,5);assert.equal($('world').children.length,1);
+  assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].exams['1a'].name);assert.equal($('stations').children.length,5);assert.equal($('world').children.length,2);
   $('adminBtn').onclick();$('adminCampaign').value='0';$('adminCampaign').onchange();$('adminLevel').value='0';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
   assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].levels[0].name);assert.equal($('world').children.length,1);
   $('leaveBtn').onclick();$('adminAccessBtn').onclick();$('adminLogout').onclick();$('adminAccessBtn').onclick();assert.ok(!$('adminPasswordForm').hidden);

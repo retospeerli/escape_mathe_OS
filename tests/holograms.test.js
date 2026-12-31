@@ -47,7 +47,7 @@ test('Gerade und Strahl: 3D-Clipping bis zu den Raumwänden, Strahl beginnt exak
  const [l,r]=clipLine(a,V(1,0,0),b);assert.deepEqual(l.toArray(),[-10,2,0]);assert.deepEqual(r.toArray(),[10,2,0]);
  const [s,t]=clipLine(a,V(-1,0,0),b,true);assert.deepEqual(s.toArray(),a.toArray());assert.deepEqual(t.toArray(),[-10,2,0]);
 });
-test('Glastafel: echte Raycasts/Linksklick greifen alle fünf Figuren, Q dreht, Rechtsklick und X geben sie frei',()=>{
+test('Glastafel: echte Raycasts/Linksklick greifen alle sieben Figuren, Q dreht, Rechtsklick und X geben sie frei',()=>{
  const e=makeEngine(),b=new HolographicGlassBoard(e);
  for(const item of b.items){
   b.setPage(item.id);assert.equal(b.items.filter(i=>i.hit.visible).length,1);
@@ -125,7 +125,7 @@ test('Glastafel: nur ein Inhalt und nur dessen Greiffläche; Weiter/Zurück per 
  withInput(e,click=>{
   const aim=o=>{const at=o.getWorldPosition(V());look(e,at.clone().add(V(0,0,-1.5)),at);assert.ok(e.pick()===o);};
   const ids=['curve','line','ray','segment','point','angle','coordinates','perpendicular','parallel'];
-  for(const id of ids){assert.equal(b.page.id,id);assert.equal(b.items.filter(x=>x.hit.visible).length,ids.indexOf(id)<5?1:0);aim(b.navNext);click(0);b.update(.1);}
+  for(const id of ids){assert.equal(b.page.id,id);assert.equal(b.items.filter(x=>x.hit.visible).length,ids.indexOf(id)<5||id==='perpendicular'||id==='parallel'?1:0);aim(b.navNext);click(0);b.update(.1);}
   assert.equal(b.page.id,'curve');aim(b.navPrevious);click(0);assert.equal(b.page.id,'parallel');
  });
 });
@@ -153,4 +153,18 @@ test('Elektrisches Greifgeräusch: startet erst mit Benutzeraktion, Hum und Ausb
  assert.equal(unlocks,0);assert.equal(a.voice,null);a.start();assert.equal(unlocks,1);assert.ok(a.voice);assert.equal(a.voice.sine.frequency.value,64);assert.equal(a.voice.tri.frequency.value,96);
  a.stop();assert.equal(a.voice,null);assert.equal(a.wanted,false);assert.ok(events.some(x=>x[0]==='fade'&&x[3]===.047));assert.ok(events.some(x=>x[0]==='stop'&&x[1]==='osc'));
  a.dispose();
+});
+
+test('Greifbare Relationen: nach Drehung bleiben Geraden parallel bzw. orthogonal, Markierung ist räumlich',()=>{
+ const e=makeEngine(),b=new HolographicGlassBoard(e);
+ for(const id of ['parallel','perpendicular']){
+  b.setPage(id);const item=b.items.find(i=>i.id===id);const at=b.root.localToWorld(item.home.clone());
+  withInput(e,click=>{look(e,at.clone().add(V(0,0,-1.55)),at);click(0);assert.equal(e.held,item.root);e.rotate(item.root,'R');b.update(.2);e.rotate(item.root,'Q');b.update(.2);
+   const [u,v]=item.relationBeams.map(x=>V(0,1,0).applyQuaternion(x[0].quaternion));
+   assert.ok(Math.abs(Math.abs(u.dot(v))-(id==='parallel'?1:0))<1e-6);
+   assert.ok(item.relationBeams.every(x=>x[0].scale.y>2));assert.equal(e.solids.has(item.root),false);
+   if(id==='perpendicular')assert.ok(item.root.children.some(o=>o.geometry?.type==='TubeGeometry'));
+   click(2);b.update(.4);assert.equal(item.root.visible,false);
+  });
+ }
 });

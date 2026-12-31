@@ -42,7 +42,7 @@ function grid(c,rect,range,step=.5){
 }
 export class HolographicGlassBoard {
  constructor(engine,{position=V(-5.2,2.0,4.6),yaw=Math.PI,scale=1}={}){
-  this.engine=engine;this.time=0;this.active='linear';this.function=GRAPH_FUNCTIONS.linear;this.progress=0;this.dirty=true;this.items=[];this.controls=[];this.mode='geometry';this.pageIndex=0;this.customPage=false;this.audio=new HologramAudio(engine.audio);this.bounds=engine.roomLimits().expandByScalar(.10);this.scratch={origin:V(),dir:V(),a:V(),b:V(),diff:V(),mid:V(),axis:V(0,1,0),target:V()};
+  this.engine=engine;this.time=0;this.active='linear';this.function=GRAPH_FUNCTIONS.linear;this.progress=0;this.dirty=true;this.items=[];this.controls=[];this.mode='geometry';this.pageIndex=0;this.customPage=false;this.audio=new HologramAudio(engine.audio);this.bounds=engine.roomLimits().expandByScalar(.10);this.scratch={origin:V(),dir:V(),a:V(),b:V(),diff:V(),mid:V(),axis:V(0,1,0),target:V(),relationOrigin:V(),relationDir:V(),offset:V()};
   const root=this.root=ghost(new T.Group());root.name='Holografische Glaswandtafel';root.position.copy(position);root.rotation.y=yaw;root.scale.setScalar(scale);engine.add(root,{solid:false});
   this.env=studioMap();
   const glass=decor(mesh(new T.BoxGeometry(BW,BH,.048),new T.MeshPhysicalMaterial({color:0x9ccde8,transmission:0,ior:1.52,roughness:.08,clearcoat:.9,envMap:this.env,envMapIntensity:1.15,metalness:0,transparent:true,opacity:.22,depthWrite:false,forceSinglePass:true})));root.add(glass);
@@ -55,7 +55,7 @@ export class HolographicGlassBoard {
   this.mask=document.createElement('canvas');this.mask.width=W;this.mask.height=H;this.mc=this.mask.getContext('2d');
   this.tex=new T.CanvasTexture(this.canvas);this.tex.colorSpace=T.SRGBColorSpace;this.tex.anisotropy=8;this.alpha=new T.CanvasTexture(this.mask);this.alpha.anisotropy=8;
   const ink=glow(decor(mesh(new T.PlaneGeometry(BW,BH),new T.MeshStandardMaterial({map:this.tex,emissive:0xffffff,emissiveMap:this.tex,emissiveIntensity:1.12,alphaMap:this.alpha,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.FrontSide,roughness:1}),0,0,.035)));ink.renderOrder=12;root.add(ink);
-  KINDS.forEach((kind,i)=>this.makeItem(kind,i));this.makeItem({id:'point',name:'Punkt P',color:0xffd45b},4);
+  KINDS.forEach((kind,i)=>this.makeItem(kind,i));this.makeItem({id:'point',name:'Punkt P',color:0xffd45b},4);this.makeItem({id:'perpendicular',name:'Senkrechte Geraden',color:0x27eaff},5);this.makeItem({id:'parallel',name:'Parallele Geraden',color:0x27eaff},6);
   this.navPrevious=this.control(65,905,355,85,'Glastafel · vorherige Ansicht',()=>this.setPage(this.pageIndex-1));
   this.navNext=this.control(1628,905,355,85,'Glastafel · nächste Ansicht',()=>this.setPage(this.pageIndex+1));
   this.geometryControls=this.controls.slice();this.refreshGeometryControls();this.render();
@@ -66,7 +66,7 @@ export class HolographicGlassBoard {
   this.engine.register(hit,{solid:false,interactive:true,hoverHint:hint,onClick:click});this.controls.push(hit);return hit;
  }
  makeItem(spec,i){
-  const e=this.engine,home=spec.id==='point'?this.pos(POINT_X,POINT_Y,.08):this.pos(1024,500,.08),root=ghost(new T.Group());root.name='Hologramm · '+spec.name;root.visible=false;e.add(root,{solid:false});
+  const e=this.engine,home=spec.id==='point'?this.pos(POINT_X,POINT_Y,.08):this.pos(1024,spec.id==='perpendicular'?565:spec.id==='parallel'?550:500,.08),root=ghost(new T.Group());root.name='Hologramm · '+spec.name;root.visible=false;e.add(root,{solid:false});
   const handle=glow(mesh(new T.SphereGeometry(.045,16,10),lightMat(0xc7fcff,.85)));handle.visible=spec.id==='curve';root.add(handle);
   const halo=glow(decor(mesh(new T.TorusGeometry(.095,.008,8,32),lightMat(spec.color,.75))));halo.visible=spec.id!=='point';root.add(halo);
   const proxy=decor(mesh(new T.SphereGeometry(.16,8,6),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false})));root.add(proxy);
@@ -84,10 +84,29 @@ export class HolographicGlassBoard {
    const gold=glow(decor(mesh(new T.SphereGeometry(.034,16,10),new T.MeshStandardMaterial({color:0xffd45b,emissive:0xffbd24,emissiveIntensity:2.1,roughness:1,depthWrite:false}))));
    root.add(gold);const haloPoint=glow(decor(mesh(new T.SphereGeometry(.080,12,8),lightMat(0xffcb32,.18))));root.add(haloPoint);mat.emissiveIntensity=1.1;
   }
-  const item={...spec,root,visual,core,outer,start,end,mat,home,i,returning:false,active:false,from:V(),fromQ:new T.Quaternion(),target:V()};
+  const relation=spec.id==='perpendicular'||spec.id==='parallel';let relationBeams=null;
+  if(relation){
+   start.visible=end.visible=false;
+   const secondMat=spec.id==='perpendicular'?new T.MeshStandardMaterial({color:0xffd45b,emissive:0xffcf54,emissiveIntensity:1.6,transparent:true,opacity:.95,depthWrite:false}):mat;
+   const secondCore=glow(decor(mesh(new T.CylinderGeometry(.012,.012,1,12),secondMat))),secondOuter=glow(decor(mesh(new T.CylinderGeometry(.045,.045,1,12),spec.id==='perpendicular'?lightMat(0xffd45b,.17):soft)));
+   visual.add(secondCore,secondOuter);relationBeams=[[core,outer],[secondCore,secondOuter]];
+   if(spec.id==='perpendicular'){
+    // Schweizer Winkelzeichen: Viertelkreisbogen und Punkt im rechten Winkel.
+    // Auf der lokalen XY-Ebene bleiben die Schenkel exakt orthogonal, auch bei Perspektivverkürzung.
+    const arc=Array.from({length:33},(_,j)=>V(.34*Math.cos(j*Math.PI/64),.34*Math.sin(j*Math.PI/64),0));
+    root.add(glow(decor(mesh(new T.TubeGeometry(new T.CatmullRomCurve3(arc),32,.007,7,false),lightMat(0xffda65)))));
+    root.add(glow(decor(mesh(new T.SphereGeometry(.026,12,10),lightMat(0xffe481)))));
+    root.children.at(-1).position.set(.13,.13,0);
+   }else{
+    // Markierung beider paralleler Linien am Griff (gleiche Pfeilzeichen).
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.055,.23,0,.045,.30,0,.045,.30,0,-.055,.37,0,-.055,-.37,0,.045,-.30,0,.045,-.30,0,-.055,-.23,0],3));
+    root.add(glow(decor(new T.LineSegments(g,new T.LineBasicMaterial({color:0xffdf63,toneMapped:false,depthWrite:false})))));
+   }
+  }
+  const item={...spec,root,visual,core,outer,start,end,mat,home,i,relationBeams,returning:false,active:false,from:V(),fromQ:new T.Quaternion(),target:V()};
   const carry=ghostCarry(e,root,{boundsMesh:proxy,hint:spec.name+' greifen',release:()=>this.returnItem(item)});
   item.carry=carry;this.items.push(item);
-  const isPoint=spec.id==='point';const rect=isPoint?[POINT_X-100,POINT_Y-80,200,160]:[230,235,1588,505];
+  const isPoint=spec.id==='point';const rect=isPoint?[POINT_X-100,POINT_Y-80,200,160]:relation?[320,280,1408,540]:[230,235,1588,505];
   item.hit=this.control(...rect,spec.name+' · greifen und drehen',()=>{
    if(item.active||item.returning)return;
    root.position.copy(this.root.localToWorld(home.clone()));root.quaternion.copy(this.root.quaternion);root.visible=true;root.scale.setScalar(1);visual.visible=spec.id!=='curve'&&!isPoint;item.active=true;item.beamFactor=1;this.dirty=true;
@@ -108,6 +127,20 @@ export class HolographicGlassBoard {
   }
   if(!item.active)return;item.mat.emissiveIntensity+=( (item.returning?1.1:1.85)-item.mat.emissiveIntensity)*Math.min(1,dt*10);
   if(item.id==='curve'||item.id==='point')return;
+  if(item.relationBeams){
+   const q=this.scratch,parallel=item.id==='parallel',factor=item.beamFactor??1;
+   for(let i=0;i<2;i++){
+    const o=q.relationOrigin.copy(root.position),d=q.relationDir.set(i===1&&!parallel?0:1,i===1&&!parallel?1:0,0).applyQuaternion(root.quaternion).normalize();
+    if(parallel)o.add(q.offset.set(0,i===0?.30:-.30,0).applyQuaternion(root.quaternion));
+    const ok=clipLineInto(o,d,this.bounds,false,q.a,q.b);const beams=item.relationBeams[i];
+    for(const beam of beams)beam.visible=ok;
+    if(!ok)continue;
+    q.a.lerp(root.position,1-factor);q.b.lerp(root.position,1-factor);
+    q.diff.copy(q.b).sub(q.a);const len=Math.max(.0001,q.diff.length());q.diff.normalize();q.mid.copy(q.a).add(q.b).multiplyScalar(.5);
+    for(const beam of beams){beam.position.copy(q.mid);beam.scale.set(1,len,1);beam.quaternion.setFromUnitVectors(q.axis,q.diff);}
+   }
+   return;
+  }
   const q=this.scratch,o=q.origin.copy(root.position),d=q.dir.set(1,0,0).applyQuaternion(root.quaternion).normalize(),s=item.beamFactor??1,a=q.a,b=q.b;
   if(item.id==='segment'){a.copy(o).addScaledVector(d,-.85);b.copy(o).addScaledVector(d,.85);}
   else if(!clipLineInto(o,d,this.bounds,item.id==='ray',a,b)){visual.visible=false;return;}visual.visible=true;
@@ -185,9 +218,10 @@ export class HolographicGlassBoard {
   }else if(p.type==='relation'){
    const right=p.id==='perpendicular';label(c,right?'Zwei Geraden sind senkrecht, wenn sie sich im Winkel von 90° schneiden.':'Zwei verschiedene Geraden sind parallel, wenn sie in einer Ebene liegen und sich nicht schneiden.',66,218,right?34:29,'#b7f4ff');
    const cy='#39f0ff',gold='#ffdf63';
-   if(right){const x=1024,y=565;path(c,[[420,y],[1628,y]],cy,9);path(c,[[x,305],[x,820]],gold,9);path(c,[[x+76,y],[x+76,y-76],[x,y-76]],gold,6);label(c,'g',1575,y-53,48,cy);label(c,'h',x+42,320,48,gold);label(c,'90°',x+96,y-100,46,gold);dot(c,x,y,gold,10);}
+   if(this.items.find(i=>i.id===p.id).active){label(c,'HOLOGRAMM IM RAUM',1024,540,45,'#89c6cd','center');}
+   else if(right){const x=1024,y=565;path(c,[[420,y],[1628,y]],cy,9);path(c,[[x,305],[x,820]],gold,9);path(c,Array.from({length:33},(_,i)=>[x+116*Math.cos(i*Math.PI/64),y-116*Math.sin(i*Math.PI/64)]),gold,7);dot(c,x+43,y-43,gold,11);label(c,'g',1575,y-53,48,cy);label(c,'h',x+42,320,48,gold);label(c,'90°',x+140,y-116,42,gold);}
    else{for(const y of [435,665]){path(c,[[420,y],[1628,y]],cy,9);for(const x of [980,1025])path(c,[[x-14,y-16],[x+4,y],[x-14,y+16]],gold,6);}label(c,'g',1560,382,48,cy);label(c,'h',1560,612,48,cy);}
-   label(c,right?'g ⊥ h':'g ∥ h',1024,852,54,gold,'center');
+   label(c,right?'g ⊥ h':'g ∥ h',1024,840,46,gold,'center');label(c,right?'Greifen und drehen: Der rechte Winkel bleibt 90°.':'Greifen und drehen: Die parallelen Geraden scheinen im Fluchtpunkt zusammenzulaufen.',1024,884,25,'#d2f8ff','center');
   }else{
    const range=p.type==='graph'?(this.function.range||{xmin:-5,xmax:5,ymin:-3,ymax:3}):{xmin:-5,xmax:5,ymin:-3,ymax:3};
    if(p.type==='point')label(c,'Ein Punkt bezeichnet eine genaue Position und besitzt keine Ausdehnung.',66,202,34,'#b7f4ff');

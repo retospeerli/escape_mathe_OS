@@ -1,8 +1,8 @@
 // Der Login bleibt unabhängig von der Engine, Three.js und den Hologrammen.
-import {CAMPAIGNS} from './config.js?v=0.10.1';
+import {CAMPAIGNS} from './config.js?v=0.10.2';
 import {clean,roomForLevel,accessGranted,nextUnlock,entryCode,indexToLevel,levelToIndex,parseLevelIndex} from './core/crypto.js';
-import {createTaskProgress} from './core/level-progress.js?v=0.10.1';
-import {installAdminMenu} from './core/admin-access.js?v=0.10.1';
+import {createTaskProgress} from './core/level-progress.js?v=0.10.2';
+import {installAdminMenu} from './core/admin-access.js?v=0.10.2';
 let freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,T,table,screen,box,material,text,V,
  buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,
  buildSpatial,stationInfo,instructionPanel,installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor;
@@ -12,13 +12,13 @@ function loadGameModules(){
   const load=(file,promise)=>promise.catch(error=>{throw new Error(file+' · '+(error?.message||String(error)),{cause:error});});
   dependencies=Promise.all([
    load('core/game-dependencies-v093.js',import('./core/game-dependencies-v093.js')),
-   load('levels/holograms-v0101.js',import('./levels/holograms-v0101.js'))
+   load('levels/holograms-v0102.js',import('./levels/holograms-v0102.js'))
   ]).then(([base,holo])=>{
    ({freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,THREE:T,table,screen,box,material,text,V,
     buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,buildSpatial,stationInfo,instructionPanel}=base);
    ({installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor}=holo);
    if(typeof LabEngine!=='function'||typeof installGeometryHolograms!=='function'||typeof lessonFor!=='function')
-    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.1.');
+    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.2.');
   }).catch(error=>{dependencies=null;throw error;});
  }
  return dependencies;
@@ -131,11 +131,11 @@ async function startBridge(){
  $('adminBtn').hidden=!playingAsAdmin;$('rewardBtn').hidden=true;$('home').hidden=true;$('game').hidden=false;
  $('roomMeta').textContent='ESCAPEROOM 1 · LEVEL 1a · PRÜFUNGSRAUM';$('roomTitle').textContent=level.name;
  $('world').replaceChildren();document.body.classList.add('bridge-mode');$('rotationHint').hidden=true;
- const loading=$('bridgeLoading'),bar=$('bridgeLoadProgress');loading.hidden=false;bar.value=10;$('bridgeLoadingText').textContent='Aussenmission wird vorbereitet …';
+ const loading=$('bridgeLoading'),bar=$('bridgeLoadProgress');loading.hidden=false;bar.value=10;$('bridgeLoadingText').textContent='Forschungshalle wird vorbereitet …';
  try{
-  const [{BridgeMission},{EXAM_NAMES},{installFractionCanvasAdapter}]=await Promise.all([import('./levels/bridge-exam.js'),import('./levels/bridge-exam-state.js'),import('./core/fraction-typography.js')]);
+  const [{BridgeMission},{EXAM_NAMES},{installFractionCanvasAdapter}]=await Promise.all([import('./levels/bridge-exam.js?v=0.10.2'),import('./levels/bridge-exam-state.js?v=0.10.2'),import('./core/fraction-typography.js')]);
   installFractionCanvasAdapter();bar.value=30;
-  ctx={active:true,timers:new Set(),completed:new Set(),ids:EXAM_NAMES.map((_,i)=>i),names:EXAM_NAMES,isTutorial:false};
+  ctx={active:true,timers:new Set(),completed:new Set(),ids:EXAM_NAMES.map((_,i)=>i),names:EXAM_NAMES,isTutorial:false,isExam:true};
   bridge=new BridgeMission($('world'),{
    onFeedback:toast,onDone(i){ctx.completed.add(i);update();},
    onComplete(){reward=nextUnlock(CAMPAIGNS[campaign],'1a',name);if(reward){$('rewardBtn').textContent='Code für Level '+reward.levelNumber+' sichern';$('rewardBtn').hidden=false;}},
@@ -157,7 +157,7 @@ function update(){
  $('stations').replaceChildren(...ctx.names.map((n,j)=>{
   const id=ctx.ids[j],done=ctx.completed.has(id);
   const count=!done&&ctx.isTutorial?(id==='soma'?' ('+ctx.somaCount+'/7)':id==='tangram'?' ('+ctx.tangramCount+'/7)':''):'';
-  return el('div',(done?'✓  ':'○  ')+n+count,done?'done':'');
+  return el('div',(done?'✓  ':'○  ')+n+count,done?'done':ctx.isExam&&j===ctx.completed.size?'current':'');
  }));updateTask();
 }
 function show(title,kicker){const current=activeEngine();current.dialogOpen=true;current.releaseMouse();current.syncHUD();$('modalTitle').textContent=title;$('modalKicker').textContent=kicker;body.replaceChildren();if(!modal.open)modal.showModal();}
@@ -233,7 +233,7 @@ function showReward(final=false){
  // all numerical level transitions as before, and issue the separate exam code.
  if(index===0&&CAMPAIGNS[campaign].exams?.['1a']){
   const code=entryCode(CAMPAIGNS[campaign],'1a',name);
-  body.append(el('h3','ZUSÄTZLICHE PRÜFUNG · LEVEL 1a'),el('strong',code,'code'),el('p','Mit diesem Code kannst du die Aussenmission jederzeit starten.'));
+  body.append(el('h3','ZUSÄTZLICHE PRÜFUNG · LEVEL 1a'),el('strong',code,'code'),el('p','Mit diesem Code kannst du den Prüfungsraum jederzeit starten.'));
   if(final)body.append(btn('Prüfungsraum 1a betreten',()=>{modal.close();start('1a')},'primary'));
  }
  if(final)body.append(btn('Zum Hauptmenü',()=>{modal.close();leave()},'primary'));
@@ -261,4 +261,4 @@ const adminMenu=installAdminMenu({
 $('adminAccessBtn').onclick=()=>{if(!starting)adminMenu.open(campaign,parseLevelIndex($('level').value));};
 $('adminBtn').onclick=()=>{if(!starting&&playingAsAdmin&&adminMenu.authenticated)adminMenu.open(campaign,index);};
 $('leaveBtn').onclick=()=>{if(playingAsAdmin){leave();return;}if(reward&&!won){showReward(false);return;}if(won||confirm('Zum Menü zurück? Nicht abgeschlossene Räume beginnen erneut.'))leave();};
-$('helpBtn').onclick=()=>{if(bridge){show('Steuerung · Aussenmission','PRÜFUNGSRAUM');body.append(el('p','W A S D oder Pfeiltasten: gehen. Maus: umschauen. ESC: Maus freigeben. Linksklick: Ventile, Stellräder und Tasten bedienen. Q/E: anvisiertes Stellrad vor- oder zurückdrehen. Die jeweils nächste Station öffnet den nächsten Brückenabschnitt. Gehe nach der fünften Station durch die Zielschleuse.'));return;}show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML=ctx?.isTutorial?'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Eimer per Linksklick, stellst ihn unter dem Hahn auf die blaue Fläche und füllst ihn; über einem blau leuchtenden Gefäss oder Ausguss giesst du per Rechtsklick aus. Ziel: 4 kg auf der Waage. Die Reihenfolge ist frei. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>':'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Messzylinder per Linksklick und trägst ihn selbst. Visiere ein Gefäss, den Wasserhahn oder den Ausguss an, bis der Rand blau leuchtet; Rechtsklick füllt, giesst um oder leert. Linksklick stellt den Zylinder ab. Zahnräder nach Montage mit Q/E um je einen Zahn vor- oder zurückdrehen; Spiegel direkt greifen und mit der Maus drehen. Löse alle Stationen, SOMA und Tangram in beliebiger Reihenfolge. Erst dann öffnet sich die Tür. Geh selbst hindurch.</p>';};
+$('helpBtn').onclick=()=>{if(bridge){show('Steuerung · Forschungshalle','PRÜFUNGSRAUM');body.append(el('p','W A S D oder Pfeiltasten: gehen. Maus: umschauen. ESC: Maus freigeben. Linksklick: Ventile und Apparaturen bedienen. Im Hologramm-HUD: Zahlen per Mausklick oder 0–9 eingeben; bei Brüchen Zähler/Nenner mit Tab oder Klick wählen; Backspace löscht, Enter bestätigt. ESC schliesst die Eingabe. Löse die fünf Apparaturen der Reihe nach und gehe durch das geöffnete runde Schott.'));return;}show('Steuerung','WIE IM OPTIK-LABOR');body.innerHTML=ctx?.isTutorial?'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Eimer per Linksklick, stellst ihn unter dem Hahn auf die blaue Fläche und füllst ihn; über einem blau leuchtenden Gefäss oder Ausguss giesst du per Rechtsklick aus. Ziel: 4 kg auf der Waage. Die Reihenfolge ist frei. Sind alle Stationen und Bauplatten gelöst, öffnet sich die Tür. Geh selbst hindurch.</p>':'<p><b>W A S D / Pfeiltasten:</b> Gehen und seitwärts bewegen.</p><p><b>Maus:</b> Umschauen. ESC gibt die Maus frei; Klick ins Labor erfasst sie erneut.</p><p><b>Linksklick:</b> Objekt greifen, bedienen oder einsetzen. Rechtsklick legt freie Werkstücke ab. Gegriffene Drehachsen und Schieber werden durch erneutes Klicken arretiert.</p><p><b>Q / E · R / F · T / G:</b> Gegenstände um die drei Raumachsen drehen (Tangram 45°; SOMA 90°). Leertaste und Ctrl sind zusätzliche Drehbefehle.</p><p><b>X:</b> Gehaltenes SOMA- oder Tangramteil sofort loslassen, falls es sich verklemmt. Es bleibt an Ort und Stelle und behält seine Drehung.</p><p><b>Mausrad:</b> Entfernung gehaltener Gegenstände verändern.</p><p>Erst vollständige Teilaufgaben werden akustisch bestätigt. Im Wasserwerk greifst du einen Messzylinder per Linksklick und trägst ihn selbst. Visiere ein Gefäss, den Wasserhahn oder den Ausguss an, bis der Rand blau leuchtet; Rechtsklick füllt, giesst um oder leert. Linksklick stellt den Zylinder ab. Zahnräder nach Montage mit Q/E um je einen Zahn vor- oder zurückdrehen; Spiegel direkt greifen und mit der Maus drehen. Löse alle Stationen, SOMA und Tangram in beliebiger Reihenfolge. Erst dann öffnet sich die Tür. Geh selbst hindurch.</p>';};

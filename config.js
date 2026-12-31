@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
 // Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
-export const VERSION='0.10.1';
+export const VERSION='0.10.2';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
@@ -34,5 +34,5 @@ export const CAMPAIGNS=meta.map(([name,age,focus],difficulty)=>({
 }));
 
 // Additional examination mission, without reindexing existing levels.
-export const LEVEL_1A={name:'Prüfungsraum · Aussenmission',word:'AUSSENMISSION',topic:'Bruchrechnung · 7. Schuljahr',module:'bridge-exam',available:true,exam:true,levelNumber:'1a'};
+export const LEVEL_1A={name:'Prüfungsraum · Forschungshalle',word:'AUSSENMISSION',topic:'Bruchrechnung · 7. Schuljahr',module:'bridge-exam',available:true,exam:true,levelNumber:'1a'};
 CAMPAIGNS[0].exams={'1a':LEVEL_1A};

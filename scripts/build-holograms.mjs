@@ -31,7 +31,7 @@ for(const [file,ns,keys] of modules){
  available.set(file,ns);
 }
 out+='\nexport const {HolographicGlassBoard,HologramProjector,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,hologramLayout,installGeometryHolograms}=geometry;\nexport const {LESSONS,lessonFor}=lessonMath;\n';
-const destination=fileURLToPath(new URL('holograms-v0101.js',base));
+const destination=fileURLToPath(new URL('holograms-v0102.js',base));
 if(process.argv.includes('--check')){
  if(readFileSync(destination,'utf8')!==out)throw new Error('Hologramm-Bundle ist veraltet. node scripts/build-holograms.mjs ausführen.');
 }else writeFileSync(destination,out);
