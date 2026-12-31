@@ -1,8 +1,15 @@
-# Escape the Maths · v0.9.0
+# Escape the Maths · v0.9.1
 **Autor: Reto Speerli** · 3D-Mathematik-Escape-Room für die Schweizer Oberstufe.
 
 ## Update
-Dieses Update über die bestehende Version **v0.8.9** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+Dieses Update über die bestehende Version **v0.9.0** entpacken (Dateien ersetzen, Ordner zusammenführen). Unveränderte Dateien, insbesondere Three.js, bestehende Videos, SOMA und Tangram, bleiben im Repository. GitHub Pages wie bisher ausliefern. Browser-Cache neu laden.
+
+## Hotfix 0.9.1: Startmenü / Admin
+- Anmeldebildschirm und Adminzugang werden unabhängig von den 3D-Modulen initialisiert. Die 3D-Dateien werden erst bei Levelstart geladen.
+- Die Hologramme werden als ein zusammenhängendes ES-Modul (levels/holograms-v091.js) ausgeliefert; keine Mischung unterschiedlicher Hologramm-Dateistände. Die bisherigen, modularen Quelldateien bleiben unverändert. Nach einer späteren Änderung dort den Bundle mit `node scripts/build-holograms.mjs` neu erzeugen.
+- Beim Hochladen die Unterordner `core/` und `levels/` unbedingt beibehalten; insbesondere core/game-dependencies-v091.js und levels/holograms-v091.js sind neu. Nach GitHub-Pages-Deployment Ctrl+F5. Bei einer fehlenden Datei erscheint nun ein konkreter Startfehler statt eines leeren Menüs.
+- Keine Änderung an Adminpasswort, Zugangscodes, Rätseln, Glastafel-Inhalten, Steuerung oder Physik.
+- Neuer Startketten-Test: Beide Anmeldewege, alle drei Kampagnen und 33 tatsächliche Raumaufbauten sowie die Fehlerbehandlung bei fehlenden 3D-Dateien. Browser-DOM und GPU-Renderer werden im Test simuliert; kein Live-GitHub-/WebGL-Test.
 
 ## Neu in 0.9.0
 - Glastafel und Hologramm-Projektor in allen drei Tutorials und allen 30 Mathematiklevels. Die sechs Originalkörper des Tutorials sind nach der Zuordnung für die Projektion ausleihbar.
