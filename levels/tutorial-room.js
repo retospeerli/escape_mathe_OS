@@ -1,6 +1,6 @@
 // Ein gemeinsames Gameplay-Tutorial in allen drei Escaperooms.
 import {T,V,box,material,screen,panel,text} from '../core/stations3d.js';
-import {workbench,tableScale,tableWater} from './tutorial-workbenches.js?v=0.10.5';
+import {workbench,tableScale,tableWater} from './tutorial-workbenches.js?v=0.10.6';
 import {cleanScreen,cleanPanel,shapeNameAtlas,holoPad,INK,MUTED} from '../core/cleanroom-visuals.js';
 import {fresh,rand,shuffle} from '../core/run-variation.js';
 import {buildSoma} from './soma-room.js';

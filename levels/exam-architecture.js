@@ -3,6 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {pbr,singlePassGlass} from '../core/visual-quality.js';
 import {drawMathText} from '../core/fraction-typography.js';
+import {schoolMaterial,windowView} from '../core/schoolroom-materials.js';
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const Y=V(0,1,0),TAU=Math.PI*2;
 export const lock=o=>{o.updateMatrix();o.matrixAutoUpdate=false;return o;};
@@ -30,7 +31,7 @@ export function materialSet(){
     diffuseColor.rgb*=mix(.69,1.,baseAO)*mix(.76,1.,cornerAO);`);
   };m.customProgramCacheKey=()=> 'exam-contact-v1';
  }
- return {titanium,ceramic,deck,chrome,copper,rubber,cyan:emit(0x35e4ed,1.7),white:emit(0xe5f7ff,1.6),amber:emit(0xf5ad42,.9),glass:singlePassGlass(0xaadfff)};
+ return {titanium,ceramic,deck,chrome,copper,rubber,cyan:emit(0x35e4ed,1.7),white:emit(0xfff0d9,.8),amber:emit(0xf5ad42,.9),glass:singlePassGlass(0xaadfff),schoolFloor:schoolMaterial('floor',1024,[5,17]),schoolWall:schoolMaterial('wall',1024,[8,2]),schoolCeiling:schoolMaterial('ceiling',512,[10,42]),schoolTop:schoolMaterial('work'),schoolWood:schoolMaterial('beech'),schoolEdge:schoolMaterial('dark')};
 }
 // Matching BufferGeometryUtils.mergeGeometries semantics for the installed
 // offline vendor, normal/UV/position attributes only, one material per batch.
@@ -70,69 +71,45 @@ export function roundedRect(w,h,r=.12){const s=new T.Shape(),x=-w/2,y=-h/2;s.mov
 export function bezel(w,h,d=.085,r=.12){return new T.ExtrudeGeometry(roundedRect(w,h,r),{depth:d,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.035,bevelThickness:.025,curveSegments:4});}
 function plane(w,h,repeatX=1,repeatY=1){const g=new T.PlaneGeometry(w,h);const u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*repeatX,u.getY(i)*repeatY);return g;}
 export function makeHall(scene,M,batch){
- const outer=[[-6.96,0],[-6.96,4.73],[-5.45,6.30],[5.45,6.30],[6.96,4.73],[6.96,0],[5.93,-.2],[-5.93,-.2]];
- const inner=[[-6.65,.18],[-6.65,4.55],[-5.28,5.98],[5.28,5.98],[6.65,4.55],[6.65,.18],[5.76,0],[-5.76,0]];
- const rib=(z)=>{
-  const sh=shapeOf(outer);const hole=new T.Path();[...inner].reverse().forEach(([x,y],i)=>i?hole.lineTo(x,y):hole.moveTo(x,y));hole.closePath();sh.holes.push(hole);
-  batch.add(new T.ExtrudeGeometry(sh,{depth:.24,steps:1,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1}),M.titanium,0,0,z,0,0,0,true);
- };
- batch.add(plane(13.6,52,7,26),M.deck,0,0,0,-Math.PI/2,0,0,true);
- batch.add(plane(10.65,52,5,26),M.ceramic,0,6.12,0,Math.PI/2,0,0,true);
- // Closed side envelope. The upper bevels continue uninterrupted to ceiling.
+ // Preserve the examination's original 13.6 x 52 m playable envelope
+ // and station positions. All architecture is outside gameplay colliders.
+ const box=(m,w,h,d,x,y,z,ry=0)=>batch.add(new T.BoxGeometry(w,h,d),m,x,y,z,0,ry,0);
+ batch.add(plane(13.6,52),M.schoolFloor,0,0,0,-Math.PI/2,0,0,true);
+ batch.add(plane(13.6,52),M.schoolCeiling,0,6.12,0,Math.PI/2,0,0,true);
  for(const side of [-1,1]){
-  batch.add(plane(52,4.62,26,3),M.ceramic,side*6.86,2.32,0,0,-side*Math.PI/2,0,true);
-  const a=V(side*6.86,4.62,0),b=V(side*5.33,6.12,0),d=b.clone().sub(a);
-  // plane spanned by depth and chamfer
-  const gx=new T.BufferGeometry();const ps=[a.x,a.y,-26,a.x,a.y,26,b.x,b.y,26,a.x,a.y,-26,b.x,b.y,26,b.x,b.y,-26];
-  if(side<0){for(let i=0;i<ps.length;i+=9){for(let j=0;j<3;j++){const t=ps[i+3+j];ps[i+3+j]=ps[i+6+j];ps[i+6+j]=t;}}}
-  gx.setAttribute('position',new T.Float32BufferAttribute(ps,3));gx.setAttribute('uv',new T.Float32BufferAttribute([0,0,26,0,26,2,0,0,26,2,0,2],2));gx.computeVertexNormals();batch.add(gx,M.titanium,0,0,0,0,0,0,true);
-  // Recessed individual warm ceramic cassettes, gasket, floor plinth and service conduits.
-  for(let z=-24;z<=24;z+=4){
-   batch.add(bezel(3.63,3.46,.06,.18),M.titanium,side*6.72,2.25,z,0,-side*Math.PI/2,0);
-   batch.add(bezel(3.38,3.22,.055,.16),M.ceramic,side*6.61,2.25,z,0,-side*Math.PI/2,0);
-   batch.add(bezel(3.35,.18,.03,.045),M.rubber,side*6.47,.48,z,0,-side*Math.PI/2,0);
-   // Slim illuminated seam, not a display.
-   batch.add(plane(2.92,.042),M.cyan,side*6.49,3.82,z,0,-side*Math.PI/2,0);
-  }
-  batch.pipe(M.copper,[[side*6.38,4.36,-25],[side*6.38,4.36,0],[side*6.38,4.36,25]],.075);
-  batch.pipe(M.chrome,[[side*6.38,4.11,-25],[side*6.38,4.11,0],[side*6.38,4.11,25]],.044);
-  batch.add(plane(.68,51),M.rubber,side*2.5,.013,0,-Math.PI/2);
-  for(const dx of [-.34,.34])batch.beam(M.chrome,[side*2.5+dx,.038,-25.5],[side*2.5+dx,.038,25.5],.019,8);
-  batch.add(plane(.12,51),M.cyan,side*2.94,.023,0,-Math.PI/2);
-  batch.add(plane(.055,51),M.amber,side*3.19,.025,0,-Math.PI/2);
+  batch.add(plane(52,6.12),M.schoolWall,side*6.86,3.06,0,0,-side*Math.PI/2,0,true);
+  box(M.schoolEdge,.10,.18,52,side*6.78,.09,0);
+  box(M.schoolWood,.06,.14,50,side*6.78,3.1,0);
  }
- for(let z=-24;z<=24;z+=4)rib(z);
- // Terminated service tunnel, no opening to exterior. Back entry wall is closed.
- batch.add(plane(13.8,6.25,7,3),M.titanium,0,3.1,25.9,0,Math.PI,0,true);
- batch.add(plane(13.8,6.25,7,3),M.titanium,0,3.1,-25.9,0,0,0,true);
- // Glowing recessed ceiling rails and dark grating roof strips.
- for(const x of [-3.55,3.55]){
-  batch.add(plane(.48,49),M.rubber,x,5.92,0,Math.PI/2);
-  batch.add(plane(.16,49),M.white,x,5.89,0,Math.PI/2);
+ for(const side of [-1,1])batch.add(plane(13.8,6.12),M.schoolWall,0,3.06,side*25.9,0,side===1?Math.PI:0,0,true);
+ const view=new T.MeshBasicMaterial({map:windowView(),color:0xc8d4ce,toneMapped:false});
+ const white=new T.MeshStandardMaterial({color:0xd9d5ca,roughness:.76}),fins=[];
+ for(let z=-22;z<=22;z+=6.3){
+  const x=-6.82,y=4.6,w=5.65,h=2.35;
+  batch.add(new T.PlaneGeometry(w,h),view,x,y,z,0,Math.PI/2);
+  batch.add(new T.PlaneGeometry(w-.05,h-.05),M.glass,x+.026,y,z,0,Math.PI/2);
+  for(const yy of [y-h/2,y+.16,y+h/2])box(M.schoolWood,.11,.075,w+.06,x+.08,yy,z);
+  for(let j=0;j<=3;j++)box(M.schoolWood,.12,h+.08,.08,x+.08,y,z-w/2+j*w/3);
+  box(M.schoolWood,.32,.10,w+.14,x+.14,y-h/2-.1,z);
+  for(let k=0;k<20;k++)fins.push([x+.12,.65,z+(k-9.5)*.12,.18,.62,.08]);
+  box(white,.22,.09,2.48,x+.12,.32,z);box(white,.22,.09,2.48,x+.12,.98,z);
  }
- const bolts=[],grating=[],clamps=[],louvers=[],elbows=[],markers=[];
- for(let z=-24;z<=24;z+=4){
-  for(const side of [-1,1]){
-   for(const dx of [-1.49,1.49])for(const y of [.78,3.7])bolts.push([side*6.46,y,z+dx,1,1,1,0,0,Math.PI/2]);
-   clamps.push([side*6.38,4.36,z,1,1,1,0,0,0],[side*6.38,4.11,z,1,1,1,0,0,0]);
-   elbows.push([side*6.20,4.12,z+.23,1,1,1,0,Math.PI/2,side*Math.PI/2]);
-   for(let j=0;j<12;j++)louvers.push([side*4.9,5.92,z-1.58+j*.28,1,1,1,0,0,0]);
-   for(let j=0;j<8;j++)markers.push([side*(3.22+j*.22),.028,z+1.52,1,1,1,-Math.PI/2,0,side*.55]);
-  }
+ instanced(scene,new T.BoxGeometry(1,1,1),white,fins);
+ for(let z=-22;z<=22;z+=5.8)for(const x of [-3.4,3.4]){
+  box(M.schoolWood,3.05,.06,.51,x,6.07,z);box(M.white,2.91,.025,.43,x,6.025,z);
  }
- for(let z=-25;z<25;z+=.24)for(const x of [-2.5,2.5])grating.push([x,.031,z,1,1,1,0,0,0]);
- instanced(scene,new T.CylinderGeometry(.053,.057,.028,6),M.chrome,bolts);
- instanced(scene,new T.TorusGeometry(.083,.018,6,14),M.chrome,clamps.map(a=>[...a.slice(0,6),0,0,0]));
- instanced(scene,new T.TorusGeometry(.17,.035,6,10,Math.PI/2),M.copper,elbows);
- instanced(scene,new T.CylinderGeometry(.025,.025,.64,6).rotateZ(Math.PI/2),M.chrome,grating);
- instanced(scene,new T.CylinderGeometry(.041,.041,.65,8).rotateZ(Math.PI/2),M.titanium,louvers);
- instanced(scene,new T.PlaneGeometry(.15,.38),M.amber,markers);
+ // Projection wall in the entry area. The opposite main door remains the
+ // fifth examination apparatus with its existing bolts and solution.
+ const chalk=new T.MeshStandardMaterial({color:0x384f43,roughness:.91}),paper=new T.MeshBasicMaterial({color:0xf1eee1,toneMapped:false});
+ for(const x of [-4.38,4.38]){box(M.schoolWood,3.0,2.3,.06,x,3.4,25.79);batch.add(new T.PlaneGeometry(2.88,2.18),chalk,x,3.4,25.74,0,Math.PI);}
+ box(M.chrome,5.5,3.08,.07,0,3.4,25.79);batch.add(new T.PlaneGeometry(5.35,2.94),paper,0,3.4,25.74,0,Math.PI);
+ box(M.schoolEdge,.06,1.24,.06,0,5.43,22.7);box(M.schoolWood,.57,.22,.42,0,4.75,22.7);batch.cylinder(M.chrome,.067,.039,0,4.75,22.93,.067,Math.PI/2);
 }
 export function bench(b,M,w=4.25){
  // Bevelled ceramic work surface with cylindrical pedestal legs and curved frame.
- b.add(bezel(w,1.18,.085,.23).rotateX(-Math.PI/2),M.titanium,0,1.0,0);
- b.add(bezel(w-.12,1.06,.055,.19).rotateX(-Math.PI/2),M.ceramic,0,1.10,0);
- for(const x of [-w*.36,w*.36]){b.cylinder(M.titanium,.17,.87,x,.55,-.17,.27,0,0,24,true);b.cylinder(M.chrome,.33,.07,x,.055,-.17);b.torus(M.chrome,.18,.023,x,.87,-.17,Math.PI/2);}
+ b.add(bezel(w,1.18,.085,.23).rotateX(-Math.PI/2),M.schoolWood,0,1.0,0);
+ b.add(bezel(w-.12,1.06,.055,.19).rotateX(-Math.PI/2),M.schoolTop,0,1.10,0);
+ for(const x of [-w*.36,w*.36]){b.cylinder(M.schoolWood,.17,.87,x,.55,-.17,.27,0,0,24,true);b.cylinder(M.chrome,.33,.07,x,.055,-.17);b.torus(M.chrome,.18,.023,x,.87,-.17,Math.PI/2);}
  b.pipe(M.chrome,[[-w*.41,.31,-.45],[-w*.37,.27,-.5],[0,.27,-.5],[w*.37,.27,-.5],[w*.41,.31,-.45]],.042);
 }
 export function tags(parent,items){

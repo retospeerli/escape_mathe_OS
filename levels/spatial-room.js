@@ -1,6 +1,6 @@
 import {apparatus} from '../core/spatial-station.js';
 import * as M from './spatial-machines.js';
-import {liquidStation,makeFractionSpec} from './liquid-lab.js';
+import {liquidStation,makeFractionSpec} from './liquid-lab.js?v=0.10.6';
 const TASKS={
  'Bruchmodelle':'Ordne jedem Kreismodell oder Balkenmodell die passende Bruchtafel zu.',
  'Bruchwert-Rangierbahn':'Ordne die Brüche von links nach rechts vom kleinsten bis zum grössten.',

@@ -2,7 +2,7 @@
 // Shared engine and the regular mathematics stations are deliberately untouched.
 import {T,V,box,material,table,screen,panel,text} from '../core/stations3d.js';
 import {docks,visual,label,meshCylinder,staticBody} from '../core/spatial-station-tutorial-v080.js';
-import {bucketWater} from './tutorial-water-v084.js?v=0.10.5';
+import {bucketWater} from './tutorial-water-v084.js?v=0.10.6';
 import {skinWorkbench,cleanScreen,batchStaticParts,INK,MUTED} from '../core/cleanroom-visuals.js';
 import {fresh,rand,shuffle,pick} from '../core/run-variation.js';
 

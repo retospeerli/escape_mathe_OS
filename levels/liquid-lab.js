@@ -1,5 +1,6 @@
 import {T,V,box,material,visual,label,staticBody,pedestal,meshCylinder,ring,palette} from '../core/spatial-station.js';
 import {curvedFaucet,startWaterSound,glassPrint} from '../core/water-fixtures.js';
+import {borosilicateMaterial,glassShell,markSurface,waterAppearance,streamMaterial,splashPoints,caustic} from '../core/water-visuals.js';
 import {rand,pick,gcd,shuffle} from '../core/run-variation.js';
 // Einheitliches, massstäbliches Modell: alle Längen 3:1, 1 Weltmeter
 // entspricht 1/3 m am realen Gefäss. Innen-Ø real exakt 80 mm.
@@ -8,9 +9,9 @@ export const ML_PER_HEIGHT=Math.PI*(INNER_RADIUS/MODEL_SCALE)**2*1e6/MODEL_SCALE
 export const heightForML=ml=>ml/ML_PER_HEIGHT;
 export const volumeForHeight=h=>h*ML_PER_HEIGHT;
 export const transferAmount=(source,capacity,target)=>Math.max(0,Math.min(source,capacity-target));
-const glass=new T.MeshPhysicalMaterial({color:0xb8e2ea,transparent:true,opacity:.24,roughness:.13,metalness:.03,side:T.DoubleSide,depthWrite:false});
+const glass=borosilicateMaterial();
 const waterColors=[0x20a4df,0xeaaa38,0x42c88e,0xcc72ec,0xe86d70,0x49c8c4];
-function waterMat(color){return new T.MeshStandardMaterial({color,transparent:true,opacity:.77,roughness:.17,metalness:.09,depthWrite:false});}
+
 export const WHOLE_ML=1200;
 const fractionOf=(ml,whole=WHOLE_ML)=>{const k=gcd(ml,whole);return (ml/k)+'/'+(whole/k);};
 const fractionText=f=>f.join('/');
@@ -72,32 +73,32 @@ function fluidGeometry(){
  for(let f=0;f<2;f++)for(let j=0;j<RINGS;j++)for(let k=0;k<N;k++){const a=at(f,j,k),b=at(f,j+1,k),c=at(f,j+1,k+1),d=at(f,j,k+1);if(f)indices.push(a,b,c,a,c,d);else indices.push(a,c,b,a,d,c);}
  for(let k=0;k<N;k++){const a=at(0,RINGS,k),b=at(1,RINGS,k),c=at(1,RINGS,k+1),d=at(0,RINGS,k+1);indices.push(a,b,c,a,c,d);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(verts,3));geo.setIndex(indices);
- geo.userData={N,RINGS};return geo;
+ markSurface(geo,N,RINGS);geo.userData={N,RINGS};return geo;
 }
 function deformFluid(geo,h,angle,lower,upper,t,agitation,top){
  const {N,RINGS}=geo.userData,verts=geo.attributes.position.array,R=INNER_RADIUS-.001,cs=Math.max(.08,Math.cos(angle)),sn=Math.sin(angle);
- for(let f=0;f<2;f++)for(let j=0;j<=RINGS;j++)for(let k=0;k<N;k++){const th=k/N*2*Math.PI,r=j/RINGS*R,x=r*Math.cos(th),z=r*Math.sin(th),p=(f?upper:lower),wave=f&&top?agitation*.0022*Math.sin(r*75-t*13)*Math.sin(Math.PI*j/RINGS):0,y=Math.max(0,Math.min(h,(p-sn*x)/cs+wave));verts.set([x,y,z],(f*(RINGS+1)*N+j*N+k)*3);}
+ for(let f=0;f<2;f++)for(let j=0;j<=RINGS;j++)for(let k=0;k<N;k++){const th=k/N*2*Math.PI,r=j/RINGS*R,x=r*Math.cos(th),z=r*Math.sin(th),p=(f?upper:lower),wave=f&&top?agitation*.0022*Math.sin(r*75-t*13)*Math.sin(Math.PI*j/RINGS):0,y=Math.max(0,Math.min(h,(p-sn*x)/cs+wave));const i=(f*(RINGS+1)*N+j*N+k)*3;verts[i]=x;verts[i+1]=y;verts[i+2]=z;}
  geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
 }
 function vessel(g,{capacity,initial=0,x,y=.85,z=.18,goal=null,caption='',color=0},e){
  const h=heightForML(capacity),group=new T.Group();group.position.set(x,y,z);g.add(group);
- const shell=new T.Mesh(new T.CylinderGeometry(INNER_RADIUS+.007,INNER_RADIUS+.007,h,64,1,true),glass.clone());shell.position.y=h/2;group.add(shell);
- const foot=meshCylinder(INNER_RADIUS+.035,.032,material(0x6795a0));foot.position.y=-.016;group.add(foot);
- const rim=new T.Mesh(new T.TorusGeometry(INNER_RADIUS+.005,.007,12,64),material(0xc3dfe5));rim.rotation.x=-Math.PI/2;rim.position.y=h;group.add(rim);
+ const shell=new T.Mesh(new T.CylinderGeometry(INNER_RADIUS+.007,INNER_RADIUS+.007,h,64,1,true),new T.MeshBasicMaterial({visible:false,side:T.DoubleSide}));shell.position.y=h/2;group.add(shell,glassShell(INNER_RADIUS,h,glass,.009));
+ const foot=meshCylinder(INNER_RADIUS+.035,.032,glass);foot.position.y=-.016;foot.renderOrder=4;group.add(foot);
+ const rim=new T.Mesh(new T.TorusGeometry(INNER_RADIUS+.005,.007,12,64),glass);rim.renderOrder=4;rim.rotation.x=-Math.PI/2;rim.position.y=h;group.add(rim);
  const facing=new T.Group();group.add(facing);
  const badge={mesh:fractionPrint(caption,h)};facing.add(badge.mesh);
- const faceViewer=()=>{const eye=e.camera.getWorldPosition(V()),local=group.worldToLocal(eye.clone());facing.rotation.y=Math.atan2(local.x,local.z);facing.updateWorldMatrix(true,true);};
- const layers=[],rippleGroup=new T.Group();group.add(visual(rippleGroup));
+ const viewer=V(),faceViewer=()=>{const eye=e.camera.getWorldPosition(viewer),local=group.worldToLocal(eye);facing.rotation.y=Math.atan2(local.x,local.z);facing.updateWorldMatrix(true,true);};
+ const layers=[],reflection=caustic(g,INNER_RADIUS,y-.032),rippleGroup=new T.Group();group.add(visual(rippleGroup));
  for(let i=0;i<3;i++){const m=new T.Mesh(new T.RingGeometry(.03,.035,48),new T.MeshBasicMaterial({color:0xe1f8ff,side:T.DoubleSide,transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;rippleGroup.add(m);}
  const halo=ring(INNER_RADIUS+.025,0x46bfff);halo.rotation.x=-Math.PI/2;halo.position.y=h+.018;halo.visible=false;halo.renderOrder=8;group.add(halo);
  const footHalo=ring(INNER_RADIUS+.045,0x46bfff);footHalo.rotation.x=-Math.PI/2;footHalo.position.y=-.025;footHalo.visible=false;group.add(footHalo);
  const state={group,h,capacity,goal,halo,footHalo,home:group.position.clone(),tilt:0,layers,volume:initial,color,initial,caption,facing,badge,faceViewer,receipts:[]};
  state.liquid=initial?[{ml:initial,color}]:[];
- function meshFor(i,color){if(!layers[i]){const m=new T.Mesh(fluidGeometry(),waterMat(waterColors[color%waterColors.length]));m.material.side=T.DoubleSide;m.userData.noCollider=true;m.userData.ignoreRay=true;m.renderOrder=1;group.add(m);layers[i]=m;}else layers[i].material.color.setHex(waterColors[color%waterColors.length]);return layers[i];}
+ function meshFor(i,color){if(!layers[i]){const fx=waterAppearance(waterColors[color%waterColors.length],INNER_RADIUS,h),m=new T.Mesh(fluidGeometry(),fx.material);m.waterFx=fx;m.userData.noCollider=true;m.userData.ignoreRay=true;m.renderOrder=1;group.add(m);layers[i]=m;}else{layers[i].material.color.setHex(waterColors[color%waterColors.length]);layers[i].material.emissive.copy(layers[i].material.color);}return layers[i];}
  state.sync=(t=0,agitation=0)=>{
   let bottom=0,angle=state.tilt;state.liquid=state.liquid.filter(p=>p.ml>1e-7);state.volume=state.liquid.reduce((n,l)=>n+l.ml,0);
-  state.liquid.forEach((l,i)=>{const m=meshFor(i,l.color),lower=levelPlane(bottom,h,angle);bottom+=l.ml;const upper=levelPlane(bottom,h,angle);m.visible=true;const key=[angle,lower,upper,agitation?t:0].join(',');if(m.userData.fluidKey!==key){deformFluid(m.geometry,h,angle,lower,upper,t,agitation,i===state.liquid.length-1);m.userData.fluidKey=key;}});
-  bottom=heightForML(bottom);
+  state.liquid.forEach((l,i)=>{const m=meshFor(i,l.color),lower=levelPlane(bottom,h,angle);bottom+=l.ml;const upper=levelPlane(bottom,h,angle);m.visible=true;m.waterFx.update(t,agitation,i===state.liquid.length-1);const key=[angle,lower,upper,agitation?t:0].join(',');if(m.userData.fluidKey!==key){deformFluid(m.geometry,h,angle,lower,upper,t,agitation,i===state.liquid.length-1);m.userData.fluidKey=key;}});
+  reflection.update(group,state.volume/state.capacity,t);bottom=heightForML(bottom);
   layers.slice(state.liquid.length).forEach(m=>m.visible=false);
   rippleGroup.position.y=bottom+.001;
   rippleGroup.children.forEach((m,i)=>{let phase=(t*2.8+i/3)%1,sc=.5+phase*2.6;m.scale.setScalar(sc);m.material.opacity=state.volume>0?agitation*.6*(1-phase):0;});
@@ -112,15 +113,16 @@ function makeStream(g){
  const N=26,K=9,verts=new Float32Array((N+1)*K*3),idx=[];
  for(let i=0;i<N;i++)for(let k=0;k<K;k++){let a=i*K+k,b=i*K+(k+1)%K,c=a+K,d=b+K;idx.push(a,b,c,b,d,c);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(verts,3));geo.setIndex(idx);
- const m=visual(new T.Mesh(geo,waterMat(waterColors[0])));m.frustumCulled=false;m.visible=false;g.add(m);
- const drops=Array.from({length:15},()=>{const d=visual(new T.Mesh(new T.SphereGeometry(.009,8,6),waterMat(waterColors[0])));g.add(d);d.visible=false;return d;});
+ const fx=streamMaterial(waterColors[0]),m=visual(new T.Mesh(geo,fx.material));m.frustumCulled=false;m.visible=false;g.add(m);
+ const drops=splashPoints(g),delta=V(),p=V(),axis=V(),other=V(),tangent=V(),tmp=V(),from=V(),to=V();let now=0;
+ function curve(u,out){return out.copy(from).lerp(to,u).set(out.x+Math.sin(Math.PI*u)*.06*Math.sign(delta.x||1)+Math.sin(13*u-17*now)*.009*Math.sin(Math.PI*u),out.y+.15*u*(1-u),out.z+Math.sin(8*u+10*now)*.012*Math.sin(Math.PI*u));}
  function show(start,end,t,strength,color){
-  m.visible=true;m.material.color.setHex(waterColors[color%waterColors.length]);const delta=end.clone().sub(start),curve=u=>start.clone().lerp(end,u).add(V(Math.sin(Math.PI*u)*.06*Math.sign(delta.x||1)+Math.sin(13*u-17*t)*.009*Math.sin(Math.PI*u),.15*u*(1-u),Math.sin(8*u+10*t)*.012*Math.sin(Math.PI*u)));
-  for(let i=0;i<=N;i++){const u=i/N,p=curve(u),tangent=curve(Math.min(1,u+.002)).sub(curve(Math.max(0,u-.002))).normalize();const axis=V(0,0,1).cross(tangent).normalize(),other=tangent.clone().cross(axis).normalize();const r=(.013+.008*strength)*(1-.40*u)*(1+.19*Math.sin(22*u-15*t));for(let k=0;k<K;k++){const th=k*2*Math.PI/K,pt=p.clone().addScaledVector(axis,r*Math.cos(th)).addScaledVector(other,r*Math.sin(th));verts.set(pt.toArray(),(i*K+k)*3);}}
+  now=t;from.copy(start);to.copy(end);delta.copy(end).sub(start);fx.uniforms.uTime.value=t;m.visible=true;m.material.color.setHex(waterColors[color%waterColors.length]);
+  for(let i=0;i<=N;i++){const u=i/N;curve(u,p);curve(Math.min(1,u+.002),tangent).sub(curve(Math.max(0,u-.002),tmp)).normalize();axis.set(0,0,1).cross(tangent).normalize();other.copy(tangent).cross(axis).normalize();const r=(.013+.008*strength)*(1-.40*u)*(1+.19*Math.sin(22*u-15*t));for(let k=0;k<K;k++){const th=k*2*Math.PI/K,co=r*Math.cos(th),si=r*Math.sin(th),j=(i*K+k)*3;verts[j]=p.x+axis.x*co+other.x*si;verts[j+1]=p.y+axis.y*co+other.y*si;verts[j+2]=p.z+axis.z*co+other.z*si;}}
   geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
-  drops.forEach((d,i)=>{const u=(t*2.8+i/15)%1;d.visible=true;d.position.copy(curve(u)).add(V(Math.sin(i*5.1+t*8)*u*.025,-u*u*.025,Math.cos(i*2.2-t*5)*u*.025));d.material.color.setHex(waterColors[color%waterColors.length]);d.scale.setScalar(.6+.5*Math.sin(i*6.2+t*5)**2);});
+  drops.show(curve,to,t,waterColors[color%waterColors.length]);
  }
- return {show,hide(){m.visible=false;drops.forEach(d=>d.visible=false);},mesh:m,drops};
+ return {show,hide(){m.visible=false;drops.hide();},mesh:m,drops:[drops.node]};
 }
 function plumbing(a,x,kind,y=.85,z=.25,height=.59){
  const {g,e}=a,grp=new T.Group();grp.position.set(x,y,z);g.add(grp);

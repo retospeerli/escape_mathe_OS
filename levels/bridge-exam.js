@@ -6,7 +6,8 @@ import {configureRenderer,makeEnvironment} from '../core/visual-quality.js';
 import {LabAudio} from '../core/lab-engine.js';
 import {coneMaterial,coneSparks,hologramMaterial} from './hologram-visuals.js?v=0.10.2';
 import {ExamHUD} from './exam-hud.js?v=0.10.2';
-import {V,lock,emit,materialSet,Batch,part,instanced,makeHall,bench,tags,wheel,mergeGeometries} from './exam-architecture.js?v=0.10.2';
+import {schoolEnvironment} from '../core/schoolroom-materials.js';
+import {V,lock,emit,materialSet,Batch,part,instanced,makeHall,bench,tags,wheel,mergeGeometries} from './exam-architecture.js?v=0.10.6';
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),TAU=Math.PI*2;
 const $=id=>document.getElementById(id);
 export const EXAM_LAYOUT=[[-4.72,16,Math.PI/2],[4.72,8,-Math.PI/2],[-4.72,0,Math.PI/2],[4.72,-8,-Math.PI/2],[0,-21.45,0]];
@@ -24,14 +25,14 @@ function cellMaterial(){
 export class BridgeMission{
  constructor(container,{onDone=()=>{},onComplete=()=>{},onWin=()=>{},onFeedback=()=>{}}={}){
   this.container=container;this.onDone=onDone;this.onComplete=onComplete;this.onWin=onWin;this.feedback=onFeedback;this.state=new BridgeExamState();this.audio=new LabAudio();this.keys=new Set();this.stations=[];this.obstacles=[];this.dialogOpen=false;this.inputOpen=false;this.disposed=false;this.running=false;this.won=false;this.frameNo=0;
-  this.scene=new T.Scene();this.scene.background=new T.Color(0x101c24);this.camera=new T.PerspectiveCamera(64,1,.06,85);this.camera.position.set(0,1.72,22.3);this.camera.rotation.order='YXZ';this.yaw=0;this.pitch=-.025;
+  this.scene=new T.Scene();this.scene.background=new T.Color(0xe3d9c8);this.camera=new T.PerspectiveCamera(64,1,.06,85);this.camera.position.set(0,1.72,22.3);this.camera.rotation.order='YXZ';this.yaw=0;this.pitch=-.025;
   this.ray=new T.Raycaster();this.ray.far=4.4;this.ndc=new T.Vector2();this.hits=[];this.lastTime=0;this.shadowOrigin=V(0,0,999);this.dummy=new T.Object3D();this.shadowOffset=V(-3.6,5.65,3.3);this.shadowDepth=this.shadowOffset.clone().normalize();this.shadowX=V(0,1,0).cross(this.shadowDepth).normalize();this.shadowY=V().crossVectors(this.shadowDepth,this.shadowX);this.shadowFocus=V();
-  this.renderer=new T.WebGLRenderer({antialias:true,alpha:false});configureRenderer(this.renderer,false);this.renderer.shadowMap.autoUpdate=false;
+  this.renderer=new T.WebGLRenderer({antialias:true,alpha:false});configureRenderer(this.renderer,false);this.renderer.toneMappingExposure=.98;this.renderer.shadowMap.autoUpdate=false;
   this.canvas=this.renderer.domElement;this.canvas.tabIndex=0;Object.assign(this.canvas.style,{position:'absolute',inset:'0',zIndex:'1'});container.appendChild(this.canvas);
-  this.env=makeEnvironment(this.renderer,false);if(this.env)this.scene.environment=this.env.texture;
+  this.env=schoolEnvironment(this.renderer);if(this.env)this.scene.environment=this.env.texture;
   this.M=materialSet();this.materials=new Set(Object.values(this.M));this.sharedMaps=new Set();for(const m of this.materials)for(const v of Object.values(m))if(v?.isTexture)this.sharedMaps.add(v);
-  this.scene.add(new T.HemisphereLight(0xb6e6ff,0x4d4e4b,1.78));
-  this.sun=new T.DirectionalLight(0xfff2de,2.85);this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);const cam=this.sun.shadow.camera;cam.left=-12;cam.right=12;cam.top=12;cam.bottom=-12;cam.near=.2;cam.far=34;this.sun.shadow.normalBias=.025;this.sun.shadow.bias=-.00012;this.scene.add(this.sun,this.sun.target);this.updateSun(true);
+  this.scene.add(new T.HemisphereLight(0xfff4e2,0xc5a780,1.12));
+  this.sun=new T.DirectionalLight(0xfff7eb,1.65);this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);const cam=this.sun.shadow.camera;cam.left=-12;cam.right=12;cam.top=12;cam.bottom=-12;cam.near=.2;cam.far=34;this.sun.shadow.normalBias=.025;this.sun.shadow.bias=-.00012;this.scene.add(this.sun,this.sun.target);this.updateSun(true);
   this.batches=new Batch(this.scene);makeHall(this.scene,this.M,this.batches);
   this.stationPressure();this.stationCoolant();this.stationEnergy();this.stationBalance();this.stationDoor();
   this.staticMeshes=this.batches.finish();
@@ -64,12 +65,12 @@ export class BridgeMission{
    // warm-white integrated lighting and painted floor boundary.
    const M=this.M;
    for(const dx of [-2.25,2.25]){
-    b.beam(M.titanium,[dx,.10,-1.42],[dx,3.66,-1.42],.11,8);
-    b.beam(M.titanium,[dx,3.66,-1.42],[dx*.83,4.27,-1.06],.11,8);
+    b.beam(M.schoolWood,[dx,.10,-1.42],[dx,3.66,-1.42],.11,8);
+    b.beam(M.schoolWood,[dx,3.66,-1.42],[dx*.83,4.27,-1.06],.11,8);
     b.beam(M.chrome,[dx,.12,-1.31],[dx,3.56,-1.31],.029);
     b.add(new T.PlaneGeometry(.055,2.1),M.cyan,dx,.029,-.39,-Math.PI/2);
    }
-   b.beam(M.titanium,[-1.87,4.27,-1.06],[1.87,4.27,-1.06],.115,8);
+   b.beam(M.schoolWood,[-1.87,4.27,-1.06],[1.87,4.27,-1.06],.115,8);
    b.add(new T.PlaneGeometry(3.60,.074),M.white,0,4.12,-.96,Math.PI/2);
    b.add(new T.PlaneGeometry(4.55,.040),M.cyan,0,.028,.67,-Math.PI/2);
   }

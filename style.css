@@ -98,3 +98,17 @@ body.cleanroom-mode #tutorialTask:not([hidden])~#toast{left:calc(50% + var(--rai
 body.cleanroom-mode .walkbar{left:var(--rail);right:0;bottom:0;height:42px;transform:none;justify-content:center;align-items:center;gap:12px;border:0;border-radius:0;color:#294b5b;background:#edf5f8;font-size:11px;white-space:normal}
 @media(max-width:900px){body.cleanroom-mode #game{--rail:148px;--top:128px;--bottom:0px}body.cleanroom-mode #tutorialTask{height:68px}body.cleanroom-mode #stationList{padding:8px}body.cleanroom-mode #stations>div{font-size:12px}body.cleanroom-mode #captureHint,body.cleanroom-mode #rotationHint{bottom:10px}}
 @media(max-width:600px){body.cleanroom-mode #game{--rail:104px;--top:151px;--bottom:0px}body.cleanroom-mode #tutorialTask{height:91px;padding:6px}body.cleanroom-mode #stationList{padding:6px}body.cleanroom-mode #stations>div{font-size:10px;line-height:1.1}body.cleanroom-mode .hud{padding:5px}.cleanroom-mode .hud button{font-size:10px;padding:4px}}
+
+/* Warm classroom palette; dimensions, input routing and HUD placement stay intact. */
+body.schoolroom-mode #game{background:#ded4c4}
+body.schoolroom-mode .hud,body.cleanroom-mode .hud{background:#f1ebdf;color:#383c37;border-color:#c3b39a}
+body.schoolroom-mode .hud small,body.cleanroom-mode .hud small{color:#6c684f}
+body.schoolroom-mode .hud button,body.cleanroom-mode .hud button{color:#3b473e;background:#e5dfd0;border-color:#c1b69e}
+body.schoolroom-mode #stationList,body.cleanroom-mode #stationList{background:#eee7d8e8;color:#494d40;border-color:#c2b29a}
+body.schoolroom-mode #stationList h3,body.cleanroom-mode #stationList h3{color:#6a6654}
+body.schoolroom-mode #stations>div,body.cleanroom-mode #stations>div{color:#3e473b}
+body.schoolroom-mode #stations>div.done,body.cleanroom-mode #stations>div.done{color:#176f48}
+body.cleanroom-mode #tutorialTask{background:#f3ede0;color:#393e34;border-color:#c2b29a}
+body.cleanroom-mode #tutorialTask strong{color:#465d4b}
+body.cleanroom-mode .walkbar{background:#eae1d2;color:#41463c}
+body.cleanroom-mode #world{background:#b58958}

@@ -3,7 +3,8 @@
 import {T,V,box,panel,text} from '../core/stations3d.js';
 import {curvedFaucet,startWaterSound} from '../core/water-fixtures.js';
 import {cleanMaterials,visualOnly,cleanPanel,batchStaticParts,INK} from '../core/cleanroom-visuals.js';
-import {borosilicateShell,litrePrint,basinDetails,waterTags} from './cleanroom-water.js';
+import {borosilicateShell,basinDetails,waterTags} from './cleanroom-water.js';
+import {borosilicateMaterial,etchedCapacity,markSurface,waterAppearance,streamMaterial,splashPoints,caustic} from '../core/water-visuals.js';
 import {visual,label} from '../core/spatial-station-tutorial-v080.js';
 const BLUE=0x36bfff, TOP=.8, R=.29, SCALE3=27, GOAL=4000;
 export const pourAmount=(source,capacity,volume)=>Math.max(0,Math.min(source,capacity-volume));
@@ -11,7 +12,7 @@ const height=(ml,r)=>ml*1e-6*SCALE3/(Math.PI*r*r);
 const metal=new T.MeshStandardMaterial({color:0xd8e4eb,metalness:.9,roughness:.20});
 const dark=new T.MeshStandardMaterial({color:0x617886,metalness:.62,roughness:.28});
 const brass=new T.MeshStandardMaterial({color:0xd3e0e7,metalness:.85,roughness:.24});
-const water=new T.MeshPhysicalMaterial({color:0x17b7d9,emissive:0x087eab,emissiveIntensity:.22,transparent:true,opacity:.72,roughness:.075,metalness:.03,clearcoat:.8,side:T.DoubleSide,forceSinglePass:true,depthWrite:false});
+const glass=borosilicateMaterial();
 const smooth=t=>{t=Math.max(0,Math.min(t,1));return t*t*(3-2*t);};
 function cylinder(r,h,mat,x,y,z){const m=new T.Mesh(new T.CylinderGeometry(r,r,h,64),mat);m.position.set(x,y,z);return m;}
 function glow(r){const m=visual(new T.Mesh(new T.RingGeometry(r,r+.035,64),new T.MeshBasicMaterial({color:BLUE,side:T.DoubleSide,transparent:true,opacity:.95,depthWrite:false,toneMapped:false})));m.rotation.x=-Math.PI/2;m.visible=false;m.renderOrder=8;return m;}
@@ -24,9 +25,10 @@ function waterSurface(r,h){
  for(let f=0;f<2;f++)for(let j=0;j<K;j++)for(let i=0;i<N;i++){const a=at(f,j,i),b=at(f,j+1,i),c=at(f,j+1,i+1),d=at(f,j,i+1);if(f)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c);}
  for(let i=0;i<N;i++){const a=at(0,K,i),b=at(1,K,i),c=at(1,K,i+1),d=at(0,K,i+1);idx.push(a,b,c,a,c,d);}
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(verts,3));geometry.setIndex(idx);
- const m=visual(new T.Mesh(geometry,water));m.renderOrder=2;m.frustumCulled=false;
+ markSurface(geometry,N,K);const fx=waterAppearance(0x00a9dc,r,h+.014,.014);
+ const m=visual(new T.Mesh(geometry,fx.material));m.renderOrder=2;m.frustumCulled=false;
  function update(fraction,theta,time,agitation){
-  m.visible=fraction>1e-8;if(!m.visible)return;
+  fx.update(time,agitation);m.visible=fraction>1e-8;if(!m.visible)return;
   const sn=Math.sin(theta),cs=Math.max(.1,Math.cos(theta));const rr=r-.003;
   let k=h*fraction;
   if(Math.abs(theta)>.0001&&fraction<.999999){
@@ -38,7 +40,7 @@ function waterSurface(r,h){
    const angle=i/N*2*Math.PI,rad=rr*j/K,x=rad*Math.cos(angle),z=rad*Math.sin(angle);
    const wave=f&&agitation?Math.sin(time*15+rad*40)*.003*agitation*(1-j/K):0;
    const y=f?(fraction>=.999999?h:Math.max(0,Math.min(h,(k-sn*z)/cs+wave))):0;
-   verts.set([x,y+.014,z],3*at(f,j,i));
+   const i0=3*at(f,j,i);verts[i0]=x;verts[i0+1]=y+.014;verts[i0+2]=z;
   }
   geometry.attributes.position.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
  }
@@ -47,7 +49,7 @@ function waterSurface(r,h){
 function vessel(g,e,capacity,r,home,caption,portable){
  const group=new T.Group();group.name=caption||'Wiegebehälter';group.position.copy(home);g.add(group);
  const h=height(capacity,r),H=h+.014;
- const coating=cleanMaterials().glass;
+ const coating=glass;
  // Preserve the original cylinder and its ray/collision geometry, rendering
  // the separate borosilicate skin instead. Material visibility does not
  // change the engine's physicalMesh/aimTarget tests.
@@ -58,20 +60,23 @@ function vessel(g,e,capacity,r,home,caption,portable){
  const top=rim(r+.012,coating);top.position.y=H;group.add(top);bottom.renderOrder=top.renderOrder=4;batchStaticParts(group,group.children.filter(o=>o.material===coating));
  const foot=rim(r+.012,dark);foot.position.y=.018;group.add(foot);
  if(portable){
-  // Folded, rubber-gripped carrying handle leaves the opening clear.
+  // Preserve the old non-physical bounding envelope used by carry assist.
+  // Only a bounding box exists: no handle triangles, material or ray hits.
   const curve=new T.CatmullRomCurve3([V(-r-.025,H*.80,0),V(-r-.045,H*.34,.12),V(0,H*.18,r+.045),V(r+.045,H*.34,.12),V(r+.025,H*.80,0)]);
-  group.add(visual(new T.Mesh(new T.TubeGeometry(curve,36,.018,10,false),metal)));
+  const former=new T.TubeGeometry(curve,36,.018,10,false);former.computeBoundingBox();
+  const bounds=new T.BufferGeometry();bounds.boundingBox=former.boundingBox.clone();former.dispose();
+  const helper=visual(new T.Mesh(bounds,new T.MeshBasicMaterial({visible:false})));helper.visible=false;group.add(helper);
  }
  const sign=new T.Group();group.add(sign);
- if(caption)sign.add(litrePrint(r,H,capacity,caption));
+ if(caption)sign.add(etchedCapacity(caption,r,H));
  const surface=waterSurface(r,h);group.add(surface.mesh);
  const halo=glow(r+.025);halo.position.y=H+.022;group.add(halo);
  const footHalo=portable?glow(r+.025):null;
  if(footHalo){footHalo.position.y=.008;group.add(footHalo);}
  const obj={group,capacity,r,h:H,volume:0,halo,footHalo,surface,portable,home:home.clone()};
- const viewer=V();
+ const viewer=V(),reflection=caustic(g,r,portable?TOP:TOP+.192);
  obj.sync=(time=0,agitation=0)=>{
-  group.updateWorldMatrix(true,true);const p=group.worldToLocal(e.camera.getWorldPosition(viewer));sign.rotation.y=Math.atan2(p.x,p.z);surface.update(obj.volume/capacity,-group.rotation.x,time,agitation);
+  group.updateWorldMatrix(true,true);const p=group.worldToLocal(e.camera.getWorldPosition(viewer));sign.rotation.y=Math.atan2(p.x,p.z);surface.update(obj.volume/capacity,-group.rotation.x,time,agitation);reflection.update(group,obj.volume/capacity,time);
  };
  if(portable){g.updateWorldMatrix(true,true);e.levelRoot.attach(group);}
  obj.sync();return obj;
@@ -80,19 +85,18 @@ function stream(g){
  const N=24,K=8,verts=new Float32Array((N+1)*K*3),idx=[];
  for(let j=0;j<N;j++)for(let i=0;i<K;i++){let a=j*K+i,b=j*K+(i+1)%K,c=a+K,d=b+K;idx.push(a,c,b,b,c,d);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(verts,3));geo.setIndex(idx);
- const m=visual(new T.Mesh(geo,water));m.visible=false;m.frustumCulled=false;g.add(m);
- const drops=visualOnly(new T.InstancedMesh(new T.SphereGeometry(.015,8,6),water,12));drops.visible=false;drops.frustumCulled=false;g.add(drops);
- const d=new T.Object3D(),a=V(),b=V(),p=V(),t=V(),l=V(),from=V(),to=V();
+ const fx=streamMaterial(0x00a9dc),m=visual(new T.Mesh(geo,fx.material));m.visible=false;m.frustumCulled=false;g.add(m);
+ const drops=splashPoints(g),a=V(),b=V(),p=V(),t=V(),l=V(),from=V(),to=V();
  function f(u,time,out){return out.set(
  from.x+(to.x-from.x)*u+Math.sin(Math.PI*u)*.026*Math.sin(12*u-10*time),
  from.y+(to.y-from.y)*u+.14*u*(1-u),
  from.z+(to.z-from.z)*u+.014*Math.sin(8*u-14*time)*Math.sin(Math.PI*u));}
- return {mesh:m,hide(){m.visible=false;drops.visible=false;},show(start,end,time){
-  from.copy(start);to.copy(end);m.visible=true;drops.visible=true;
+ return {mesh:m,hide(){m.visible=false;drops.hide();},show(start,end,time){
+  from.copy(start);to.copy(end);m.visible=true;fx.uniforms.uTime.value=time;
   for(let j=0;j<=N;j++){const u=j/N;f(u,time,p);f(Math.min(1,u+.003),time,t).sub(f(Math.max(0,u-.003),time,l)).normalize();a.set(1,0,0).cross(t).normalize();b.copy(t).cross(a).normalize();const r=(.025-.013*u)*(1+.16*Math.sin(time*18-u*19));
    for(let i=0;i<K;i++){const th=i/K*2*Math.PI,co=r*Math.cos(th),si=r*Math.sin(th),k=(j*K+i)*3;verts[k]=p.x+a.x*co+b.x*si;verts[k+1]=p.y+a.y*co+b.y*si;verts[k+2]=p.z+a.z*co+b.z*si;}}
   geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
-  for(let i=0;i<12;i++){const u=(time*2.8+i/12)%1;f(u,time,d.position);d.position.x+=.025*u*Math.sin(i*5.7);d.position.y-=.025*u;d.position.z+=.024*u*Math.cos(i*3.7);d.updateMatrix();drops.setMatrixAt(i,d.matrix);}drops.instanceMatrix.needsUpdate=true;
+  drops.show((u,out)=>f(u,time,out),to,time,0x48c5ef);
  }};
 
 }
@@ -111,7 +115,7 @@ export function bucketWater(a){
  basinDetails(g,drain.p);waterTags(g,tap,drain);
  const vessels=[vessel(g,e,3000,R,V(.05,TOP+.002,.47),'3 l',true),vessel(g,e,5000,R,V(.76,TOP+.002,.47),'5 l',true)];
  // The ungraduated collection tank deliberately holds MORE than 4 litres.
- // Its weight is shown only on the tared scale; the two portable vessels have litre graduations.
+ // Its weight is shown only on the tared scale; portable vessels show capacity only.
  const scaleGroup=new T.Group();scaleGroup.position.set(1.65,TOP+.002,-.10);g.add(scaleGroup);
  scaleGroup.add(box(.92,.155,.91,dark,0,.0775,0),box(.81,.035,.79,metal,0,.173,0));
  for(const x of [-.36,.36])for(const z of [-.35,.35])scaleGroup.add(visual(cylinder(.06,.028,steelMat(),x,.014,z)));

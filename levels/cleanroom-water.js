@@ -23,31 +23,6 @@ export function borosilicateShell(r,H,coating){
  geo.computeVertexNormals();geo.computeBoundingBox();
  const shell=visualOnly(new T.Mesh(geo,coating));shell.renderOrder=4;return shell;
 }
-export function litreGraduations(capacity,H){return Array.from({length:capacity/200+1},(_,j)=>({ml:j*200,height:.014+(H-.014)*j*200/capacity,major:j%5===0}));}
-export function litrePrint(r,H,capacity,caption){
- const c=document.createElement('canvas');c.width=2048;c.height=Math.round(c.width*H/(2.5*(r+.019)));const p=c.getContext('2d'),W=c.width,Y=c.height;
- p.clearRect(0,0,W,Y);
- const litres=capacity/1000,axis=.79*W,fs=Math.min(W*.045,Y/litres*.45);
- p.font='bold '+Math.round(fs)+'px Arial, sans-serif';p.textAlign='right';p.textBaseline='middle';
- // Markings sit at the exact animated fill heights; 0.2-l subdivisions.
- for(const mark of litreGraduations(capacity,H).slice(0,-1)){
-  const {ml,major}=mark,y=(1-mark.height/H)*Y;
-  p.fillStyle=major?'#164c61':'#376a79';const length=W*(major?.109:.054);
-  p.fillRect(axis-length,y-(major?3:2),length,major?6:4);
-  if(major&&ml>0){p.fillStyle='#123d50';p.fillText(String(ml/1000),axis-W*.128,y);}
- }
- p.fillStyle='#164c61';p.fillRect(axis-W*.109,5,W*.109,6);
- p.fillStyle='#123d50';p.textBaseline='top';p.fillText(String(litres),axis-W*.128,8);
- // Capacity badge on the same glass arc, clearly separated from the ruler.
- p.save();p.translate(W*.265,Y*.54);
- const bw=W*.31,bh=Math.min(Y*.26,W*.13);
- p.fillStyle='#e7faff';p.strokeStyle='#07889c';p.lineWidth=7;p.beginPath();
- if(p.roundRect)p.roundRect(-bw/2,-bh/2,bw,bh,bh*.18);else p.rect(-bw/2,-bh/2,bw,bh);
- p.fill();p.stroke();p.fillStyle='#075269';p.textAlign='center';p.textBaseline='middle';p.font='bold '+Math.round(bh*.64)+'px Arial, sans-serif';p.fillText(caption,0,0,bw*.86);p.restore();
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
- const mesh=visualOnly(new T.Mesh(new T.CylinderGeometry(r+.019,r+.019,H,64,1,true,-1.25,2.5),new T.MeshBasicMaterial({map:tex,transparent:true,side:T.FrontSide,depthWrite:false,toneMapped:false,forceSinglePass:true})));
- mesh.position.y=H/2;mesh.renderOrder=6;mesh.name='Kalibrierte Liter-Skala '+caption;mesh.userData.litres=litres;return mesh;
-}
 export function basinDetails(g,p){
  const M=cleanMaterials(),root=new T.Group();root.userData.noCollider=true;root.userData.ignoreRay=true;g.add(root);
  const b=new Batch(root);

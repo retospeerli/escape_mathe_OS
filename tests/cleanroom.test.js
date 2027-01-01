@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {LabEngine,THREE as T} from '../core/lab-engine.js';
 import {V} from '../core/stations3d.js';
 import {applyCleanroom,cleanMaps} from '../core/cleanroom-visuals.js';
-import {litreGraduations} from '../levels/cleanroom-water.js';
+import {etchedCapacity,borosilicateMaterial} from '../core/water-visuals.js';
 import {buildTutorial,tutorialSteps} from '../levels/tutorial-room.js';
 import {TUTORIAL_LAYOUT,installGeometryHolograms} from '../levels/geometry-holograms.js';
 import {createTaskProgress} from '../core/level-progress.js';
@@ -18,13 +18,14 @@ test('Reinraum: Wasser- und Waagenablauf, Zuordnen, Tutorial-Aufbau entsprechen 
   assert.ok(begin>=0&&end>begin);assert.equal(createHash('sha256').update(s.slice(begin,end)).digest('hex'),hash,file+' '+a);
  }
 });
-test('Messskalen: je Liter exakt fünf Teilintervalle, korrekte Füllhöhen',()=>{
- for(const cap of [3000,5000]){
-  const H=.014+cap*1e-6*27/(Math.PI*.29*.29),ticks=litreGraduations(cap,H);
-  assert.equal(ticks.length,cap/200+1);assert.equal(ticks[0].height,.014);assert.equal(ticks.at(-1).height,H);
-  assert.deepEqual(ticks.filter(t=>t.major).map(t=>t.ml),Array.from({length:cap/1000+1},(_,i)=>1000*i));
-  for(const t of ticks)assert.ok(Math.abs(t.height-(.014+27*t.ml*1e-6/(Math.PI*.29*.29)))<1e-12);
+test('Grifflose Gefässe: nur Fassungsgravur, vorgegebene Single-Pass-Glaseigenschaften',()=>{
+ setupDom(readFileSync(new URL('index.html',root),'utf8'));
+ for(const cap of [3,5]){
+  const H=.014+cap*1000*1e-6*27/(Math.PI*.29*.29),m=etchedCapacity(cap+' l',.29,H);
+  assert.equal(m.userData.caption,cap+' l');assert.ok(m.material.map&&m.material.normalMap&&m.material.roughnessMap);
+  assert.equal(m.userData.noCollider,true);assert.equal(m.castShadow,false);
  }
+ const g=borosilicateMaterial();assert.equal(g.transmission,0);assert.equal(g.opacity,.22);assert.equal(g.roughness,.06);assert.equal(g.clearcoat,.95);
 });
 function engine(){
  setupDom(readFileSync(new URL('index.html',root),'utf8'));
@@ -33,7 +34,7 @@ function engine(){
  e.scene.add(e.levelRoot);e.buildRoom();e.setRoomHalf(14);e.setMainTableVisible(false);return e;
 }
 const boxes=bs=>bs.map(b=>[...b.min.toArray(),...b.max.toArray()]);
-test('Reinraum: sieben Holo-Pads, tatsächliche flache Figuren, gleiche Kollisionskörper, nur zwei Lichter, alte Raumhaut wird wiederhergestellt',()=>{
+test('Schulzimmer: sieben Holo-Pads, tatsächliche flache Figuren, gleiche Kollisionskörper, nur zwei Lichter, alte Raumhaut wird wiederhergestellt',()=>{
  const e=engine(),ctx={engine:e,updates:[],feedback(){},tutorialLayout:TUTORIAL_LAYOUT,isTutorial:true,active:true,...createTaskProgress(tutorialSteps.map(t=>t.id))};
  const b=buildTutorial(ctx),h=installGeometryHolograms(ctx,{module:'tutorial',tutorialBodies:b.bodies,tutorialShapes:b.shapes});
  const prior=e.roomShell.map(m=>[m,m.material,m.castShadow]),objects=[...e.objects],solids=[...e.solids],furniture=boxes(e.furniture),parts=boxes(e.furnitureParts);

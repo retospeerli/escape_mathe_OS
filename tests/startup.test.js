@@ -31,7 +31,7 @@ test('Startmenü und Admin-Login funktionieren sogar ohne sämtliche 3D-Dateien;
   checkMenus($);loginAdmin($);
   $('adminCampaign').value='2';$('adminCampaign').onchange();$('adminLevel').value='9';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);
   await waitForStart($);
-  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v0105|holograms-v0104/);
+  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v0106|holograms-v0104/);
   assert.equal($('campaign').options.length,3);assert.equal($('level').options.length,11);assert.ok(!$('loginSubmit').disabled);
   $('adminAccessBtn').onclick();assert.ok($('adminDialog').open&&!$('adminLevelForm').hidden);
  }finally{console.error=priorError;rmSync(dir,{recursive:true,force:true});}
