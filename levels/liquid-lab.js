@@ -1,4 +1,5 @@
 import {T,V,box,material,visual,label,staticBody,pedestal,meshCylinder,ring,palette} from '../core/spatial-station.js';
+import {curvedFaucet,startWaterSound,glassPrint} from '../core/water-fixtures.js';
 import {rand,pick,gcd,shuffle} from '../core/run-variation.js';
 // Einheitliches, massstäbliches Modell: alle Längen 3:1, 1 Weltmeter
 // entspricht 1/3 m am realen Gefäss. Innen-Ø real exakt 80 mm.
@@ -42,7 +43,7 @@ export function makeFractionSpec(kind,d=0){
   instruction='Fülle den markierten Viertelzylinder am Wasserhahn bis zum Rand.';
  }else if(kind==='tank'){
   list=[{f:[1,1],initial:0,goal:v1+v2,color:0},...entries(shuffle([f1,f2,f1,...shuffle(pool).slice(0,6)]),true)];
-  instruction='Fülle den Ganzzylinder mit '+(v1+v2)+' ml Wasser aus den verfügbaren Bruchzylindern.';
+  instruction='Fülle den Ganzzylinder mit '+fractionOf(v1+v2)+' des Ganzen aus den verfügbaren Bruchzylindern.';
  }else{
   // The original classic jug problem retains its two usable rim volumes.
   const [A,B,target]=pick([[3,5,4],[5,7,6],[3,7,5]]);
@@ -51,19 +52,8 @@ export function makeFractionSpec(kind,d=0){
  }
  return {mode:kind,whole:WHOLE_ML,capacities:list.map(v=>volumeOf(v.f)),initial:list.map(v=>v.initial),goals:list.map(v=>v.goal??null),fractions:list.map(v=>v.f),colors:list.map(v=>v.color),instruction,required,subtraction};
 }
-function scaleMesh(cap,h,goal){
- const c=document.createElement('canvas');c.width=768;c.height=2048;const p=c.getContext('2d');p.clearRect(0,0,c.width,c.height);
- const step=cap<=200?50:cap<=500?100:cap<=1000?200:300,x=25;p.textAlign='left';p.textBaseline='middle';
- p.strokeStyle='#132f40';p.lineWidth=8;
- for(let v=0;v<=cap;v+=step){const y=1998-1945*v/cap;p.fillStyle='#e5f9ff';p.fillRect(x,y,75,8);p.font='bold 92px sans-serif';p.strokeText(String(v),x+95,y);p.fillText(String(v),x+95,y);}
- if(cap%step){p.fillRect(x,53,75,8);p.strokeText(String(cap),x+95,53);p.fillText(String(cap),x+95,53);}
- p.font='bold 90px sans-serif';p.strokeText('ml',540,115);p.fillText('ml',540,115);
- if(goal!=null){const y=1998-1945*goal/cap;p.fillStyle='#aaff88';p.fillRect(0,y-9,768,18);}
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
- // The graduated arc faces the observer and has exact zero and rim heights.
- const geo=new T.CylinderGeometry(INNER_RADIUS+.011,INNER_RADIUS+.011,h*2048/1945,40,1,true,-.90,1.80);
- const m=new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false}));m.position.y=h/2+(1998-1945-(2048-1998))/1945*h/2;m.renderOrder=3;return visual(m);
-}
+// Transparent print follows the glass curvature. The capacity is shown ONCE.
+function fractionPrint(caption,h){const m=glassPrint(caption,INNER_RADIUS+.010,h);m.userData.fraction=caption;return m;}
 // Compute the horizontal free surface of a tilted cylindrical vessel. The
 // local plane is n·p = k; bisection integrates the circular cross-section.
 // Each coloured layer is bounded by its own volume plane, never blended.
@@ -94,19 +84,18 @@ function vessel(g,{capacity,initial=0,x,y=.85,z=.18,goal=null,caption='',color=0
  const shell=new T.Mesh(new T.CylinderGeometry(INNER_RADIUS+.007,INNER_RADIUS+.007,h,64,1,true),glass.clone());shell.position.y=h/2;group.add(shell);
  const foot=meshCylinder(INNER_RADIUS+.035,.032,material(0x6795a0));foot.position.y=-.016;group.add(foot);
  const rim=new T.Mesh(new T.TorusGeometry(INNER_RADIUS+.005,.007,12,64),material(0xc3dfe5));rim.rotation.x=-Math.PI/2;rim.position.y=h;group.add(rim);
- const facing=new T.Group();group.add(facing);facing.add(scaleMesh(capacity,h,goal));
- const badge=label(facing,caption,0,Math.max(.095,Math.min(h*.44,.15)),INNER_RADIUS+.018,.275,.115,'#193f50','#ffffff');badge.mesh.renderOrder=5;badge.mesh.userData.ignoreRay=false;
- const footCaption=label(facing,capacity+' ml',0,.022,INNER_RADIUS+.045,.245,.063,'#375e6d','#e6f6fb');footCaption.mesh.renderOrder=5;footCaption.mesh.userData.ignoreRay=false;
- const faceViewer=()=>{const eye=e.camera.getWorldPosition(V()),local=group.worldToLocal(eye.clone());facing.rotation.y=Math.atan2(local.x,local.z);facing.updateWorldMatrix(true,true);badge.mesh.lookAt(eye);footCaption.mesh.lookAt(eye);};
-
+ const facing=new T.Group();group.add(facing);
+ const badge={mesh:fractionPrint(caption,h)};facing.add(badge.mesh);
+ const faceViewer=()=>{const eye=e.camera.getWorldPosition(V()),local=group.worldToLocal(eye.clone());facing.rotation.y=Math.atan2(local.x,local.z);facing.updateWorldMatrix(true,true);};
  const layers=[],rippleGroup=new T.Group();group.add(visual(rippleGroup));
  for(let i=0;i<3;i++){const m=new T.Mesh(new T.RingGeometry(.03,.035,48),new T.MeshBasicMaterial({color:0xe1f8ff,side:T.DoubleSide,transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;rippleGroup.add(m);}
- const halo=ring(INNER_RADIUS+.045);halo.rotation.x=-Math.PI/2;halo.position.y=-.03;halo.visible=false;group.add(halo);
- const state={group,h,capacity,goal,halo,home:group.position.clone(),layers,volume:initial,color,initial,caption,facing,badge,faceViewer,receipts:[]};
+ const halo=ring(INNER_RADIUS+.025,0x46bfff);halo.rotation.x=-Math.PI/2;halo.position.y=h+.018;halo.visible=false;halo.renderOrder=8;group.add(halo);
+ const footHalo=ring(INNER_RADIUS+.045,0x46bfff);footHalo.rotation.x=-Math.PI/2;footHalo.position.y=-.025;footHalo.visible=false;group.add(footHalo);
+ const state={group,h,capacity,goal,halo,footHalo,home:group.position.clone(),tilt:0,layers,volume:initial,color,initial,caption,facing,badge,faceViewer,receipts:[]};
  state.liquid=initial?[{ml:initial,color}]:[];
  function meshFor(i,color){if(!layers[i]){const m=new T.Mesh(fluidGeometry(),waterMat(waterColors[color%waterColors.length]));m.material.side=T.DoubleSide;m.userData.noCollider=true;m.userData.ignoreRay=true;m.renderOrder=1;group.add(m);layers[i]=m;}else layers[i].material.color.setHex(waterColors[color%waterColors.length]);return layers[i];}
  state.sync=(t=0,agitation=0)=>{
-  let bottom=0,angle=group.rotation.z;state.liquid=state.liquid.filter(p=>p.ml>1e-7);state.volume=state.liquid.reduce((n,l)=>n+l.ml,0);
+  let bottom=0,angle=state.tilt;state.liquid=state.liquid.filter(p=>p.ml>1e-7);state.volume=state.liquid.reduce((n,l)=>n+l.ml,0);
   state.liquid.forEach((l,i)=>{const m=meshFor(i,l.color),lower=levelPlane(bottom,h,angle);bottom+=l.ml;const upper=levelPlane(bottom,h,angle);m.visible=true;const key=[angle,lower,upper,agitation?t:0].join(',');if(m.userData.fluidKey!==key){deformFluid(m.geometry,h,angle,lower,upper,t,agitation,i===state.liquid.length-1);m.userData.fluidKey=key;}});
   bottom=heightForML(bottom);
   layers.slice(state.liquid.length).forEach(m=>m.visible=false);
@@ -115,7 +104,7 @@ function vessel(g,{capacity,initial=0,x,y=.85,z=.18,goal=null,caption='',color=0
  };
  state.take=amount=>{let need=amount,out=[];while(need>1e-8&&state.liquid.length){const l=state.liquid.at(-1),n=Math.min(need,l.ml);l.ml-=n;need-=n;out.push({ml:n,color:l.color});if(l.ml<1e-7)state.liquid.pop();}return out;};
  state.put=parts=>{for(const l of parts){if(state.liquid.at(-1)?.color===l.color)state.liquid.at(-1).ml+=l.ml;else state.liquid.push({...l});}};
- state.sync();state.faceViewer();return state;
+ state.sync();state.faceViewer();g.updateWorldMatrix(true,true);e.levelRoot.attach(group);state.upright=group.quaternion.clone();return state;
 }
 // Dynamic tube with animated cross-section, curved centre line, and droplets.
 // No CylinderGeometry for the stream; the mesh is deformed on every frame.
@@ -137,14 +126,15 @@ function plumbing(a,x,kind,y=.85,z=.25,height=.59){
  const {g,e}=a,grp=new T.Group();grp.position.set(x,y,z);g.add(grp);
  const metal=material(0x91aab6),black=material(0x263e48);
  if(kind==='tap'){
-  const p=meshCylinder(.028,height,metal);p.position.set(0,height/2,-.19);grp.add(p,box(.055,.06,.24,metal,0,height,-.075),box(.055,.12,.057,metal,0,height-.05,.038));
+  const base=V(0,0,.038),outlet=V(0,height,.038);
+  curvedFaucet(grp,base,outlet,{reach:.29,radius:.024});
  }else{
   const basin=meshCylinder(.21,.035,metal);basin.position.y=.017;grp.add(basin);
   const inner=meshCylinder(.157,.02,black);inner.position.y=.038;grp.add(inner);
   for(let i=0;i<6;i++)grp.add(box(.26,.009,.009,metal,0,.052,(i-2.5)*.042));
  }
- const halo=ring(.184,0x46bfff);halo.rotation.x=-Math.PI/2;halo.position.y=kind==='tap'?.025:.055;halo.position.z=kind==='tap'?.038:0;halo.visible=false;grp.add(halo);
- return {group:grp,kind,halo,point:V(x,kind==='tap'?y+height-.11:y+.06,z+(kind==='tap'?.038:0))};
+ const halo=ring(.184,0x46bfff);halo.rotation.x=-Math.PI/2;halo.position.y=kind==='tap'?.025:.055;halo.position.z=kind==='tap'?.038:0;halo.visible=false;halo.renderOrder=8;grp.add(halo);
+ return {group:grp,kind,halo,r:.20,p:V(x,kind==='tap'?y+.025:y+.06,z+(kind==='tap'?.038:0)),point:V(x,kind==='tap'?y+height:y+.06,z+(kind==='tap'?.038:0))};
 }
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function liquidStation(a,options={}){
@@ -153,51 +143,135 @@ export function liquidStation(a,options={}){
  const cap=spec.capacities,whole=spec.whole||1000,many=cap.length>4;
  if(spec.instruction)a.instruct(spec.instruction);
  pedestal(a,3.55,.82,many?1.46:1.05);
- label(g,'1 Ganzes = '+whole+' ml · Innen-Ø 80 mm (Modell 3:1)',0,.66,many?.88:.67,3.22,.16);
+
  // Two accessible rows; raised rear row is visible over the front row.
  const places=[];
  if(many){
   const front=Math.ceil(cap.length/2),rear=cap.length-front;
   for(let i=0;i<front;i++)places.push([(i-(front-1)/2)*.404,.852,.60]);
-  for(let i=0;i<rear;i++)places.push([(i-(rear-1)/2)*.404,1.47,-.04]);
-  staticBody(a,box(2.65,.618,.44,material(0x536e7b),0,1.129,-.04));
+  for(let i=0;i<rear;i++)places.push([(i-(rear-1)/2)*.404,1.72,-.04]);
+  staticBody(a,box(2.65,.868,.44,material(0x536e7b),0,1.254,-.04));
  }else{
   const spacing=cap.length===3?.59:cap.length===4?.59:.72;
   for(let i=0;i<cap.length;i++)places.push([(i-(cap.length-1)/2)*spacing,.852,.20]);
  }
  const vessels=cap.map((capacity,i)=>{const [x,y,z]=places[i];return vessel(g,{capacity,initial:spec.initial[i],goal:spec.goals[i],caption:spec.fractions?fractionText(spec.fractions[i]):fractionOf(capacity,whole),color:spec.colors?.[i]??i,x,y,z},e);});
  const tap=plumbing(a,many?-1.58:-1.36,'tap',.852,many?.60:.18,Math.max(...vessels.map(v=>v.h))+.25),drain=plumbing(a,many?1.58:1.36,'drain',.852,many?.60:.18);
- const stream=makeStream(g);let selected=null,flow=null,time=0;
- const entryFor=obj=>vessels.find(v=>v.group===obj)||[tap,drain].find(v=>v.group===obj);
- function activate(target){
-  if(!a.allowed()||flow)return false;
-  if(vessels.includes(target)){
-   if(!selected){selected=target;return true;}if(selected===target){selected=null;return true;}
-   return begin(selected,target,'pour');
+ const stream=makeStream(g);let flow=null,time=0;
+ const world=p=>g.localToWorld(p.clone()),local=p=>g.worldToLocal(p.clone()),pos=v=>local(v.group.getWorldPosition(V()));
+ const targets=src=>[tap,drain,...vessels.filter(v=>v!==src)];
+ const heldVessel=()=>vessels.find(v=>v.group===e.held)||null;
+ const top=t=>t===tap||t===drain?t.p.clone():pos(t).add(V(0,t.h,0));
+ function rayIntent(src){
+  e.setRay();const r=e.ray.ray,origin=local(r.origin),ray=new T.Ray(origin,local(r.origin.clone().add(r.direction)).sub(origin).normalize());
+  let result=null,score=Infinity;
+  for(const t of targets(src)){
+   const pad=t===tap||t===drain,q=top(t),radius=pad?.215:INNER_RADIUS+.025;
+   const b=new T.Box3(V(q.x-radius,pad?q.y-.035:q.y-t.h-.025,q.z-radius),V(q.x+radius,pad?q.y+.10:q.y+.035,q.z+radius));
+   let hit=ray.intersectBox(b,V()),distance=hit?hit.distanceTo(origin):Infinity;
+   // An aim at the visible spout is also a request to fill.
+   if(t===tap){hit=ray.intersectBox(new T.Box3(t.point.clone().sub(V(.075,.075,.075)),t.point.clone().add(V(.075,.10,.075))),V());if(hit)distance=Math.min(distance,hit.distanceTo(origin));}
+   if(distance<score&&distance<=e.interactionReach){result=t;score=distance;}
   }
-  if(selected&&target===tap)return begin(selected,tap,'fill');
-  if(selected&&target===drain)return begin(selected,drain,'empty');
-  return false;
+  return result;
+ }
+ function nearby(src){
+  const p=pos(src);let result=null,score=Infinity;
+  for(const t of targets(src)){
+   const q=top(t),d=Math.hypot(q.x-p.x,q.z-p.z),dy=p.y-q.y;
+   const ready=t===tap?dy>=-.09&&p.y+src.h<tap.point.y+.08:dy>=-.03&&dy<.85;
+   if(ready&&d<(t===tap||t===drain?.24:.20)&&d<score&&world(q).distanceTo(e.camera.position)<=e.interactionReach+.25){score=d;result=t;}
+  }
+  return result;
+ }
+ function intent(src){return rayIntent(src)||nearby(src);}
+ function carryTarget(src,eng){
+  // The object is controlled by the camera ray and wheel, not by a menu
+  // or an automatically selected destination.
+  const q=local(eng.ray.ray.at(eng.carryDistance,V())).sub(V(0,src.h*.5,0));
+  if(Math.abs(q.x)<1.94&&q.z>-.68&&q.z<(many?.99:.83)){
+   q.y=Math.max(q.y,.96);
+   if(many&&Math.abs(q.x)<1.5&&q.z<.33)q.y=Math.max(q.y,1.83);
+  }else q.y=Math.max(.05,q.y);
+  const offset=eng.bounds(src.group).getCenter(V()).sub(src.group.getWorldPosition(V()));
+  return world(q).add(offset);
+ }
+ function poseFor(plan,u){
+  const theta=plan.angle*smooth(u),lip=V(plan.sign*(INNER_RADIUS+.005),plan.src.h,0).applyAxisAngle(V(0,0,1),theta);
+  const p=plan.base.clone();p.x-=lip.x*smooth(u);
+  return {p:world(p),q:plan.src.upright.clone().multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),theta)),theta};
+ }
+ function pose(plan,u){
+  const v=poseFor(plan,u);if(!e.tryPose(plan.src.group,v.p,v.q))return false;plan.src.tilt=v.theta;return true;
+ }
+ function planRoute(src,dst,kind){
+  const obj=src.group,home=pos(src),original=obj.position.clone(),q0=obj.quaternion.clone();
+  const dest=top(dst),fill=kind==='fill';
+  const test={src,dst,kind,home,angle:0,sign:0};
+  let candidates=[];
+  if(fill)candidates=[{base:V(tap.point.x,.852,tap.point.z),sign:0,angle:0},{base:V(tap.point.x,.91,tap.point.z),sign:0,angle:0}];
+  else for(const y of [dest.y+.25,Math.max(dest.y+.32,1.90),Math.max(dest.y+.35,2.25),Math.max(dest.y+.45,2.82),3.15])for(const sign of [1,-1])candidates.push({base:V(dest.x,y,dest.z),sign,angle:-sign*1.24});
+  for(const candidate of candidates){
+   Object.assign(test,candidate);
+   let ok=true;
+   for(let i=0;i<=12;i++){const r=poseFor(test,i/12);if(!e.tryPose(obj,r.p,r.q)){ok=false;break;}}
+   obj.position.copy(original);obj.quaternion.copy(q0);obj.updateWorldMatrix(true,true);
+   if(!ok)continue;
+   const base=candidate.base,high=Math.max(base.y,home.y,...vessels.filter(v=>v!==src).map(v=>pos(v).y+v.h+.21),tap.point.y+.26);
+   const front=[...new Set([many?1.04:.88,1.14,.88,.70,1.32])];
+   const routes=fill?[
+    [V(home.x,base.y,home.z),base],
+    ...front.flatMap(z=>[
+     [V(home.x,high,home.z),V(home.x,high,z),V(base.x,high,z),V(base.x,base.y,z),base],
+     [V(home.x,home.y,z),V(home.x,high,z),V(base.x,high,z),V(base.x,base.y,z),base]
+    ])
+   ]:[
+    [V(home.x,base.y,home.z),base],
+    [V(home.x,high,home.z),V(base.x,high,home.z),V(base.x,high,base.z),base],
+    ...front.map(z=>[V(home.x,home.y,z),V(home.x,high,z),V(base.x,high,z),V(base.x,high,base.z),base])
+   ];
+   for(const path of routes){
+    // Axis-aligned small animation steps match the swept collision test.
+    let prev=home.clone(),points=[];
+    for(const waypoint of path)for(const axis of ['y','x','z'])if(Math.abs(prev[axis]-waypoint[axis])>1e-8){prev=prev.clone();prev[axis]=waypoint[axis];points.push(world(prev));}
+    if(!points.length)points.push(world(base));
+    if(e.snapPath(obj,points,false))return {...test,path:points,returnPath:[world(home),...points.slice(0,-1)].reverse()};
+   }
+  }
+  return null;
  }
  function begin(src,dst,kind){
-  if(flow||!vessels.includes(src)||kind==='pour'&&(!vessels.includes(dst)||src===dst))return false;
+  if(flow||!a.allowed()||!vessels.includes(src)||kind==='pour'&&(!vessels.includes(dst)||src===dst))return false;
   const amount=kind==='fill'?src.capacity-src.volume:kind==='empty'?src.volume:transferAmount(src.volume,dst.capacity,dst.volume);
-  if(amount<=1e-7)return false;
-  const home=src.home.clone(),sign=kind==='fill'?0:Math.sign(dst.group.position.x-home.x)||1,angle=kind==='fill'?0:-sign*1.24;
-  const lip=V(sign*(INNER_RADIUS+.005),src.h,0).applyAxisAngle(V(0,0,1),angle);
-  let final,end;
-  if(kind==='fill'){// directly under the faucet, keeping glass upright
-   end=tap.point.clone();final=end.clone().sub(V(0,src.h+.08,0));
-
-  }else{
-   const clearY=Math.max(...vessels.map(v=>v.home.y+v.h))+.44;
-   end=kind==='pour'?dst.home.clone().add(V(0,dst.h+.16,0)):drain.point.clone().add(V(0,.20,0));end.y=Math.max(end.y,clearY);
-   final=end.clone().sub(lip);
+  if(amount<=1e-7){ctx.feedback?.(kind==='fill'?'Der Zylinder ist bereits voll.':src.volume<=1e-7?'Der Zylinder ist leer.':'Das Zielgefäss ist voll.');return false;}
+  const plan=planRoute(src,dst,kind);
+  if(!plan){ctx.feedback?.('Der Weg ist versperrt. Hebe den Zylinder etwas höher oder gehe einen Schritt zurück.');return false;}
+  flow={...plan,amount,moved:0,t:0,stage:'approach',waypoint:0,duration:Math.max(.70,amount/630),wasHeld:e.held===src.group,sound:null};
+  e.audio.play('release');return true;
+ }
+ function advance(f,path,dt){
+  while(f.waypoint<path.length){
+   const p=f.src.group.getWorldPosition(V()),delta=path[f.waypoint].clone().sub(p),d=delta.length();
+   if(d<1e-6){f.waypoint++;continue;}
+   const step=delta.multiplyScalar(Math.min(1,dt*3.0/d));
+   if(!e.snapDelta(f.src.group,step,true))return -1;
+   if(step.length()+1e-6>=d)f.waypoint++;return 0;
   }
-  // Curved path with clearance in front of the standing glass row.
-  const liftY=Math.max(home.y+.48,final.y+.43,...vessels.map(v=>v.home.y+v.h+.34));const travelZ=many?1.20:Math.max(home.z,final.z)+.56;const lifted=V(home.x,liftY,home.z),highFront=V(home.x,liftY,travelZ),before=V(final.x,kind==='fill'?final.y:liftY,kind==='fill'?travelZ:final.z);
-  flow={src,dst,kind,amount,moved:0,t:0,home,final,lifted,highFront,before,angle,lip,end,phase:'lift',duration:Math.max(.70,amount/470),sign,originalTapY:tap.group.position.y};
-  selected=src;e.audio.play('rotate');return true;
+  return 1;
+ }
+ function finishFlow(f,interrupted=false){
+  stream.hide();f.sound?.stop();flow=null;
+  if(interrupted){
+   const obj=f.src.group;
+   if(e.tryPose(obj,obj.getWorldPosition(V()),f.src.upright))f.src.tilt=0;
+   else for(const h of [.16,.24,.35,.48]){
+    if(e.snapDelta(obj,V(0,h,0),true)&&e.tryPose(obj,obj.getWorldPosition(V()),f.src.upright)){f.src.tilt=0;break;}
+   }
+   ctx.feedback?.('Der Weg ist blockiert. Du kannst den Zylinder erneut aufnehmen.');
+  }
+  if(isSolved())a.finish();
+  if(f.wasHeld&&!e.held&&!a.solved&&e.withinReach(f.src.group))e.grab(f.src.group);
+  e.audio.play('drop');
  }
  function isSolved(){
   if(!spec.goals.some(x=>x!=null)||!spec.goals.every((goal,i)=>goal==null||Math.abs(vessels[i].volume-goal)<.001))return false;
@@ -206,44 +280,51 @@ export function liquidStation(a,options={}){
   return true;
  }
  function update(dt){
-  time+=dt;const hit=typeof e.aimTarget==='function'&&e.rideTargets?e.aimTarget():null,hover=hit&&hit.distance<=e.interactionReach?entryFor(hit.object):null;
-  vessels.forEach(v=>{v.halo.visible=v===hover||v===selected||flow?.dst===v;v.faceViewer();});
-  tap.halo.visible=hover===tap||flow?.dst===tap;drain.halo.visible=hover===drain||flow?.dst===drain;
+  time+=dt;const held=heldVessel(),target=held&&!flow?intent(held):null;
+  vessels.forEach(v=>{v.halo.visible=v===target||flow?.dst===v;v.footHalo.visible=v===held||flow?.src===v;v.faceViewer();});
+  tap.halo.visible=target===tap||flow?.dst===tap;drain.halo.visible=target===drain||flow?.dst===drain;
   if(!flow){vessels.forEach(v=>v.sync(time,0));if(isSolved())a.finish();return;}
-  const f=flow,s=f.src;f.t+=dt;
-  const move=(p,angle)=>{const previous=s.group.position.clone(),oldAngle=s.group.rotation.z;s.group.position.copy(p);s.group.rotation.z=angle;s.group.updateWorldMatrix(true,true);
-   if(e.validObject&&!e.validObject(s.group)){s.group.position.copy(previous);s.group.rotation.z=oldAngle;s.group.updateWorldMatrix(true,true);f.t=Math.max(0,f.t-dt);return false;}return true;};
-  const transition=(phase)=>{f.phase=phase;f.t=0;};
-  if(f.phase==='lift'){
-   const u=smooth(f.t/.48);if(!move(f.home.clone().lerp(f.lifted,u),0))return;if(f.t>=.48)transition('forward');
-  }else if(f.phase==='forward'){
-   const u=smooth(f.t/.35);if(!move(f.lifted.clone().lerp(f.highFront,u),0))return;if(f.t>=.35)transition('travel');
-  }else if(f.phase==='travel'){
-   const u=smooth(f.t/.52);if(!move(f.highFront.clone().lerp(f.before,u),0))return;if(f.t>=.52)transition('tip');
-  }else if(f.phase==='tip'){
-   const u=smooth(f.t/.38);if(!move(f.before.clone().lerp(f.final,u),f.angle*u))return;if(f.t>=.38){transition('flow');e.audio.play('release');}
-  }else if(f.phase==='flow'){
-   const newAmount=Math.min(f.amount,f.amount*f.t/f.duration),n=newAmount-f.moved;f.moved=newAmount;
-   if(f.kind==='fill')s.put([{ml:n,color:s.color}]);else{const parts=s.take(n);if(f.kind==='pour')f.dst.put(parts);}
-   vessels.forEach(v=>v.sync(time,v===s||v===f.dst? .7:0));
-   const lipPos=s.group.position.clone().add(V(f.sign*(INNER_RADIUS+.005),s.h,0).applyAxisAngle(V(0,0,1),f.angle));
-   let start=lipPos,end=f.kind==='pour'?f.dst.home.clone().add(V(0,heightForML(f.dst.volume)+.008,0)):f.dst.point.clone();
-   if(f.kind==='fill'){start=tap.point.clone();end=s.group.position.clone().add(V(0,heightForML(s.volume)+.01,0));}
-   stream.show(start,end,time,Math.sin(Math.PI*Math.min(.98,f.t/f.duration))*.7+.3,s.liquid.at(-1)?.color??s.color);
-   if(f.kind==='pour')f.dst.sync(time,1);
-   if(newAmount>=f.amount-1e-7){if(f.kind!=='pour'||f.src!==f.dst)f.src.receipts=[];if(f.kind==='pour')f.dst.receipts.push({amount:f.amount,capacity:f.src.capacity});stream.hide();transition('retreat');}
-  }else if(f.phase==='retreat'){
-   const u=smooth(f.t/.40);if(!move(f.final.clone().lerp(f.before,u),f.angle*(1-u)))return;if(f.t>=.40)transition('return');
-  }else if(f.phase==='return'){
-   const u=smooth(f.t/.52);if(!move(f.before.clone().lerp(f.highFront,u),0))return;if(f.t>=.52)transition('back');
-  }else if(f.phase==='back'){
-   const u=smooth(f.t/.35);if(!move(f.highFront.clone().lerp(f.lifted,u),0))return;if(f.t>=.35)transition('lower');
-  }else if(f.phase==='lower'){
-   const u=smooth(f.t/.46);if(!move(f.lifted.clone().lerp(f.home,u),0))return;if(f.t>=.46){move(f.home,0);selected=null;flow=null;e.audio.play('drop');}
+  const f=flow,s=f.src,step=Math.min(dt,.1);f.t+=step;
+  const transition=stage=>{f.stage=stage;f.t=0;f.waypoint=0;};
+  const startFlow=()=>{transition('flow');f.sound=startWaterSound(e.audio,f.duration,f.kind);};
+  if(f.stage==='approach'){
+   const done=advance(f,f.path,step);
+   if(done===1){if(f.kind==='fill')startFlow();else transition('tip');}
+   else if(done<0)finishFlow(f,true);
+  }else if(f.stage==='tip'){
+   if(!pose(f,Math.min(1,f.t/.38)))finishFlow(f,true);
+   else if(f.t>=.38)startFlow();
+  }else if(f.stage==='flow'){
+   const amount=Math.min(f.amount,f.amount*f.t/f.duration),n=amount-f.moved;f.moved=amount;
+   let color=s.liquid.at(-1)?.color??s.color;
+   if(f.kind==='fill')s.put([{ml:n,color:s.color}]);else{const parts=s.take(n);color=parts[0]?.color??color;if(f.kind==='pour')f.dst.put(parts);}
+   vessels.forEach(v=>v.sync(time,(v===s||v===f.dst)?.7:0));
+   let start=local(s.group.localToWorld(V(f.sign*(INNER_RADIUS+.005),s.h,0))),end=f.kind==='pour'?pos(f.dst).add(V(0,heightForML(f.dst.volume)+.008,0)):f.dst.point.clone();
+   if(f.kind==='fill'){start=tap.point.clone();end=pos(s).add(V(0,heightForML(s.volume)+.01,0));}
+   stream.show(start,end,time,Math.sin(Math.PI*Math.min(.98,f.t/f.duration))*.7+.3,color);
+   if(amount>=f.amount-1e-7){
+    f.src.receipts=[];if(f.kind==='pour')f.dst.receipts.push({amount:f.amount,capacity:f.src.capacity});
+    stream.hide();f.sound?.stop();f.sound=null;transition(f.kind==='fill'?'return':'untilt');
+   }
+  }else if(f.stage==='untilt'){
+   if(!pose(f,1-Math.min(1,f.t/.38)))finishFlow(f,true);
+   else if(f.t>=.38)transition('return');
+  }else{
+   const done=advance(f,f.returnPath,step);if(done!==0)finishFlow(f,done<0);
   }
-  vessels.forEach(v=>{v.sync(time,flow?.phase==='flow'&&(v===flow.src||v===flow.dst)?.75:0);v.faceViewer();});
+  vessels.forEach(v=>{v.sync(time,flow?.stage==='flow'&&(v===flow.src||v===flow.dst)?.75:0);v.faceViewer();});
  }
- for(const target of [...vessels,tap,drain])e.register(target.group,{interactive:true,solid:true,hoverHint:target===tap?'Wasserhahn':target===drain?'Ausguss':'Messzylinder aufnehmen / umgiessen',onClick:()=>activate(target)});
+ // Level interaction: click to take, mouse/WASD to carry, right click
+ // only when a blue target is selected. Left click puts it down freely.
+ for(const v of vessels)e.register(v.group,{draggable:true,solid:true,carryAssist:true,surface:'both',
+  hoverHint:'Messzylinder aufnehmen · blaues Ziel anvisieren · Rechtsklick umgiessen',
+  isMounted:()=>flow?.src===v||flow?.dst===v,
+  onGrab(){return !flow&&a.allowed();},
+  carryTarget:(_,eng)=>carryTarget(v,eng),
+  onHeldPlace(){if(flow)return false;return undefined;},
+  onCancelCarry(){if(flow)return false;const t=intent(v);if(!t){ctx.feedback?.('Visiere den Wasserhahn, ein Gefäss oder den Ausguss an.');return false;}return begin(v,t,t===tap?'fill':t===drain?'empty':'pour');}
+ });
+ for(const t of [tap,drain])e.register(t.group,{solid:true,interactive:false});
  ctx.updates.push(update);
- return {vessels,tap,drain,stream,spec,activate,begin,update,isSolved,get selected(){return selected;},get flow(){return flow;}};
+ return {g,vessels,tap,drain,stream,spec,begin,update,isSolved,rayIntent,nearby,get selected(){return heldVessel();},get flow(){return flow;}};
 }
