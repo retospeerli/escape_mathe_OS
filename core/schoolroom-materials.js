@@ -4,7 +4,7 @@ const cache=new Map(),envs=new WeakMap(),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(
 const hash=(x,y)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295;};
 function noise(x,y,p){let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);const f=(x,y)=>hash((x%p+p)%p,(y%p+p)%p);return (f(i,j)*(1-a)+f(i+1,j)*a)*(1-b)+(f(i,j+1)*(1-a)+f(i+1,j+1)*a)*b;}
 function texture(size,data,srgb=false){const c=document.createElement('canvas');c.width=c.height=size;const p=c.getContext('2d'),im=p.createImageData(size,size);if(im){im.data.set(data);p.putImageData(im,0,0);}const t=new T.CanvasTexture(c);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t;}
-const PALETTE={floor:[181,137,88,.45],wall:[235,229,218,.88],work:[70,76,84,.42],beech:[176,127,79,.48],door:[161,110,65,.44],ceiling:[227,224,216,.90],steel:[167,165,158,.25],dark:[64,57,50,.55]};
+const PALETTE={floor:[181,137,88,.38],wall:[236,231,221,.86],work:[70,76,84,.34],beech:[176,127,79,.48],door:[161,110,65,.42],ceiling:[227,224,216,.90],steel:[167,165,158,.22],dark:[64,57,50,.55]};
 export function schoolMaps(kind,size=512){
  const key=kind+size;if(cache.has(key))return cache.get(key);const [R,G,B,roughness]=PALETTE[kind];
  const h=new Float32Array(size*size),col=new Uint8ClampedArray(size*size*4),norm=new Uint8ClampedArray(col.length),rough=new Uint8ClampedArray(col.length),ao=new Uint8ClampedArray(col.length);
@@ -30,8 +30,9 @@ export function schoolMaps(kind,size=512){
 }
 const TAU=Math.PI*2;
 export function schoolMaterial(kind,size=512,repeat=[1,1]){
- const m=new T.MeshStandardMaterial({color:0xffffff,metalness:kind==='steel'?.85:kind==='work'?.055:0,roughness:1,aoMapIntensity:.8,normalScale:new T.Vector2(.65,.65),envMapIntensity:kind==='steel'?1:.38});
- for(const [k,t] of Object.entries(schoolMaps(kind,size))){m[k]=t.clone();m[k].repeat.set(...repeat);m[k].needsUpdate=true;}return m;
+ const params={color:0xffffff,metalness:kind==='steel'?.88:kind==='work'?.055:0,roughness:1,aoMapIntensity:.8,normalScale:new T.Vector2(.65,.65),envMapIntensity:kind==='steel'?1:kind==='floor'?.7:.38};
+ const m=kind==='work'?new T.MeshPhysicalMaterial({...params,clearcoat:.25,clearcoatRoughness:.34}):new T.MeshStandardMaterial(params);
+ for(const [k,t] of Object.entries(schoolMaps(kind,size))){m[k]=t.clone();m[k].repeat.set(...repeat);if(kind==='door'){m[k].center.set(.5,.5);m[k].rotation=Math.PI/2;}m[k].needsUpdate=true;}return m;
 }
 export function schoolEnvironment(renderer){
  if(!renderer?.isWebGLRenderer)return null;if(envs.has(renderer))return envs.get(renderer);
@@ -40,16 +41,36 @@ export function schoolEnvironment(renderer){
  for(let i=0;i<3;i++){p.fillStyle='#f7ebd4';p.fillRect(35+i*325,55,208,31);}for(let i=0;i<5;i++){p.fillStyle='#e9f6ff';p.fillRect(185+i*54,145,48,81);p.fillStyle='#afc6cf';p.fillRect(185+i*54,208,48,18);}
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;const gen=new T.PMREMGenerator(renderer);gen.compileEquirectangularShader();const result=gen.fromEquirectangular(t);gen.dispose();t.dispose();envs.set(renderer,result);return result;
 }
-let exterior;
-// Decorative distant daylight view, beyond the actual unchanged wall.
+// Original user photograph, no tint, tone mapping or fog. Loaded once.
+export const WINDOW_PANORAMA_URL='./assets/window-panorama.jpg';
+let exterior,panoramaReady;
 export function windowView(){
  if(exterior)return exterior;
- const c=document.createElement('canvas');c.width=1024;c.height=512;const p=c.getContext('2d'),sky=p.createLinearGradient(0,0,0,512);sky.addColorStop(0,'#9bc7df');sky.addColorStop(.58,'#e2eaf0');sky.addColorStop(1,'#9bb486');p.fillStyle=sky;p.fillRect(0,0,1024,512);
- for(let i=0;i<22;i++){const x=hash(i,15)*1024,y=65+hash(i,23)*125,r=45+hash(i,32)*85,g=p.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.65)');g.addColorStop(1,'rgba(255,255,255,0)');p.fillStyle=g;p.fillRect(x-r,y-r,r*2,r*2);}
- const hills=(base,c,phase,amplitude)=>{p.fillStyle=c;p.beginPath();p.moveTo(0,512);for(let x=0;x<=1024;x+=8)p.lineTo(x,base+Math.sin(x*.007+phase)*amplitude+Math.sin(x*.019+phase)*amplitude*.16);p.lineTo(1024,512);p.closePath();p.fill();};
- hills(337,'#afc3bb',.4,40);hills(380,'#829f83',1.9,38);hills(424,'#8ca26c',3.3,25);
- // Soft deciduous foliage in the school grounds; repeated gradients hide
- // abrupt shape edges in the distant view.
- for(let i=0;i<46;i++){let x=hash(i,71)*1024,y=407+hash(i,54)*115,r=22+hash(i,62)*53;let g=p.createRadialGradient(x-r*.22,y-r*.25,0,x,y,r);g.addColorStop(0,'rgba(111,145,76,.87)');g.addColorStop(.65,'rgba(64,105,61,.86)');g.addColorStop(1,'rgba(54,93,49,0)');p.fillStyle=g;p.fillRect(x-r,y-r,r*2,r*2);}
- exterior=new T.CanvasTexture(c);exterior.colorSpace=T.SRGBColorSpace;exterior.anisotropy=4;return exterior;
+ const c=document.createElement('canvas');c.width=2;c.height=2;
+ const p=c.getContext('2d');p.fillStyle='#b6cfe1';p.fillRect(0,0,2,2);
+ exterior=new T.CanvasTexture(c);exterior.colorSpace=T.SRGBColorSpace;exterior.anisotropy=8;
+ // Browser only. Mock/headless DOM still constructs all geometry offline.
+ if(typeof document.createElementNS==='function'&&typeof Image!=='undefined'){
+  panoramaReady=new Promise(resolve=>{
+   new T.TextureLoader().load(WINDOW_PANORAMA_URL,t=>{
+    exterior.image=t.image;exterior.needsUpdate=true;t.dispose();resolve(true);
+   },undefined,()=>{console.warn('Fensterpanorama konnte nicht geladen werden',WINDOW_PANORAMA_URL);resolve(false);});
+  });
+ }
+ return exterior;
+}
+export function preloadWindowPanorama(){windowView();return panoramaReady||Promise.resolve(false);}
+export function panoramaBackdrop(xWall,span,zCenter=0){
+ // Near edge 8 m outside the wall, slightly curved at the edges. Native
+ // 1920:1152 aspect and identical UVs over the entire photograph.
+ const width=span+34,height=width*1152/1920,depth=8,curve=.65,segments=32;
+ const coords=[],uv=[],indices=[];
+ for(let i=0;i<=segments;i++){
+  const u=i/segments,zz=zCenter+width*(.5-u),xx=xWall-depth-curve*(2*u-1)**2;
+  for(let v=0;v<=1;v++){coords.push(xx,3.0+(v-.5)*height,zz);uv.push(u,v);}
+  if(i<segments){const j=i*2;indices.push(j,j+2,j+1,j+2,j+3,j+1);}
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(coords,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+ const m=new T.MeshBasicMaterial({map:windowView(),color:0xffffff,toneMapped:false,fog:false,side:T.DoubleSide});
+ const o=new T.Mesh(g,m);o.name='Ägerisee · Originalfoto 8 m hinter Fensterfront';o.castShadow=false;o.userData.noCollider=true;o.userData.ignoreRay=true;o.updateMatrix();o.matrixAutoUpdate=false;return o;
 }

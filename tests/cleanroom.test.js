@@ -25,7 +25,7 @@ test('Grifflose Gefässe: nur Fassungsgravur, vorgegebene Single-Pass-Glaseigens
   assert.equal(m.userData.caption,cap+' l');assert.ok(m.material.map&&m.material.normalMap&&m.material.roughnessMap);
   assert.equal(m.userData.noCollider,true);assert.equal(m.castShadow,false);
  }
- const g=borosilicateMaterial();assert.equal(g.transmission,0);assert.equal(g.opacity,.22);assert.equal(g.roughness,.06);assert.equal(g.clearcoat,.95);
+ const g=borosilicateMaterial();assert.equal(g.transmission,0);assert.equal(g.opacity,.22);assert.equal(g.roughness,.06);assert.equal(g.clearcoat,.95);assert.equal(g.metalness,.1);assert.equal(g.clearcoatRoughness,.05);
 });
 function engine(){
  setupDom(readFileSync(new URL('index.html',root),'utf8'));
@@ -42,6 +42,11 @@ test('Schulzimmer: sieben Holo-Pads, tatsächliche flache Figuren, gleiche Kolli
  const arch=applyCleanroom(e);
  assert.deepEqual([...e.objects],objects);assert.deepEqual([...e.solids],solids);assert.deepEqual(boxes(e.furniture),furniture);assert.deepEqual(boxes(e.furnitureParts),parts);
  assert.deepEqual(objects.map(([o])=>boxes(e.collisionBoxes(o))),physical);
+ const photo=arch.getObjectByName('Ägerisee · Originalfoto 8 m hinter Fensterfront');
+ assert.ok(photo&&photo.material.map);assert.equal(photo.material.toneMapped,false);assert.equal(photo.material.fog,false);
+ photo.geometry.computeBoundingBox();const bounds=photo.geometry.boundingBox;assert.ok(bounds.max.x<-21.99&&bounds.min.x>-23);
+ assert.equal(e.sign.mesh.material.visible,false);assert.equal(e.roomStatus.mesh.material.visible,false);
+ const leaf=e.door.getObjectByName('Furniertür mit echten Beschlägen');assert.ok(leaf&&leaf.children.some(m=>m.material===e.lockMaterial));
  assert.equal(e.meshBounds(arch).length,0);assert.equal(e.renderer.ratio,1);assert.equal(e.renderer.shadowMap.autoUpdate,false);
  let lights=0;e.scene.traverseVisible(o=>{if(o.isLight&&o.intensity>0)lights++;});assert.equal(lights,2);
  for(const [m] of prior)assert.ok(m.material);

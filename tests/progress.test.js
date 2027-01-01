@@ -8,7 +8,7 @@ test('Alle drei Kampagnen: jedes bestandene Level schaltet exakt die nachfolgend
   assert.equal(roomForLevel(campaign,0),campaign.tutorial);
   assert.equal(entryCode(campaign,0,name),null);
   assert.ok(accessGranted(campaign,0,name,''));
-  for(let completed=0;completed<10;completed++){
+  for(let completed=0;completed<campaign.levels.length;completed++){
    const n=nextUnlock(campaign,completed,name);
    assert.equal(n.levelNumber,completed+1);
    assert.equal(n.room,campaign.levels[completed]);
@@ -18,7 +18,7 @@ test('Alle drei Kampagnen: jedes bestandene Level schaltet exakt die nachfolgend
    assert.equal(accessGranted(campaign,completed+1,name,n.code),!!n.room.available);
    assert.equal(accessGranted(campaign,completed+1,'AndererName',n.code),false);
   }
-  assert.equal(nextUnlock(campaign,10,name),null);
+  assert.equal(nextUnlock(campaign,campaign.levels.length,name),null);
  }
 });
 test('Fortschritt mit Username und Code sichern: Wiedereinstieg in Level 1 und Level 2',()=>{
@@ -31,13 +31,35 @@ test('Fortschritt mit Username und Code sichern: Wiedereinstieg in Level 1 und L
  assert.equal(two.code,'BRBTDTLDXZ');
 });
 
-import {isMasterUser} from '../core/crypto.js';
-test('Masteruser tuulikki: direkter Zugriff auf alle 33 Räume; normale Benutzer brauchen ihren Code',()=>{
- for(const campaign of CAMPAIGNS)for(let n=0;n<=10;n++){
-  assert.ok(accessGranted(campaign,n,'tuulikki',''));assert.ok(accessGranted(campaign,n,' TUULIKKI ',''));
-  if(n)assert.equal(accessGranted(campaign,n,'Mathetest',''),false);
-  assert.equal(accessGranted(campaign,n,'tuulikki-test',''),n===0);
+import {createAdminSession} from '../core/admin-access.js';
+test('Separater Adminzugang: ausschliesslich Passwort, alle 36 Räume, ohne Spielername',()=>{
+ const a=createAdminSession();
+ for(const c of CAMPAIGNS)for(let n=0;n<=c.levels.length;n++)assert.equal(a.canEnter(c,n),false);
+ assert.equal(a.login('falsch'),false);
+ assert.equal(a.login('TUULIKKI'),false);
+ assert.ok(a.login('tuulikki'));
+ for(const c of CAMPAIGNS)for(let n=0;n<=c.levels.length;n++){
+  assert.ok(a.canEnter(c,n));
+  assert.equal(accessGranted(c,n,'tuulikki',''),n===0);
+  assert.equal(accessGranted(c,n,'Mathetest','tuulikki'),n===0);
  }
- assert.ok(isMasterUser('tuulikki'));assert.equal(isMasterUser('tuu-likki'),false);
- assert.equal(accessGranted(CAMPAIGNS[0],11,'tuulikki',''),false);
+ assert.equal(a.canEnter(CAMPAIGNS[0],12),false);
+ assert.equal(a.canEnter(CAMPAIGNS[0],-1),false);
+ a.logout();assert.equal(a.canEnter(CAMPAIGNS[0],4),false);
+});
+
+test('Level 3 ergänzt alle Kampagnen, alte Räume und persönliche Codes bleiben zugeordnet',()=>{
+ const words=[
+ ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
+ ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
+ ['GYMZAHLEN','GYMTERME','GYMGLEICH','GYMPROZENT','GYMWINKEL','GYMRAUM','GYMFUNK','GYMDATEN','GYMTRANSFER','GYMFINALE']
+ ];
+ for(const c of CAMPAIGNS){
+  assert.equal(c.levels[2].module,'sequences');assert.equal(c.levels[3].module,'algebra');
+  for(let i=0;i<10;i++){
+   const n=i<2?i+1:i+2,old={word:words[c.difficulty][i]},cur=roomForLevel(c,n);
+   assert.equal(cur.legacyIndex,i);assert.equal(cur.word,old.word);
+   assert.ok(accessGranted(c,n,'Mathetest',token(old,'Mathetest')));
+  }
+ }
 });

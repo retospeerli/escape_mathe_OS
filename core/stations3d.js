@@ -3,10 +3,10 @@ export {T,box};
 export const material=(c)=>new T.MeshStandardMaterial({color:c,roughness:.65,metalness:.12});
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 export function panel(root,w,h,x,y,z,draw,background='#112b38'){
- const c=document.createElement('canvas');c.width=Math.ceil(w*420);c.height=Math.ceil(h*420);const ctx=c.getContext('2d');
+ const c=document.createElement('canvas'),virtualW=Math.ceil(w*420),virtualH=Math.ceil(h*420);c.width=c.height=1024;const ctx=c.getContext('2d');
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
- const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));mesh.position.set(x,y,z);mesh.userData.noCollider=true;root.add(mesh);
- const render=(fn=draw)=>{ctx.fillStyle=background;ctx.fillRect(0,0,c.width,c.height);fn?.(ctx,c.width,c.height);tex.needsUpdate=true;};render();return {mesh,render,ctx};
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,toneMapped:false}));mesh.position.set(x,y,z);mesh.userData.noCollider=true;mesh.userData.panelWidth=virtualW;mesh.userData.panelHeight=virtualH;root.add(mesh);
+ const render=(fn=draw)=>{ctx.setTransform?.(c.width/virtualW,0,0,c.height/virtualH,0,0);ctx.fillStyle=background;ctx.fillRect(0,0,virtualW,virtualH);fn?.(ctx,virtualW,virtualH);tex.needsUpdate=true;};render();return {mesh,render,ctx};
 }
 export function text(ctx,value,x,y,size=48,color='#f4f7f5',align='center',maxWidth){
  ctx.fillStyle=color;ctx.font='600 '+size+'px system-ui, sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(value,x,y,maxWidth);

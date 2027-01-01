@@ -3,7 +3,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {pbr,singlePassGlass} from '../core/visual-quality.js';
 import {drawMathText} from '../core/fraction-typography.js';
-import {schoolMaterial,windowView} from '../core/schoolroom-materials.js';
+import {schoolMaterial,panoramaBackdrop} from '../core/schoolroom-materials.js';
+import {profile,trim,steelBench,aluminiumHandle} from '../core/classroom-details.js';
 export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const Y=V(0,1,0),TAU=Math.PI*2;
 export const lock=o=>{o.updateMatrix();o.matrixAutoUpdate=false;return o;};
@@ -31,7 +32,7 @@ export function materialSet(){
     diffuseColor.rgb*=mix(.69,1.,baseAO)*mix(.76,1.,cornerAO);`);
   };m.customProgramCacheKey=()=> 'exam-contact-v1';
  }
- return {titanium,ceramic,deck,chrome,copper,rubber,cyan:emit(0x35e4ed,1.7),white:emit(0xfff0d9,.8),amber:emit(0xf5ad42,.9),glass:singlePassGlass(0xaadfff),schoolFloor:schoolMaterial('floor',1024,[5,17]),schoolWall:schoolMaterial('wall',1024,[8,2]),schoolCeiling:schoolMaterial('ceiling',512,[10,42]),schoolTop:schoolMaterial('work'),schoolWood:schoolMaterial('beech'),schoolEdge:schoolMaterial('dark')};
+ return {titanium,ceramic,deck,chrome,copper,rubber,cyan:emit(0x35e4ed,1.7),white:emit(0xfff0d9,.8),amber:emit(0xf5ad42,.9),glass:new T.MeshPhysicalMaterial({color:0xffffff,transmission:0,transparent:true,opacity:.22,roughness:.06,metalness:.1,clearcoat:.95,clearcoatRoughness:.05,depthWrite:false,forceSinglePass:true}),schoolFloor:schoolMaterial('floor',1024,[5,17]),schoolWall:schoolMaterial('wall',1024,[8,2]),schoolCeiling:schoolMaterial('ceiling',512,[10,42]),schoolTop:schoolMaterial('work'),schoolSteel:schoolMaterial('steel'),schoolWood:schoolMaterial('beech'),schoolEdge:schoolMaterial('dark')};
 }
 // Matching BufferGeometryUtils.mergeGeometries semantics for the installed
 // offline vendor, normal/UV/position attributes only, one material per batch.
@@ -77,26 +78,32 @@ export function makeHall(scene,M,batch){
  batch.add(plane(13.6,52),M.schoolFloor,0,0,0,-Math.PI/2,0,0,true);
  batch.add(plane(13.6,52),M.schoolCeiling,0,6.12,0,Math.PI/2,0,0,true);
  for(const side of [-1,1]){
-  batch.add(plane(52,6.12),M.schoolWall,side*6.86,3.06,0,0,-side*Math.PI/2,0,true);
+  if(side===1)batch.add(plane(52,6.12),M.schoolWall,side*6.86,3.06,0,0,-side*Math.PI/2,0,true);
   box(M.schoolEdge,.10,.18,52,side*6.78,.09,0);
   box(M.schoolWood,.06,.14,50,side*6.78,3.1,0);
  }
  for(const side of [-1,1])batch.add(plane(13.8,6.12),M.schoolWall,0,3.06,side*25.9,0,side===1?Math.PI:0,0,true);
- const view=new T.MeshBasicMaterial({map:windowView(),color:0xc8d4ce,toneMapped:false});
- const white=new T.MeshStandardMaterial({color:0xd9d5ca,roughness:.76}),fins=[];
- for(let z=-22;z<=22;z+=6.3){
-  const x=-6.82,y=4.6,w=5.65,h=2.35;
-  batch.add(new T.PlaneGeometry(w,h),view,x,y,z,0,Math.PI/2);
-  batch.add(new T.PlaneGeometry(w-.05,h-.05),M.glass,x+.026,y,z,0,Math.PI/2);
-  for(const yy of [y-h/2,y+.16,y+h/2])box(M.schoolWood,.11,.075,w+.06,x+.08,yy,z);
-  for(let j=0;j<=3;j++)box(M.schoolWood,.12,h+.08,.08,x+.08,y,z-w/2+j*w/3);
-  box(M.schoolWood,.32,.10,w+.14,x+.14,y-h/2-.1,z);
-  for(let k=0;k<20;k++)fins.push([x+.12,.65,z+(k-9.5)*.12,.18,.62,.08]);
-  box(white,.22,.09,2.48,x+.12,.32,z);box(white,.22,.09,2.48,x+.12,.98,z);
+ // One continuous genuine opening and unaltered photo at an 8 m offset.
+ const x=-6.86,y=4.32,w=46,h=2.30,steel=M.schoolSteel,white=new T.MeshStandardMaterial({color:0xd9dbd8,roughness:.73}),fins=[];
+ const low=y-h/2,high=y+h/2;
+ for(const [hh,yy] of [[low,low/2],[6.12-high,(6.12+high)/2]])batch.add(plane(52,hh),M.schoolWall,x,yy,0,0,Math.PI/2,0,true);
+ for(const sign of [-1,1])batch.add(plane((52-w)/2,h),M.schoolWall,x,y,sign*(w/2+(52-w)/4),0,Math.PI/2,0,true);
+ scene.add(panoramaBackdrop(x,52));batch.add(new T.PlaneGeometry(w-.08,h-.08),M.glass,x+.033,y,0,0,Math.PI/2);
+ for(const yy of [low,high]){trim(batch,M.schoolEdge,w+.12,.12,.14,x+.025,yy,0,0,Math.PI/2);trim(batch,steel,w+.10,.076,.12,x+.08,yy,0,0,Math.PI/2);}
+ const bays=20,bay=w/bays;
+ for(let i=0;i<=bays;i++){const z=-w/2+i*bay;trim(batch,M.schoolEdge,.115,h+.10,.13,x+.025,y,z,0,Math.PI/2);trim(batch,steel,.078,h+.08,.12,x+.079,y,z,0,Math.PI/2);}
+ for(let i=0;i<bays;i++){
+  const z=-w/2+(i+.5)*bay;
+  for(const yy of [low+.072,high-.072])trim(batch,steel,bay-.10,.032,.035,x+.11,yy,z,0,Math.PI/2);
+  for(const side of [-1,1])trim(batch,steel,.033,h-.16,.035,x+.11,y,z+side*(bay/2-.06),0,Math.PI/2);
+  const mat=new T.Matrix4().makeRotationY(Math.PI/2);mat.setPosition(x+.13,y-.25,z+bay/2-.12);aluminiumHandle(batch.scope(mat),M,0,0,0,Math.PI/2);
+  for(let k=0;k<12;k++)fins.push([x+.12,.65,z+(k-5.5)*.10,1,1,1,0,Math.PI/2,0]);
+  for(const yy of [.30,.98])trim(batch,white,1.3,.08,.18,x+.12,yy,z,0,Math.PI/2);
  }
- instanced(scene,new T.BoxGeometry(1,1,1),white,fins);
+ trim(batch,M.schoolWood,w+.16,.35,.052,x+.10,low-.03,0,Math.PI/2,0,Math.PI/2);
+ instanced(scene,profile(.068,.62,.18,.024),white,fins);
  for(let z=-22;z<=22;z+=5.8)for(const x of [-3.4,3.4]){
-  box(M.schoolWood,3.05,.06,.51,x,6.07,z);box(M.white,2.91,.025,.43,x,6.025,z);
+  trim(batch,M.schoolSteel,3.05,.51,.06,x,6.07,z,Math.PI/2);trim(batch,M.white,2.91,.43,.025,x,6.025,z,Math.PI/2);
  }
  // Projection wall in the entry area. The opposite main door remains the
  // fifth examination apparatus with its existing bolts and solution.
@@ -106,11 +113,7 @@ export function makeHall(scene,M,batch){
  box(M.schoolEdge,.06,1.24,.06,0,5.43,22.7);box(M.schoolWood,.57,.22,.42,0,4.75,22.7);batch.cylinder(M.chrome,.067,.039,0,4.75,22.93,.067,Math.PI/2);
 }
 export function bench(b,M,w=4.25){
- // Bevelled ceramic work surface with cylindrical pedestal legs and curved frame.
- b.add(bezel(w,1.18,.085,.23).rotateX(-Math.PI/2),M.schoolWood,0,1.0,0);
- b.add(bezel(w-.12,1.06,.055,.19).rotateX(-Math.PI/2),M.schoolTop,0,1.10,0);
- for(const x of [-w*.36,w*.36]){b.cylinder(M.schoolWood,.17,.87,x,.55,-.17,.27,0,0,24,true);b.cylinder(M.chrome,.33,.07,x,.055,-.17);b.torus(M.chrome,.18,.023,x,.87,-.17,Math.PI/2);}
- b.pipe(M.chrome,[[-w*.41,.31,-.45],[-w*.37,.27,-.5],[0,.27,-.5],[w*.37,.27,-.5],[w*.41,.31,-.45]],.042);
+ steelBench(b,{...M,edge:M.schoolEdge,work:M.schoolTop,steel:M.schoolSteel},w,1.18,1.14);
 }
 export function tags(parent,items){
  // One atlas and one draw call for all holographic labels at a station.

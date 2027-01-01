@@ -13,14 +13,14 @@ const root=new URL('../',import.meta.url),html=readFileSync(new URL('index.html'
 
 function checkMenus($){
  assert.equal($('campaigns').children.length,3);assert.equal($('campaign').options.length,3);
- for(let c=0;c<3;c++){$('campaign').value=c;$('campaign').onchange();assert.equal($('level').options.length,c===0?12:11);assert.equal($('level').value,'-1');assert.ok($('code').disabled);assert.ok($('level').options.every(o=>!o.disabled));}
+ for(let c=0;c<3;c++){$('campaign').value=c;$('campaign').onchange();assert.equal($('level').options.length,c===0?13:12);assert.equal($('level').value,'-1');assert.ok($('code').disabled);assert.ok($('level').options.every(o=>!o.disabled));}
  assert.equal($('loginError').textContent,'');
 }
 function loginAdmin($){
  $('adminAccessBtn').onclick();assert.ok($('adminDialog').open);
  $('adminPassword').value='falsch';$('adminPasswordForm').onsubmit(submit);assert.match($('adminPasswordError').textContent,/Falsches Passwort/);
  $('adminPassword').value='tuulikki';$('adminPasswordForm').onsubmit(submit);
- assert.ok($('adminPasswordForm').hidden);assert.ok(!$('adminLevelForm').hidden);assert.equal($('adminCampaign').options.length,3);assert.equal($('adminLevel').options.length,$('adminCampaign').value==='0'?12:11);
+ assert.ok($('adminPasswordForm').hidden);assert.ok(!$('adminLevelForm').hidden);assert.equal($('adminCampaign').options.length,3);assert.equal($('adminLevel').options.length,$('adminCampaign').value==='0'?13:12);
 }
 test('Startmenü und Admin-Login funktionieren sogar ohne sämtliche 3D-Dateien; fehlende Datei sichtbar beim Levelstart',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'maths-launcher-'));
@@ -31,12 +31,12 @@ test('Startmenü und Admin-Login funktionieren sogar ohne sämtliche 3D-Dateien;
   checkMenus($);loginAdmin($);
   $('adminCampaign').value='2';$('adminCampaign').onchange();$('adminLevel').value='9';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);
   await waitForStart($);
-  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v0106|holograms-v0104/);
-  assert.equal($('campaign').options.length,3);assert.equal($('level').options.length,11);assert.ok(!$('loginSubmit').disabled);
+  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v0107|holograms-v0104/);
+  assert.equal($('campaign').options.length,3);assert.equal($('level').options.length,12);assert.ok(!$('loginSubmit').disabled);
   $('adminAccessBtn').onclick();assert.ok($('adminDialog').open&&!$('adminLevelForm').hidden);
  }finally{console.error=priorError;rmSync(dir,{recursive:true,force:true});}
 });
-test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für alle 33 Räume, normale Vigenère-Anmeldung',async()=>{
+test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für alle 36 Räume, normale Vigenère-Anmeldung',async()=>{
  const $=setupDom(html);
  const mock=new URL('./helpers/mock-three-renderer.js',import.meta.url).href;
  const hook=registerHooks({resolve(specifier,context,next){
@@ -54,7 +54,7 @@ test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für all
   assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].levels[0].name);assert.ok($('adminBtn').hidden);assert.ok($('stations').children.some(x=>x.textContent.includes('Fibonacci')));
   $('leaveBtn').onclick();assert.ok(!$('home').hidden&&$('game').hidden);
   loginAdmin($);
-  for(let c=0;c<3;c++)for(let n=0;n<=10;n++){
+  for(let c=0;c<3;c++)for(let n=0;n<=CAMPAIGNS[c].levels.length;n++){
    if(c||n){$('adminBtn').onclick();assert.ok($('adminDialog').open,'Admin-Wechsel '+c+'/'+n);}
    $('adminCampaign').value=c;$('adminCampaign').onchange();$('adminLevel').value=n-1;$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
    assert.ok(!$('game').hidden,'Raum '+c+'/'+n+': '+$('loginError').textContent);

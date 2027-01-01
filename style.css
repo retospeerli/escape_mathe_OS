@@ -112,3 +112,41 @@ body.cleanroom-mode #tutorialTask{background:#f3ede0;color:#393e34;border-color:
 body.cleanroom-mode #tutorialTask strong{color:#465d4b}
 body.cleanroom-mode .walkbar{background:#eae1d2;color:#41463c}
 body.cleanroom-mode #world{background:#b58958}
+
+/* v0.10.7 — readable classroom HUD, no input or raycast changes. */
+body.schoolroom-mode .hud,body.cleanroom-mode .hud,body.bridge-mode .hud{
+ background:rgba(18,24,32,.90);color:#fff;backdrop-filter:blur(10px);border-color:#667784;
+ height:76px;padding:9px 18px;
+}
+body.schoolroom-mode .hud h2,body.cleanroom-mode .hud h2,body.bridge-mode .hud h2{font-size:24px;line-height:1.12;color:#fff}
+body.schoolroom-mode .hud small,body.cleanroom-mode .hud small,body.bridge-mode .hud small{font-size:13px;color:#b2dbdb}
+body.schoolroom-mode .hud button,body.cleanroom-mode .hud button{color:#fff;background:#334550;border-color:#71828c;font-size:15px}
+body.schoolroom-mode #stationList,body.cleanroom-mode #stationList,body.bridge-mode #stationList{
+ background:rgba(18,24,32,.82);color:white;backdrop-filter:blur(10px);border-color:#85929a;
+ padding:14px 11px;overflow-y:auto;max-height:calc(100% - 100px);width:250px;top:90px;
+}
+body.schoolroom-mode #stationList h3,body.cleanroom-mode #stationList h3,body.bridge-mode #stationList h3{font-size:22px;letter-spacing:.06em;color:#f5fbff;margin:0 0 12px}
+body.schoolroom-mode #stations>div,body.cleanroom-mode #stations>div,body.bridge-mode #stations>div{font-size:17px;line-height:1.35;padding:7px 3px;color:#fff}
+body.schoolroom-mode #stations>div.done,body.cleanroom-mode #stations>div.done{color:#99f3c2}
+body.cleanroom-mode #game{--rail:252px;--top:157px;--bottom:42px}
+body.cleanroom-mode #stationList{width:var(--rail);top:76px;max-height:none}
+body.cleanroom-mode #tutorialTask{top:76px; height:81px;background:rgba(18,24,32,.88);backdrop-filter:blur(10px);color:white;border-color:#6f8790;padding:8px 15px}
+body.cleanroom-mode #tutorialTask strong{font-size:16px;color:#a7e5ce}
+body.cleanroom-mode #tutorialTask p{font-size:17px;line-height:1.35}
+body.cleanroom-mode .walkbar{background:#202b35;color:white;font-size:13px}
+body.schoolroom-mode #reachHint,body.schoolroom-mode #captureHint,body.schoolroom-mode #rotationHint{font-size:16px;background:rgba(18,24,32,.82);backdrop-filter:blur(10px);color:#fff}
+@media(max-width:900px){
+ body.cleanroom-mode #game{--rail:205px;--top:174px;--bottom:0px}
+ body.cleanroom-mode #tutorialTask{height:98px}
+ body.schoolroom-mode #stationList{width:205px}
+ body.schoolroom-mode #stations>div,body.cleanroom-mode #stations>div{font-size:15px}
+ body.schoolroom-mode .hud h2{font-size:22px}
+}
+@media(max-width:600px){
+ body.cleanroom-mode #game{--rail:0px;--top:188px}
+ body.schoolroom-mode #stationList,body.cleanroom-mode #stationList{display:none}
+ body.cleanroom-mode #tutorialTask{height:112px}
+ body.cleanroom-mode .hud,body.schoolroom-mode .hud{padding:6px;gap:4px}
+ body.schoolroom-mode .hud h2{font-size:19px}
+ body.schoolroom-mode .hud button{font-size:12px;padding:4px}
+}

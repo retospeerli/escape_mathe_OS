@@ -6,7 +6,7 @@ import {configureRenderer,makeEnvironment} from '../core/visual-quality.js';
 import {LabAudio} from '../core/lab-engine.js';
 import {coneMaterial,coneSparks,hologramMaterial} from './hologram-visuals.js?v=0.10.2';
 import {ExamHUD} from './exam-hud.js?v=0.10.2';
-import {schoolEnvironment} from '../core/schoolroom-materials.js';
+import {schoolEnvironment,preloadWindowPanorama} from '../core/schoolroom-materials.js';
 import {V,lock,emit,materialSet,Batch,part,instanced,makeHall,bench,tags,wheel,mergeGeometries} from './exam-architecture.js?v=0.10.6';
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),TAU=Math.PI*2;
 const $=id=>document.getElementById(id);
@@ -202,7 +202,7 @@ export class BridgeMission{
   this.sun.target.position.copy(p);this.sun.position.copy(p).add(this.shadowOffset);this.sun.target.updateMatrixWorld();this.renderer.shadowMap.needsUpdate=true;
  }
  resize(){const w=this.container.clientWidth||960,h=this.container.clientHeight||600;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
- async preload(progress=()=>{}){progress(65);this.resize();this.renderer.shadowMap.needsUpdate=true;this.scene.updateMatrixWorld(true);if(this.renderer.compileAsync)await this.renderer.compileAsync(this.scene,this.camera);progress(93);this.updateVisibility();this.renderer.render(this.scene,this.camera);progress(100);}
+ async preload(progress=()=>{}){await preloadWindowPanorama();progress(65);this.resize();this.renderer.shadowMap.needsUpdate=true;this.scene.updateMatrixWorld(true);if(this.renderer.compileAsync)await this.renderer.compileAsync(this.scene,this.camera);progress(93);this.updateVisibility();this.renderer.render(this.scene,this.camera);progress(100);}
  near(i=this.state.stage){const s=this.stations[i];if(!s)return false;return Math.hypot(this.camera.position.x-s.root.position.x,this.camera.position.z-s.root.position.z)<5.1;}
  openInput(i){if(i!==this.state.stage||i<2||this.dialogOpen||!this.near(i))return false;this.inputOpen=true;this.releaseMouse();this.hud.show(i,true);this.syncHUD();return true;}
  closeInput(){this.inputOpen=false;this.hud.hide();this.syncHUD();if(this.running&&!this.dialogOpen&&!this.won)this.captureMouse();}

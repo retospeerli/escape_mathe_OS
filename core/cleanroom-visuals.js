@@ -3,7 +3,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {V,screen,panel,text} from './stations3d.js';
 import {Batch,instanced,lock,mergeGeometries} from '../levels/exam-architecture.js';
-import {schoolMaps,schoolMaterial,schoolEnvironment,windowView} from './schoolroom-materials.js';
+import {schoolMaps,schoolMaterial,schoolEnvironment,panoramaBackdrop} from './schoolroom-materials.js';
+import {profile,trim,steelBench,aluminiumHandle,doorDetails} from './classroom-details.js';
 
 // Retained API names for the existing station modules.
 export const cleanMaps=schoolMaps,cleanMaterial=schoolMaterial;
@@ -15,7 +16,7 @@ export function cleanMaterials(){
   chrome:new T.MeshStandardMaterial({color:0xd8e4eb,metalness:.9,roughness:.2,envMapIntensity:1.3}),
   cyan:new T.MeshStandardMaterial({color:0x27bfd8,emissive:0x00d8ff,emissiveIntensity:1.1,roughness:.34}),
   lamp:new T.MeshStandardMaterial({color:0xfff3dc,emissive:0xffecd0,emissiveIntensity:.72,roughness:.85}),
-  glass:new T.MeshPhysicalMaterial({color:0xd8f4f4,transmission:0,transparent:true,opacity:.22,roughness:.06,metalness:.08,clearcoat:.95,clearcoatRoughness:.06,depthWrite:false,forceSinglePass:true,side:T.FrontSide,envMapIntensity:1.35})
+  glass:new T.MeshPhysicalMaterial({color:0xffffff,transmission:0,transparent:true,opacity:.22,roughness:.05,metalness:.1,clearcoat:.95,clearcoatRoughness:.05,depthWrite:false,forceSinglePass:true,side:T.FrontSide,envMapIntensity:1.35})
  };return shared;
 }
 export const visualOnly=o=>{o.castShadow=false;o.userData.noCollider=true;o.userData.ignoreRay=true;return o;};
@@ -41,28 +42,23 @@ export function cleanScreen(g,w,h,x,y,z,draw){
 // collision geometry are never replaced or repositioned.
 export function skinWorkbench(g,width){
  const M=cleanMaterials(),children=g.children.slice();g.userData.cleanroomBench=true;
- children[0].material=M.work;for(const o of children.slice(1,6))if(o.isMesh)o.material=M.beech;
+ // The original 6 meshes are authoritative collision/ground geometry.
+ for(const o of children.slice(0,6)){if(!o.isMesh)continue;o.material=new T.MeshBasicMaterial({visible:false,side:o.material.side});o.castShadow=false;}
  const title=children.find(o=>o.material?.map?.isTexture&&o.position.y===2.55);
  if(title){
-  // Existing title plane remains the same size and location.
-  const c=title.material.map.image,p=c.getContext('2d'),w=c.width,h=c.height;
-  p.clearRect(0,0,w,h);p.fillStyle='#e8dfcf';p.fillRect(0,0,w,h);
-  p.fillStyle='#896c4a';p.fillRect(0,h-5,w,5);text(p,g.name,w/2,h*.47,h*.55,INK,'center',w*.95);title.material.map.needsUpdate=true;
+  const c=title.material.map.image,p=c.getContext('2d'),w=title.userData.panelWidth||c.width,h=title.userData.panelHeight||c.height;
+  p.setTransform?.(c.width/w,0,0,c.height/h,0,0);
+  p.clearRect(0,0,w,h);p.fillStyle='#203743';p.fillRect(0,0,w,h);
+  text(p,g.name,w/2,h*.48,h*.65,'#faf8ef','center',w*.96);title.material.map.needsUpdate=true;
  }
  const root=visualRoot(g),b=new Batch(root);root.userData.cleanroomTrim=true;
- // Only a thin perimeter edge; the old collision envelope and table height stay .80.
+ steelBench(b,M,width,1.70,.8);
+ // Slender apparatus-board uprights, not thick timber poles.
  for(const side of [-1,1]){
-  boxBatch(b,M.edge,width,.042,.032,0,.766,side*.846);
-  boxBatch(b,M.edge,.028,.042,1.68,side*(width/2-.014),.766,0);
-  boxBatch(b,M.beech,.073,2.18,.073,side*(width/2-.13),1.86,-.78);
-  boxBatch(b,M.pearl,.17,.045,.18,side*(width/2-.13),.823,-.76);
-  boxBatch(b,M.beech,width-.35,.071,.081,0,.215,side*.69);
-  boxBatch(b,M.edge,.20,.028,.20,side*(width/2-.16),.014,.69);
-  boxBatch(b,M.edge,.20,.028,.20,side*(width/2-.16),.014,-.69);
+  const x=side*(width/2-.13);
+  b.cylinder(M.steel,.025,2.14,x,1.87,-.78,.025,0,0,16);
+  trim(b,M.chrome,.09,.019,.10,x,.81,-.78,-Math.PI/2);
  }
- boxBatch(b,M.beech,width-.19,.13,.045,0,.62,.825);
- boxBatch(b,M.edge,width-.3,.024,.04,0,.58,.85);
-
  finishBatch(b);return root;
 }
 // One 1024² atlas with seven individually fitted, high-contrast names.
@@ -143,18 +139,44 @@ function softLightMaterial(){
 }
 // Window furniture is placed against the existing wall. No player collision,
 // raycast, room dimensions or door transforms are altered.
-export function classroomWindows(root,{x=-13.86,zCenter=0,length=22,y=4.13,height=2.8}={}){
- const M=cleanMaterials(),b=new Batch(root),w=length,back=new T.MeshBasicMaterial({map:windowView(),toneMapped:false,color:0xc8d4ce}),white=new T.MeshStandardMaterial({color:0xd8d4c8,roughness:.72}),frame=M.beech;
- // Continuous outdoor view and single-pass glass, framed as individual bays.
- b.add(new T.PlaneGeometry(w,height),back,x,y,zCenter,0,Math.PI/2,0);
- b.add(new T.PlaneGeometry(w-.08,height-.08),M.glass,x+.024,y,zCenter,0,Math.PI/2,0);
- for(const yy of [y-height/2,y+height/2,y+.14])boxBatch(b,frame,.11,.09,w+.13,x+.065,yy,zCenter);
- const count=Math.max(3,Math.round(w/2.25));for(let i=0;i<=count;i++){const z=zCenter-w/2+i*w/count;boxBatch(b,frame,.13,height+.11,.09,x+.065,y,z);}
- boxBatch(b,M.beech,.40,.12,w+.24,x+.13,y-height/2-.09,zCenter);
- // Radiator fins beneath the sill, grouped in three banks, away from the
- // apparatus' interaction surfaces.
- const fins=[];for(let i=0;i<count;i++){const z=zCenter-w/2+(i+.5)*w/count;for(let k=0;k<12;k++)fins.push([x+.1,.67,z+(k-5.5)*.105,.18,.69,.068]);for(const yy of [.30,1.04])boxBatch(b,white,.20,.09,1.31,x+.1,yy,z);}
- finishBatch(b);visualOnly(instanced(root,new T.BoxGeometry(1,1,1),white,fins));
+export function classroomWindows(root,{x=-13.89,zCenter=0,length=22,y=4.28,height=2.64,wallMaterial=null,wallSpan=28,ceiling=7.5}={}){
+ const M=cleanMaterials(),b=new Batch(root),w=length,white=new T.MeshStandardMaterial({color:0xd9dbd8,roughness:.73}),frame=M.steel;
+ // True visual opening in the wall; the original room boundaries remain.
+ if(wallMaterial){
+  const bottom=y-height/2,top=y+height/2,side=(wallSpan-w)/2;
+  boxBatch(b,wallMaterial,.22,bottom,wallSpan,x-.11,bottom/2,zCenter);
+  boxBatch(b,wallMaterial,.22,ceiling-top,wallSpan,x-.11,(ceiling+top)/2,zCenter);
+  for(const sign of [-1,1])boxBatch(b,wallMaterial,.22,height,side,x-.11,y,zCenter+sign*(w/2+side/2));
+ }
+ root.add(panoramaBackdrop(x-.11,wallSpan,zCenter));
+ // A continuous pane, not a picture. Frame has outer casing, inner sash,
+ // rubber seals, glazing beads and operable-style handles.
+ b.add(new T.PlaneGeometry(w-.05,height-.05),M.glass,x+.032,y,zCenter,0,Math.PI/2);
+ const count=Math.max(3,Math.round(w/2.25)),bay=w/count;
+ for(const yy of [y-height/2,y+height/2]){
+  trim(b,M.edge,w+.13,.13,.15,x+.014,yy,zCenter,0,Math.PI/2);
+  trim(b,frame,w+.10,.095,.12,x+.067,yy,zCenter,0,Math.PI/2);
+  trim(b,M.chrome,w,.025,.025,x+.104,yy+(yy<y?.047:-.047),zCenter,0,Math.PI/2);
+ }
+ for(let i=0;i<=count;i++){
+  const zz=zCenter-w/2+i*bay;
+  trim(b,M.edge,.115,height+.13,.15,x+.014,y,zz,0,Math.PI/2);
+  trim(b,frame,.078,height+.08,.13,x+.067,y,zz,0,Math.PI/2);
+ }
+ for(let i=0;i<count;i++){
+  const zz=zCenter-w/2+(i+.5)*bay;
+  for(const yy of [y-height/2+.085,y+height/2-.085])trim(b,frame,bay-.12,.036,.045,x+.112,yy,zz,0,Math.PI/2);
+  for(const sign of [-1,1])trim(b,frame,.036,height-.21,.045,x+.112,y,zz+sign*(bay/2-.08),0,Math.PI/2);
+  const matrix=new T.Matrix4().makeRotationY(Math.PI/2);matrix.setPosition(x+.135,y-.24,zz+bay/2-.14);
+  aluminiumHandle(b.scope(matrix),M,0,0,0,Math.PI/2);
+ }
+ trim(b,M.beech,w+.24,.42,.052,x+.095,y-height/2-.035,zCenter,Math.PI/2,0,Math.PI/2,.023);
+ const fins=[];for(let i=0;i<count;i++){
+  const z=zCenter-w/2+(i+.5)*w/count;
+  for(let k=0;k<12;k++)fins.push([x+.10,.67,z+(k-5.5)*.10,1,1,1,0,Math.PI/2,0]);
+  for(const yy of [.30,1.04])trim(b,white,1.31,.09,.20,x+.1,yy,z,0,Math.PI/2);
+ }
+ finishBatch(b);visualOnly(instanced(root,profile(.068,.68,.18,.025),white,fins));
 }
 function classroomBoard(b,M,x,z,y,w,h,ry){
  const chalk=new T.MeshStandardMaterial({color:0x344c40,roughness:.91});b.add(new T.PlaneGeometry(w,h),chalk,x,y,z,0,ry,0);
@@ -168,14 +190,56 @@ function skinCabinets(engine,root){
  for(const [g,opt] of engine.objects){
   if(!opt.solid||opt.draggable||!g.isGroup||g.children.length!==1)continue;
   const o=g.children[0],p=o.geometry?.parameters;if(!p||o.geometry.type!=='BoxGeometry'||p.width<2.1||p.height<.62||p.height>1.05||p.depth<.7||Math.abs(o.position.y-p.height/2)>.04)continue;
-  // Same solid cabinet envelope, only the cabinet face and top are dressed.
-  o.material=M.beech;o.castShadow=false;const b=new Batch(g),{width:w,height:h,depth:d}=p,z=o.position.z;
-  boxBatch(b,M.work,w,.025,d,0,h-.01,z);
-  const n=Math.max(2,Math.round(w/.83)),cw=w/n;
-  for(let i=0;i<n;i++){const xx=-w/2+(i+.5)*cw;boxBatch(b,M.edge,.009,h-.14,.006,xx-cw/2+.022,h*.49,z+d/2+.004);boxBatch(b,M.steel,.23,.032,.035,xx,h*.76,z+d/2+.025);}
-  boxBatch(b,M.edge,w,.075,.035,0,.065,z+d/2);
-  finishBatch(b);
+  o.material=new T.MeshBasicMaterial({visible:false,side:o.material.side});o.castShadow=false;
+  const b=new Batch(g);steelBench(b,M,p.width,p.depth,p.height,o.position.z);finishBatch(b);
  }
+}
+function styleDoor(engine,root,hidden,remember,title){
+ const M=cleanMaterials(),d=engine.door,old=d.children.slice(),leaf=old[0],p=leaf.geometry.parameters,w=p.width,h=p.height;
+ for(const o of old){remember(o);o.material=hidden;o.castShadow=false;}
+ const moving=visualRoot(d);moving.name='Furniertür mit echten Beschlägen';
+ const mb=new Batch(moving);doorDetails(mb,M,w,h,leaf.position.x,engine.lockMaterial);finishBatch(mb);
+ const b=new Batch(root),z=d.position.z-.18;
+ // Hide only the old jambs, transom and duplicate signs; tunnel stays.
+ for(const {object:o} of engine.portalParts){
+  if(o===d||!o.isMesh)continue;const q=o.geometry.parameters;
+  if(o===engine.sign.mesh||o===engine.roomStatus.mesh||Math.abs(o.position.z-z)<.20&&q.depth<=.32&&o.position.y>.6){remember(o);o.material=hidden;o.castShadow=false;}
+ }
+ const frameW=w+.04,top=h+.10;
+ for(const side of [-1,1]){
+  const x=side*(frameW/2+.105);
+  trim(b,M.edge,.21,top+.08,.29,x,top/2,z,0,0,0,.005);
+  trim(b,M.steel,.13,top+.04,.24,x,top/2,z+.016,0,0,0,.008);
+  trim(b,M.beech,.064,top+.02,.055,x+side*.051,top/2,z+.143);
+ }
+ trim(b,M.edge,frameW+.42,.19,.29,0,top,z);
+ trim(b,M.steel,frameW+.34,.12,.24,0,top+.015,z+.02);
+ const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d');
+ const gradient=ctx.createLinearGradient(0,0,0,256);gradient.addColorStop(0,'#e5e5dd');gradient.addColorStop(.48,'#b5b9b9');gradient.addColorStop(1,'#e0e3df');ctx.fillStyle=gradient;ctx.fillRect(0,0,1024,256);
+ for(let i=0;i<256;i+=3){ctx.fillStyle=i%2?'rgba(255,255,255,.10)':'rgba(0,0,0,.08)';ctx.fillRect(0,i,1024,1);}
+ const name=engine.levelNumber===0||!engine.levelNumber?'TUTORIAL':title||'LEVEL '+engine.levelNumber;
+ text(ctx,name.toUpperCase(),512,128,name.length>26?65:92,'#27343a','center',958);
+ const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=8;
+ trim(b,M.steel,2.47,.50,.035,0,top+.41,z+.17,0,0,0,.012);
+ b.add(new T.PlaneGeometry(2.42,.46),new T.MeshBasicMaterial({map:texture,toneMapped:false}),0,top+.41,z+.192);
+ for(const x of [-1.17,1.17])b.cylinder(M.chrome,.015,.012,x,top+.41,z+.205,.015,Math.PI/2);
+ finishBatch(b);
+ return moving;
+}
+function classroomShelves(b,M,h,root){
+ const folders=[];
+ // High wall-mounted teaching shelves, outside reachable/interactive space.
+ for(const center of [-h*.48,h*.48]){
+  const x=h-.18,z=center,y=4.20,w=2.65;
+  for(const k of [0,1,2]){
+   const yy=y+k*.42;trim(b,M.work,w,.32,.026,x-.13,yy,z,Math.PI/2,0,Math.PI/2);
+   for(const s of [-1,1])trim(b,M.steel,.045,.33,.045,x-.06,yy-.15,z+s*(w/2-.10));
+  }
+  for(const side of [-1,1])trim(b,M.steel,.045,1.10,.065,x,y+.36,z+side*(w/2-.07));
+  for(const row of [0,1])for(let i=0;i<17;i++)if((i+row)%5!==4)folders.push([x-.16,y+.16+row*.42,z-w*.43+i*.115,1,1,1,0,-Math.PI/2,0]);
+ }
+ const books=visualOnly(instanced(root,profile(.095,.30,.23,.012),new T.MeshStandardMaterial({color:0xffffff,roughness:.67}),folders));
+ const colors=[0x597480,0xb88b4e,0x58765d,0x9c5350,0xd9d3c4];for(let i=0;i<folders.length;i++)books.setColorAt(i,new T.Color(colors[i%colors.length]));books.instanceColor.needsUpdate=true;
 }
 function schoolProjector(root,media,h){
  if(!media?.projector)return;
@@ -190,7 +254,7 @@ function schoolProjector(root,media,h){
  const end=V(0,2.45,h-.70),start=V(x,y,z+.24),d=end.clone().sub(start),cone=visualOnly(new T.Mesh(new T.CylinderGeometry(.065,1.22,d.length(),32,1,true),softLightMaterial()));
  cone.position.copy(start).addScaledVector(d,.5);cone.quaternion.setFromUnitVectors(V(0,1,0),d.clone().normalize().negate());root.add(cone);lock(cone);
 }
-export function applySchoolroom(engine,media=null){
+export function applySchoolroom(engine,media=null,title=''){
  const r=engine.renderer,scene=engine.scene,h=engine.roomHalf,M=cleanMaterials(),root=visualRoot(engine.levelRoot);root.name='Schulzimmer Architektur · rein visuell';
  const snapshots=[],remember=o=>snapshots.push([o,o.material,o.castShadow,o.receiveShadow]);
  const oldEnv=scene.environment,oldBG=scene.background,oldHem=[engine.ambientLight.color.clone(),engine.ambientLight.groundColor.clone(),engine.ambientLight.intensity],oldLights=[engine.mainLight,engine.fillLight].map(o=>[o,o.visible,o.intensity]);
@@ -201,24 +265,26 @@ export function applySchoolroom(engine,media=null){
  for(const o of engine.roomShell){
   remember(o);const p=o.geometry.parameters,y=o.position.y;
   if(o===engine.museumFloor){o.material=floor;o.castShadow=false;continue;}
-  if(p.height>=3){o.material=wall;o.castShadow=false;continue;}
+  if(p.height>=3){o.material=o.position.x<-h+.01&&p.width<.3?hidden:wall;o.castShadow=false;continue;}
   if(y>7.5&&p.width>10){o.material=ceiling;o.castShadow=false;continue;}
   if(y>7){o.material=hidden;o.castShadow=false;continue;}
   o.material=M.edge;o.castShadow=false;
  }
- // Retain the original hinged door, lock indicator and doorway clearance.
- for(const {object:o} of engine.portalParts){if(o===engine.door||!o.isMesh||o.material.map)continue;remember(o);if(o.geometry.parameters?.height<1||o.position.y>3.5||o.position.z> -h-.45)o.material=M.door;}
- for(const [i,o] of engine.door.children.entries()){if(o.material===engine.lockMaterial)continue;remember(o);o.material=i===0?M.door:i===4?M.chrome:M.beech;}
+ const movingDoor=styleDoor(engine,root,hidden,remember,title);
  const b=new Batch(root),panels=[],diffusers=[];
- for(let z=-h+3;z<h;z+=5.5)for(let x=-h+3;x<h;x+=5.5){panels.push([x,7.43,z,2.9,.075,.53]);diffusers.push([x,7.38,z,2.74,.032,.46]);}
- for(const [m,poses] of [[M.beech,panels],[M.lamp,diffusers]])visualOnly(instanced(root,new T.BoxGeometry(1,1,1),m,poses));
- classroomWindows(root,{x:-h+.127,length:Math.max(8,h*1.65),y:4.28,height:2.64});
+ for(let z=-h+3;z<h;z+=5.5)for(let x=-h+3;x<h;x+=5.5){panels.push([x,7.43,z,1,1,1,Math.PI/2,0,0]);for(const offset of [-.145,0,.145])diffusers.push([x,7.38,z+offset,1,1,1,Math.PI/2,0,0]);}
+ visualOnly(instanced(root,profile(2.90,.53,.060,.025),M.steel,panels));
+ visualOnly(instanced(root,profile(2.74,.125,.026,.018),M.lamp,diffusers));
+ const shafts=[];for(let x=-h+5;x<h;x+=10)for(let z=-h+5;z<h;z+=10)shafts.push([x,6.42,z,1,1,1]);
+ visualOnly(instanced(root,new T.CylinderGeometry(.29,1.08,1.89,16,1,true),softLightMaterial(),shafts));
+ classroomWindows(root,{x:-h+.11,length:Math.max(8,h*1.65),y:4.28,height:2.64,wallMaterial:wall,wallSpan:2*h});
+ classroomShelves(b,M,h,root);
  // Front wall: useful dark chalk contrast behind the holograms, screen
  // itself remains in its original position and fully interactive.
  for(const side of [-1,1]){const w=Math.min(7.35,h-3.5),x=side*Math.min(h-4.05,7.6);classroomBoard(b,M,x,h-.137,3.35,w,3.4,Math.PI);}
  // Neutral pin rail along the opposite wall, and a small switch beside door.
- boxBatch(b,M.beech,.055,.18,Math.max(6,h*1.58),h-.147,3.55,0);
- boxBatch(b,M.pearl,.14,.22,.04,2.02,1.37,-h+.14);boxBatch(b,M.edge,.064,.09,.018,2.02,1.37,-h+.173);
+ trim(b,M.beech,Math.max(6,h*1.58),.18,.055,h-.147,3.55,0,0,-Math.PI/2);
+ trim(b,M.pearl,.14,.22,.04,2.02,1.37,-h+.14);trim(b,M.edge,.064,.09,.018,2.02,1.37,-h+.173);trim(b,M.pearl,.18,.16,.035,2.02,.40,-h+.14);for(const x of [1.985,2.055])b.cylinder(M.edge,.013,.006,x,.40,-h+.162,.013,Math.PI/2);
  finishBatch(b);
  schoolProjector(root,media,h);skinCabinets(engine,root);
  engine.ambientLight.color.set(0xfff4e2);engine.ambientLight.groundColor.set(0xc5a780);engine.ambientLight.intensity=1.12;
@@ -227,7 +293,7 @@ export function applySchoolroom(engine,media=null){
  const sc=key.shadow.camera,span=h+1,map=2048;key.shadow.mapSize.set(map,map);const step=2*span/map,snap=n=>Math.round(n/step)*step;key.target.position.set(snap(0),0,snap(0));sc.left=-span;sc.right=span;sc.top=span;sc.bottom=-span;sc.near=.1;sc.far=55;sc.updateProjectionMatrix();key.shadow.normalBias=.015;key.shadow.bias=-.00014;
  root.add(key,key.target);r.setPixelRatio(Math.min(globalThis.devicePixelRatio||globalThis.window?.devicePixelRatio||1,1.25));r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.98;r.outputColorSpace=T.SRGBColorSpace;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
  for(const g of engine.levelRoot.children.filter(o=>o.userData.cleanroomBench)){g.traverse(o=>{if(o.isMesh&&o!==g.children[0])o.castShadow=false;});batchBenchFrames(engine,g);}
- const prev=engine.levelCleanup;engine.setCleanup(()=>{try{for(const [o,m,cast,receive] of snapshots){o.material=m;o.castShadow=cast;o.receiveShadow=receive;}const [a,b,c]=oldHem;engine.ambientLight.color.copy(a);engine.ambientLight.groundColor.copy(b);engine.ambientLight.intensity=c;for(const [o,visible,intensity] of oldLights){o.visible=visible;o.intensity=intensity;}scene.environment=oldEnv;scene.background=oldBG;contact.dispose();for(const m of [floor,wall,ceiling]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}hidden.dispose();}finally{prev?.();}});
+ const prev=engine.levelCleanup;engine.setCleanup(()=>{try{for(const [o,m,cast,receive] of snapshots){o.material=m;o.castShadow=cast;o.receiveShadow=receive;}const [a,b,c]=oldHem;engine.ambientLight.color.copy(a);engine.ambientLight.groundColor.copy(b);engine.ambientLight.intensity=c;for(const [o,visible,intensity] of oldLights){o.visible=visible;o.intensity=intensity;}scene.environment=oldEnv;scene.background=oldBG;movingDoor.removeFromParent();movingDoor.traverse(o=>o.geometry?.dispose());contact.dispose();for(const m of [floor,wall,ceiling]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}hidden.dispose();}finally{prev?.();}});
  return root;
 }
 // Backwards-compatible test/module entry point; now applies to all rooms.

@@ -4,9 +4,9 @@ import {PIECES,ORIENTATIONS,normalize,shapeKey,turn,createSoma,assemblyPath,solv
 import {CAMPAIGNS} from '../config.js';
 import {token} from '../core/crypto.js';
 
-test('Drei Kampagnen: gemeinsames Tutorial ausserhalb von jeweils zehn Mathematiklevels',()=>{
+test('Drei Kampagnen: gemeinsames Tutorial ausserhalb von jeweils elf Mathematiklevels',()=>{
  assert.equal(CAMPAIGNS.length,3);
- for(const c of CAMPAIGNS){assert.equal(c.levels.length,10);assert.equal(c.tutorial.module,'soma');assert.ok(c.tutorial.available);assert.equal(c.tutorial.video,'assets/videos/00-soma.mp4')}
+ for(const c of CAMPAIGNS){assert.equal(c.levels.length,11);assert.equal(c.tutorial.module,'soma');assert.ok(c.tutorial.available);assert.equal(c.tutorial.video,'assets/videos/00-soma.mp4')}
  assert.equal(token(CAMPAIGNS[0].levels[1],'Mathetest'),'BRBTDTLDXZ');
  assert.equal(new Set(CAMPAIGNS.map(c=>token(c.levels[0],'Mathetest'))).size,3)
 });

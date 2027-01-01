@@ -19,7 +19,7 @@ function engine(h=8.5){
  e.roomHalf=h;e.interactionReach=2.4;e.ray=new T.Raycaster();e.pointer=new T.Vector2();e.camera=new T.PerspectiveCamera(62,1,.06,70);e.camera.rotation.order='YXZ';e.camera.position.set(0,1.7,4.35);e.mainTable=new T.Group();e.mainTable.visible=false;e.mainTableHalf={x:1.9,z:.85};e.audio={play(){}};e.selectionBox={visible:false,box:new T.Box3()};e.state='playing';e.keys=new Set();e.yaw=0;e.pitch=0;return e;
 }
 function context(h,d=0){const e=engine(h),completed=new Set();return {engine:e,difficulty:d,updates:[],active:true,feedback(){},completed,fresh:freshFactory('test'+Math.random()),done(id){completed.add(id);return true;}};}
-test('Alle 30 Räume bauen ihre physischen Maschinen und die originalen Bauplatten',()=>{
+test('Alle 33 Räume bauen ihre physischen Maschinen und die originalen Bauplatten',()=>{
  for(const c of CAMPAIGNS)for(const l of c.levels){const ctx=context(l.roomHalf,c.difficulty);const built=buildSpatial(ctx,l.module);assert.equal(built.length,stationInfo(l.module).length);
   buildSoma(ctx,{center:GEOMETRY_LAYOUT.soma,compact:true,figure:'cube'});buildTangram(ctx,{figure:'square',center:GEOMETRY_LAYOUT.tangram});
   const bad=[...ctx.engine.objects].filter(([o,v])=>v.draggable&&!ctx.engine.validObject(o)).map(([o])=>o.name);
@@ -357,5 +357,38 @@ test('Tutorial: Tafeln, Körper und Flächen an den Originaltischen tatsächlich
   look(e,projector.pos.clone().add(V(0,1.4,0)),end);e.moveHeld();projector.update(.016);assert.ok(projector.target.visible);e.placeHeld('left');assert.equal(projector.body,item);assert.ok(projector.model.planar);assert.equal(e.held,null);
   // Greifen von realistischer Augenhöhe, nicht aus dem Projektionszentrum.
   const view=projector.display.localToWorld(V(0,-1.38,0));look(e,view,end);assert.equal(e.pick(),projector.display);projector.retrieve();assert.equal(e.held,item.body);assert.equal(projector.model,null);e.placeHeld('right');assert.equal(e.held,null);assert.ok(item.body.position.distanceTo(home)<1e-7);assert.ok(ctx.completed.has('shapes'));assert.equal(f.assigned.filter(Boolean).length,7);
+ }
+});
+
+import {SEQUENCE_TYPES,makeSequence,validateSequence,sequenceStation} from '../levels/number-sequences.js';
+test('Zahlenreihen: 1’080 zufällige Sätze mit eindeutigen Karten und korrekten Regeln',()=>{
+ for(let d=0;d<3;d++)for(const [kind] of SEQUENCE_TYPES)for(let i=0;i<40;i++){
+  const s=makeSequence(kind,d),v=s.values,delta=v.slice(1).map((n,j)=>n-v[j]);
+  assert.equal(v.length,7);assert.equal(s.options.length,6);assert.equal(new Set(s.options).size,6);
+  assert.deepEqual(s.shown,v.slice(0,5));assert.deepEqual(s.answers,v.slice(5));
+  assert.ok(s.answers.every(n=>s.options.includes(n)));
+  assert.ok(validateSequence(s,s.answers.map(value=>({value}))));
+  assert.equal(validateSequence(s,[{value:s.answers[1]},{value:s.answers[0]}]),false);
+  if(kind==='plus'||kind==='minus'){assert.equal(new Set(delta).size,1);assert.ok(kind==='plus'?delta[0]>0:delta[0]<0);}
+  if(kind==='growing'||kind==='growingDown')assert.ok(delta.slice(1).every((n,j)=>Math.abs(n)>Math.abs(delta[j])));
+  if(kind==='fibonacci'){assert.ok(v[0]>5&&v[1]>5);assert.ok(v.slice(2).every((n,j)=>n===v[j]+v[j+1]));}
+  if(kind==='squares')assert.ok(v.every(n=>Number.isInteger(Math.sqrt(n))));
+  if(kind==='alternating'){assert.equal(v[1]/v[0],v[3]/v[2]);assert.equal(v[2]-v[1],v[4]-v[3]);}
+ }
+});
+test('Alle neun Zahlenreihenstationen: Fehlkarte korrigieren, tatsächlich greifen und einrasten',()=>{
+ for(const [kind] of SEQUENCE_TYPES){
+  const ctx=context(14),a=apparatus(ctx,'folge-'+kind,'Reihe',[0,0,-5,0]),m=sequenceStation(a,kind),e=ctx.engine,g=a.g;
+  function put(piece,i){
+   const from=piece.obj.getWorldPosition(V()),near=g.worldToLocal(from.clone());
+   look(e,from,g.localToWorld(V(near.x,1.7,1.55)));e.grab(piece.obj);assert.equal(e.held,piece.obj);
+   const p=m.slots[i].p,target=g.localToWorld(V(...p));look(e,target,g.localToWorld(V(p[0],1.7,1.60)));
+   e.moveHeld();e.placeHeld('left');assert.equal(e.held,null);assert.equal(m.placed[i],piece);
+  }
+  put(m.pieces.find(p=>p.value===m.spec.answers[1]),0);
+  ctx.updates.forEach(fn=>fn(.016));assert.ok(!ctx.completed.has(a.id));
+  put(m.pieces.find(p=>p.value===m.spec.answers[1]),1);
+  put(m.pieces.find(p=>p.value===m.spec.answers[0]),0);
+  ctx.updates.forEach(fn=>fn(.016));assert.ok(ctx.completed.has(a.id),kind);
  }
 });

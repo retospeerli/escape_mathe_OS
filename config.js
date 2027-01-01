@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
-// Die Wörter bleiben in ihren bisherigen Positionen: ältere Codes gelten weiter.
-export const VERSION='0.10.6';
+// Bestehende Wörter bleiben beim bisherigen Raum; ältere Codes öffnen diesen unter seiner neuen Nummer.
+export const VERSION='0.10.7';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],
@@ -29,9 +29,18 @@ export const CAMPAIGNS=meta.map(([name,age,focus],difficulty)=>({
  tutorial:{name:'Gameplay-Tutorial',topic:'Spielsteuerung, Recherche, Aufgabenformen, Tangram und SOMA-Würfel',module:'soma',available:true,schabi:'',video:'assets/videos/00-soma.mp4',accent:accents[0],roomHalf:14},
  levels:sequence.map((s,i)=>({name:s[difficulty],word:words[difficulty][i],topic:s[3],
   module:i===0&&difficulty>0?'rational':s[4],roomHalf:14,available:true,
-  prototype:true,difficulty,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
+  prototype:true,difficulty,legacyIndex:i,schabi:'',video:i===0&&difficulty===0?'assets/videos/01-brueche.mp4':i===1&&difficulty===0?'assets/videos/02-primzahlen.mp4':'',
   accent:accents[i],puzzles:[{id:'tangram'},{id:'soma'}]}))
 }));
+
+// New Level 3 in all three campaigns. No old room is replaced.
+const sequenceWords=['ZAHLENREIHEN','SEKZAHLENREIHEN','GYMZAHLENREIHEN'];
+for(const c of CAMPAIGNS)c.levels.splice(2,0,{
+ name:'Zahlenreihen · Musterwerkstatt',word:sequenceWords[c.difficulty],
+ topic:'Konstante und wachsende Abstände, wechselnde Operatoren, Quadrat- und Fibonacci-artige Folgen',
+ module:'sequences',roomHalf:14,available:true,prototype:true,difficulty:c.difficulty,
+ schabi:'',video:'',accent:0x507d87,puzzles:[{id:'tangram'},{id:'soma'}]
+});
 
 // Additional examination mission, without reindexing existing levels.
 export const LEVEL_1A={name:'Prüfungsraum · Forschungshalle',word:'AUSSENMISSION',topic:'Bruchrechnung · 7. Schuljahr',module:'bridge-exam',available:true,exam:true,levelNumber:'1a'};

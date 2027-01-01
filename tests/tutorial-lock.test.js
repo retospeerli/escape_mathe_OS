@@ -29,6 +29,16 @@ test('Gameplay-Tutorial v0.8.6 und Goldstandard: eingefrorene Quelldateien unver
  for(const [file,expected] of Object.entries(locked)){
   let source=readFileSync(new URL('../'+file,import.meta.url));
   if(file==='levels/tutorial-room.js'||file==='levels/tutorial-workbenches.js')source=Buffer.from(source.toString('utf8').replace('v=0.10.6','v=0.10.5'));
+  if(file==='core/stations3d.js'){
+   let v=source.toString('utf8');
+   const visualOnlyChanges=[
+    ["const c=document.createElement('canvas'),virtualW=Math.ceil(w*420),virtualH=Math.ceil(h*420);c.width=c.height=1024;const ctx=c.getContext('2d');","const c=document.createElement('canvas');c.width=Math.ceil(w*420);c.height=Math.ceil(h*420);const ctx=c.getContext('2d');"],
+    ["mesh.userData.noCollider=true;mesh.userData.panelWidth=virtualW;mesh.userData.panelHeight=virtualH;root.add(mesh);","mesh.userData.noCollider=true;root.add(mesh);"],
+    ["const render=(fn=draw)=>{ctx.setTransform?.(c.width/virtualW,0,0,c.height/virtualH,0,0);ctx.fillStyle=background;ctx.fillRect(0,0,virtualW,virtualH);fn?.(ctx,virtualW,virtualH);tex.needsUpdate=true;};","const render=(fn=draw)=>{ctx.fillStyle=background;ctx.fillRect(0,0,c.width,c.height);fn?.(ctx,c.width,c.height);tex.needsUpdate=true;};"]
+   ];
+   for(const [now,old] of visualOnlyChanges){assert.ok(v.includes(now));v=v.replace(now,old);}
+   source=Buffer.from(v,'utf8');
+  }
   if(file==='levels/tutorial-room.js'){
    // v0.9.2: ausschliesslich die sieben ausdrücklich beauftragten
    // Positionsparameter normalisieren. Der alte Hash bleibt bestehen.

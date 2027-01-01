@@ -3,7 +3,7 @@
 import * as T from '../vendor/three.module.min.js';
 const TAU=2*Math.PI;
 export function borosilicateMaterial(){
- return new T.MeshPhysicalMaterial({color:0xd8f4f4,transparent:true,opacity:.22,roughness:.06,metalness:.08,clearcoat:.95,clearcoatRoughness:.06,depthWrite:false,transmission:0,forceSinglePass:true,side:T.FrontSide,envMapIntensity:.95});
+ return new T.MeshPhysicalMaterial({color:0xd8f4f4,transparent:true,opacity:.22,roughness:.06,metalness:.1,clearcoat:.95,clearcoatRoughness:.05,depthWrite:false,transmission:0,forceSinglePass:true,side:T.FrontSide,envMapIntensity:.95});
 }
 const visual=o=>{o.castShadow=false;o.userData.noCollider=true;o.userData.ignoreRay=true;return o;};
 export function glassShell(r,H,coating,base=.014){

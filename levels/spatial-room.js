@@ -1,4 +1,5 @@
 import {apparatus} from '../core/spatial-station.js';
+import {SEQUENCE_TYPES,sequenceStation} from './number-sequences.js';
 import * as M from './spatial-machines.js';
 import {liquidStation,makeFractionSpec} from './liquid-lab.js?v=0.10.6';
 const TASKS={
@@ -78,6 +79,7 @@ export const REGISTRY={
  fractions:F,
  rational:[...F.slice(0,4),station('f4','Temperaturkammer',M.temperature),F[5],F[6],F[7],F[8]],
  primes:P,
+ sequences:SEQUENCE_TYPES.map(([kind,title],i)=>station('seq'+i,title,a=>sequenceStation(a,kind))),
  algebra:[station('n0','Balkenwaage',M.balance),station('n1','Gleichgewicht mit x-Körpern',a=>M.balance(a,'combine')),station('n2','Temperaturkammer',M.temperature),station('n3','Terme als Flächen',M.binomial),station('n4','Bruchgleichheit',a=>M.fractionMatch(a,'equiv'))],
  geometry:[station('n0','Umfangsrahmen',M.perimeter),station('n1','Fläche mit Aussparung',a=>M.areaTiles(a,'hole')),station('n2','Plattenfläche',a=>M.areaTiles(a,'rectangle')),station('n3','Kreisring und Umfang',M.circleWheel),station('n4','Flächentransfer · Pythagoras',M.pythagoras),station('n5','Dreiecksfläche',M.triangleArea)],
  binomials:[station('n0','Quadrat aus vier Termplatten',M.binomial),station('n1','Flächenalgebra',a=>M.binomialCut(a,'minus')),station('n2','Differenz der Quadrate',a=>M.binomialCut(a,'difference')),station('n3','Faktor-Baum',M.factorTree),station('n4','Balkenwaage',M.balance)],
