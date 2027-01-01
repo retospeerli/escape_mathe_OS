@@ -1,0 +1,38 @@
+[
+  [
+    "levels/tutorial-water-v084.js",
+    " function local(v)",
+    "\n}",
+    "0a399388351de928aaee54eb6250311aae9436cd5a735ec336b27a7116c6dbe1"
+  ],
+  [
+    "levels/tutorial-workbenches.js",
+    " let angle=0,velocity=0,prior=0;",
+    "export function tableWater",
+    "872c0c197291b3c64b8a54d64cd747599c8f9b4b8b29efab06ccd2cdb688740b"
+  ],
+  [
+    "levels/tutorial-room.js",
+    "export function buildTutorial(ctx)",
+    "\n}",
+    "2971db6baa3f3084f5cf8875ec4aca04779f0a9fb66f6b2d911d4d76184b356b"
+  ],
+  [
+    "levels/tutorial-room.js",
+    " function placeCard(c){",
+    " fresh(ctx,'tutorial-numbers'",
+    "75ff12ed8cea008355469fdc94c9060a59248b22aaca8567bbc544291ca5e58b"
+  ],
+  [
+    "levels/tutorial-room.js",
+    " function mountBody(root,k){",
+    " fresh(ctx,'tutorial-bodies'",
+    "44f191d81331df781b039fdc2a748f1c6662326875eb9424aaf2c6c3c170e610"
+  ],
+  [
+    "levels/tutorial-room.js",
+    "  active:()=>!locked&&allowed(ctx,'shapes')",
+    " return {g,cards,shapes,done,slots,assigned}",
+    "92f985b6019b65d234ba6e0f0eca57fda6426f021f91b5ef4ede83b8803af2b6"
+  ]
+]

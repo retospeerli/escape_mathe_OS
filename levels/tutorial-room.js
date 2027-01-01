@@ -1,6 +1,7 @@
 // Ein gemeinsames Gameplay-Tutorial in allen drei Escaperooms.
 import {T,V,box,material,screen,panel,text} from '../core/stations3d.js';
-import {workbench,tableScale,tableWater} from './tutorial-workbenches.js';
+import {workbench,tableScale,tableWater} from './tutorial-workbenches.js?v=0.10.5';
+import {cleanScreen,cleanPanel,shapeNameAtlas,holoPad,INK,MUTED} from '../core/cleanroom-visuals.js';
 import {fresh,rand,shuffle} from '../core/run-variation.js';
 import {buildSoma} from './soma-room.js';
 import {buildTangram} from './tangram-room.js';
@@ -47,7 +48,7 @@ const allowed=(ctx,id)=>ctx.require?.(id)!==false;
 const xsFor=(n,gap)=>Array.from({length:n},(_,i)=>(i-(n-1)/2)*gap);
 const okColor='#8ff0b8';
 function countLine(p,caption,n,total){
- p.render((c,w,h)=>{text(c,caption,w*.5,h*.27,h*.20,'#e7f3ed','center',w*.94);text(c,n+' / '+total,w*.5,h*.73,h*.24,n===total?okColor:'#b4d8de');});
+ p.render((c,w,h)=>{text(c,caption,w*.5,h*.27,h*.20,INK,'center',w*.94);text(c,n+' / '+total,w*.5,h*.73,h*.24,n===total?'#007e55':MUTED);});
 }
 function labelText(c,w,h,label,ink='#18323d'){
  const parts=label.split(' '),lines=parts.length>1?[parts.slice(0,-1).join(' '),parts.at(-1)]:[label];
@@ -104,10 +105,10 @@ function plaque(ctx,g,{id,label,x,y,z=.40,width=.76,height=.42,active,grab,place
 }
 function numbersStation(ctx){
  const g=workbench(ctx.engine,...(ctx.tutorialLayout?.numbers||[-6.25,3.65,Math.PI/2]),'ZAHLEN ORDNEN',5.05),e=ctx.engine,xs=xsFor(5,.94),assigned=Array(5).fill(null),cards=[];
- const heading=screen(g,4.75,.45,0,2.16,-.55);
- const slots=xs.map((x,i)=>screen(g,.82,.53,x,1.63,-.53,(c,w,h)=>{text(c,String(i+1),w*.5,h*.5,h*.40,'#9cb9bf');}));
+ const heading=cleanScreen(g,4.75,.45,0,2.16,-.55);
+ const slots=xs.map((x,i)=>cleanScreen(g,.82,.53,x,1.63,-.53,(c,w,h)=>{text(c,String(i+1),w*.5,h*.5,h*.40,MUTED);}));
  // Strenge aufsteigende Ordnung: jedes Relationszeichen ist <, nie =.
- for(let i=0;i<xs.length-1;i++)panel(g,.115,.32,(xs[i]+xs[i+1])/2,1.63,-.405,(c,w,h)=>text(c,'<',w/2,h/2,w*.88,'#f9d477'),'#142e3b');
+ for(let i=0;i<xs.length-1;i++)panel(g,.115,.32,(xs[i]+xs[i+1])/2,1.63,-.405,(c,w,h)=>text(c,'<',w/2,h/2,w*.88,'#006b7b'),'#eaf3f6');
  const draw=()=>countLine(heading,'Ordne von der kleinsten zur grössten Zahl',assigned.filter(Boolean).length,5);
  draw();
  function placeCard(c){
@@ -138,7 +139,7 @@ function makeBody(kind,color){
   default:throw Error('Unbekannter Körper');
  }
  const root=new T.Group(),mesh=new T.Mesh(geometry,new T.MeshPhysicalMaterial({color,transparent:true,opacity:.67,roughness:.24,metalness:.04,depthWrite:false}));
- mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+ mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);
  if(['cube','cuboid','pyramid'].includes(kind)){
   const edges=new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({color,transparent:true,opacity:.95}));root.add(edges);
  }
@@ -146,11 +147,11 @@ function makeBody(kind,color){
 }
 function bodiesStation(ctx){
  const e=ctx.engine,g=workbench(e,...(ctx.tutorialLayout?.bodies||[-6.25,-2.65,Math.PI/2]),'KÖRPER BENENNEN',5.9),xs=xsFor(6,.92),done=new Set(),bodies=[],assigned=Array(6).fill(null);let locked=false;
- const heading=screen(g,5.55,.44,0,2.15,-.76);
+ const heading=cleanScreen(g,5.55,.44,0,2.15,-.76);
  const names=fresh(ctx,'tutorial-body-labels',()=>shuffle(TUTORIAL_BODIES),[2,4,0,5,1,3].map(j=>TUTORIAL_BODIES[j]));
  const labels=names.map((spec,i)=>{
-  const x=xs[i],pad=box(.79,.047,.64,material(0x52737c),x,.825,-.30);g.add(pad);
-  return screen(g,.81,.36,x,1.63,-.65,(c,w,h)=>labelText(c,w,h,spec.name,'#eaf4f5'));
+  const x=xs[i],pad=box(.79,.047,.64,material(0x7c9fab),x,.825,-.30);g.add(pad);
+  return cleanScreen(g,.81,.36,x,1.63,-.65,(c,w,h)=>labelText(c,w,h,spec.name,INK));
  });
  const draw=()=>countLine(heading,'Stelle jeden Körper zum richtigen Namen.',assigned.filter(Boolean).length,6);draw();
  function mountBody(root,k){
@@ -192,12 +193,14 @@ function bodiesStation(ctx){
 }
 function shapesStation(ctx){
  const g=workbench(ctx.engine,...(ctx.tutorialLayout?.shapes||[6.25,-2.65,-Math.PI/2]),'FLÄCHEN BENENNEN',6.2),e=ctx.engine,xs=xsFor(7,.84),done=new Set(),cards=[],assigned=Array(7).fill(null);let locked=false;
- const heading=screen(g,5.98,.40,0,2.86,-.55);
+ const heading=cleanScreen(g,5.98,.40,0,2.86,-.55);
  const shapes=fresh(ctx,'tutorial-shape-models',()=>shuffle(TUTORIAL_SHAPES),[4,1,3,0,6,2,5].map(i=>TUTORIAL_SHAPES[i]));
  // Feste Namen statt fest montierter Modelle. Die Figuren selbst bestehen aus echten ebenen Konturen.
- shapes.forEach((spec,i)=>panel(g,.77,.48,xs[i],1.98,-.53,(c,w,h)=>labelText(c,w,h,spec.label,'#e6faf9'),'#17343f'));
- const slots=shapes.map((s,i)=>screen(g,.77,.44,xs[i],1.42,-.53,(c,w,h)=>text(c,'Fläche hier',w/2,h/2,h*.21,'#a4bec7')));
- const draw=()=>countLine(heading,'Ordne die Flächen den Namen zu. Danach: Hologramm.',done.size,7);draw();
+ shapeNameAtlas(g,shapes,xs,labelText);
+ const slots=shapes.map((s,i)=>holoPad(g,.77,.44,xs[i],1.42,-.53));
+ // Purely visual status. Existing complete-arrangement validation and sounds remain untouched.
+ let pulseTime=0;ctx.updates.push(dt=>{pulseTime+=dt;slots.forEach((pad,i)=>pad.show(pulseTime,assigned[i]?.id===shapes[i].id));});
+ const draw=()=>{countLine(heading,'Ordne die Flächen den Namen zu. Danach: Hologramm.',done.size,7);slots.forEach((pad,i)=>pad.show(pulseTime,assigned[i]?.id===shapes[i].id));};draw();
  fresh(ctx,'tutorial-shape-labels',()=>shuffle(TUTORIAL_SHAPES),TUTORIAL_SHAPES).forEach((spec,i)=>cards.push(plaque(ctx,g,{id:spec.id,label:spec.label,x:xs[i],width:.76,height:.42,figure:true,
   active:()=>!locked&&allowed(ctx,'shapes'),grab(c){const old=assigned.indexOf(c);if(old>=0)assigned[old]=null;done.delete(c.id);draw();},place(c){
    const k=targetIndex(e,g,xs,{y:1.56,dy:.46,dx:.39});

@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {LabEngine,THREE as T} from '../core/lab-engine.js';
+import {V} from '../core/stations3d.js';
+import {applyCleanroom,cleanMaps} from '../core/cleanroom-visuals.js';
+import {litreGraduations} from '../levels/cleanroom-water.js';
+import {buildTutorial,tutorialSteps} from '../levels/tutorial-room.js';
+import {TUTORIAL_LAYOUT,installGeometryHolograms} from '../levels/geometry-holograms.js';
+import {createTaskProgress} from '../core/level-progress.js';
+import {setupDom} from './helpers/launcher-dom.js';
+const root=new URL('../',import.meta.url);
+test('Reinraum: Wasser- und Waagenablauf, Zuordnen, Tutorial-Aufbau entsprechen exakt dem Stand 0.10.4',()=>{
+ const cases=JSON.parse(readFileSync(new URL('tests/cleanroom-logic-baseline.json',root)));
+ for(const [file,a,b,hash] of cases){
+  const s=readFileSync(new URL(file,root),'utf8'),begin=s.indexOf(a),end=b==='\n}'?s.lastIndexOf(b)+b.length:s.indexOf(b,begin);
+  assert.ok(begin>=0&&end>begin);assert.equal(createHash('sha256').update(s.slice(begin,end)).digest('hex'),hash,file+' '+a);
+ }
+});
+test('Messskalen: je Liter exakt fünf Teilintervalle, korrekte Füllhöhen',()=>{
+ for(const cap of [3000,5000]){
+  const H=.014+cap*1e-6*27/(Math.PI*.29*.29),ticks=litreGraduations(cap,H);
+  assert.equal(ticks.length,cap/200+1);assert.equal(ticks[0].height,.014);assert.equal(ticks.at(-1).height,H);
+  assert.deepEqual(ticks.filter(t=>t.major).map(t=>t.ml),Array.from({length:cap/1000+1},(_,i)=>1000*i));
+  for(const t of ticks)assert.ok(Math.abs(t.height-(.014+27*t.ml*1e-6/(Math.PI*.29*.29)))<1e-12);
+ }
+});
+function engine(){
+ setupDom(readFileSync(new URL('index.html',root),'utf8'));
+ const e=Object.create(LabEngine.prototype);
+ Object.assign(e,{scene:new T.Scene(),camera:new T.PerspectiveCamera(62,1.78,.06,70),levelRoot:new T.Group(),objects:new Map(),solids:new Set(),furniture:[],furnitureParts:[],falling:new Map(),rotations:new Map(),rideTargets:new Map(),audio:{play(){}},renderer:{setPixelRatio(n){this.ratio=n;},shadowMap:{autoUpdate:true},render(){},getRenderTarget(){return null;}},ray:new T.Raycaster(),pointer:new T.Vector2(),interactionReach:2.4,state:'playing'});
+ e.scene.add(e.levelRoot);e.buildRoom();e.setRoomHalf(14);e.setMainTableVisible(false);return e;
+}
+const boxes=bs=>bs.map(b=>[...b.min.toArray(),...b.max.toArray()]);
+test('Reinraum: sieben Holo-Pads, tatsächliche flache Figuren, gleiche Kollisionskörper, nur zwei Lichter, alte Raumhaut wird wiederhergestellt',()=>{
+ const e=engine(),ctx={engine:e,updates:[],feedback(){},tutorialLayout:TUTORIAL_LAYOUT,isTutorial:true,active:true,...createTaskProgress(tutorialSteps.map(t=>t.id))};
+ const b=buildTutorial(ctx),h=installGeometryHolograms(ctx,{module:'tutorial',tutorialBodies:b.bodies,tutorialShapes:b.shapes});
+ const prior=e.roomShell.map(m=>[m,m.material,m.castShadow]),objects=[...e.objects],solids=[...e.solids],furniture=boxes(e.furniture),parts=boxes(e.furnitureParts);
+ const physical=objects.map(([o])=>boxes(e.collisionBoxes(o)));
+ const arch=applyCleanroom(e);
+ assert.deepEqual([...e.objects],objects);assert.deepEqual([...e.solids],solids);assert.deepEqual(boxes(e.furniture),furniture);assert.deepEqual(boxes(e.furnitureParts),parts);
+ assert.deepEqual(objects.map(([o])=>boxes(e.collisionBoxes(o))),physical);
+ assert.equal(e.meshBounds(arch).length,0);assert.equal(e.renderer.ratio,1);assert.equal(e.renderer.shadowMap.autoUpdate,false);
+ let lights=0;e.scene.traverseVisible(o=>{if(o.isLight&&o.intensity>0)lights++;});assert.equal(lights,2);
+ for(const [m] of prior)assert.ok(m.material);
+ assert.ok(e.museumFloor.material.normalMap&&e.museumFloor.material.roughnessMap&&e.museumFloor.material.aoMap);
+ assert.equal(b.shapes.slots.length,7);for(const p of b.shapes.slots){assert.equal(p.mesh.material.uniforms.uCorrect.value,0);assert.equal(p.mesh.material.isShaderMaterial,true);}
+ assert.ok(b.shapes.cards.every(c=>c.root.children.length===1&&c.root.children[0].geometry.type==='ShapeGeometry'));
+ for(const v of b.liquid.vessels){assert.ok(v.group.children.some(o=>o.geometry?.type==='LatheGeometry'||o.geometry?.type==='BufferGeometry'));assert.ok(v.group.children.some(o=>o.material?.visible===false&&o.geometry?.type==='CylinderGeometry'));}
+ b.liquid.g.traverse(o=>{if(o.material?.isMeshPhysicalMaterial)assert.equal(o.material.transmission,0);});
+ // This is the primary camera render only; the existing bloom/shadow passes
+ // are independent. Frustum counts are not GPU timings.
+ const frustum=new T.Frustum(),matrix=new T.Matrix4();
+ for(const s of [b.numbers,b.bodies,b.shapes,b.mental,b.liquid]){
+  e.camera.position.copy(s.g.localToWorld(V(0,1.7,2.1)));e.camera.lookAt(s.g.localToWorld(V(0,1.35,-.05)));e.camera.updateMatrixWorld(true);e.scene.updateMatrixWorld(true);
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(e.camera.projectionMatrix,e.camera.matrixWorldInverse));
+  let calls=0;e.scene.traverseVisible(o=>{if((o.isMesh||o.isLine||o.isPoints)&&o.material?.visible!==false&&e.camera.layers.test(o.layers)&&(!o.frustumCulled||frustum.intersectsObject(o)))calls++;});
+  assert.ok(calls<70,s.g.name+': primary view '+calls);
+ }
+ e.levelCleanup();for(const [o,m,cast] of prior){assert.equal(o.material,m);assert.equal(o.castShadow,cast);}
+ assert.equal(e.mainLight.visible,true);assert.equal(e.fillLight.visible,true);
+});

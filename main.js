@@ -1,8 +1,8 @@
 // Der Login bleibt unabhängig von der Engine, Three.js und den Hologrammen.
-import {CAMPAIGNS} from './config.js?v=0.10.4';
+import {CAMPAIGNS} from './config.js?v=0.10.5';
 import {clean,roomForLevel,accessGranted,nextUnlock,entryCode,indexToLevel,levelToIndex,parseLevelIndex} from './core/crypto.js';
-import {createTaskProgress} from './core/level-progress.js?v=0.10.4';
-import {installAdminMenu} from './core/admin-access.js?v=0.10.4';
+import {createTaskProgress} from './core/level-progress.js?v=0.10.5';
+import {installAdminMenu} from './core/admin-access.js?v=0.10.5';
 let freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,T,table,screen,box,material,text,V,
  buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,
  buildSpatial,stationInfo,instructionPanel,installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor;
@@ -11,14 +11,14 @@ function loadGameModules(){
  if(!dependencies){
   const load=(file,promise)=>promise.catch(error=>{throw new Error(file+' · '+(error?.message||String(error)),{cause:error});});
   dependencies=Promise.all([
-   load('core/game-dependencies-v0104.js',import('./core/game-dependencies-v0104.js')),
+   load('core/game-dependencies-v0105.js',import('./core/game-dependencies-v0105.js')),
    load('levels/holograms-v0104.js',import('./levels/holograms-v0104.js'))
   ]).then(([base,holo])=>{
    ({freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,THREE:T,table,screen,box,material,text,V,
     buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,buildSpatial,stationInfo,instructionPanel}=base);
    ({installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor}=holo);
    if(typeof LabEngine!=='function'||typeof installGeometryHolograms!=='function'||typeof lessonFor!=='function')
-    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.4.');
+    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.5.');
   }).catch(error=>{dependencies=null;throw error;});
  }
  return dependencies;
@@ -45,7 +45,7 @@ CAMPAIGNS.forEach((c,i)=>{const b=btn('',()=>showCampaign(i),'campaign');b.appen
 $('campaign').onchange=()=>showCampaign(+$('campaign').value);$('level').onchange=updateLogin;$('player').oninput=updateLogin;showCampaign(0);
 $('login').onsubmit=e=>{e.preventDefault();if(starting)return;name=$('player').value.trim();const i=parseLevelIndex($('level').value),selected=roomForLevel(CAMPAIGNS[campaign],indexToLevel(i));if(clean(name).length<6){$('loginError').textContent='Wähle einen Spielernamen mit mindestens sechs Buchstaben.';return;}if(!selected?.available){$('loginError').textContent='Dieses Level ist noch in Entwicklung.';return;}if(!accessGranted(CAMPAIGNS[campaign],indexToLevel(i),name,$('code').value)){$('loginError').textContent='Der Code passt nicht zu diesem Level und deinem Namen.';return;}playingAsAdmin=false;adminMenu.signOut();start(i);};
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=!msg;clearTimeout(toastTimer);if(msg)toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
-function cleanup(){if(bridge){bridge.dispose();bridge=null;document.body.classList.remove('bridge-mode');$('world').replaceChildren();}if(ctx){ctx.active=false;ctx.timers.forEach(clearTimeout);ctx=null;}if(video){video.pause();video.removeAttribute('src');video.load();video=null;}videoTexture?.dispose();videoTexture=null;engine?.clearLevel();}
+function cleanup(){if(bridge){bridge.dispose();bridge=null;document.body.classList.remove('bridge-mode');$('world').replaceChildren();}if(ctx){ctx.active=false;ctx.timers.forEach(clearTimeout);ctx=null;}if(video){video.pause();video.removeAttribute('src');video.load();video=null;}videoTexture?.dispose();videoTexture=null;engine?.clearLevel();document.body.classList.remove('cleanroom-mode');}
 // Keine leeren Auswahllisten bei einem fehlenden 3D-Modul. Bei Fehlern
 // bleibt die Anmeldung bedienbar, die eigentliche Ursache wird angezeigt.
 async function start(i){
@@ -78,11 +78,11 @@ async function startRoom(i){
  if(modal.open)modal.close();cleanup();index=i;level=roomForLevel(CAMPAIGNS[campaign],indexToLevel(i));won=false;reward=null;$('adminBtn').hidden=!playingAsAdmin;$('rewardBtn').hidden=true;$('home').hidden=true;$('game').hidden=false;
  $('roomMeta').textContent='ESCAPEROOM '+(campaign+1)+' · '+(i===-1?'LEVEL 0 · TUTORIAL':'LEVEL '+(i+1)+' / 10');$('roomTitle').textContent=level.name;
  try{
-  const [{installFractionCanvasAdapter,appendMathText},{upgradeInterior}]=await Promise.all([import('./core/fraction-typography.js'),import('./core/visual-quality.js')]);
+  const [{installFractionCanvasAdapter,appendMathText},{upgradeInterior},{applyCleanroom,skinWorkbench}]=await Promise.all([import('./core/fraction-typography.js'),import('./core/visual-quality.js'),import('./core/cleanroom-visuals.js')]);
   installFractionCanvasAdapter();mathUI=appendMathText;
   if(!engine)engine=new LabEngine($('world'),{onWin:win,onTask:(step,msg)=>toast(msg)});
   if(engine.canvas.parentNode!==$('world'))$('world').replaceChildren(engine.canvas);
-  let visualFrame=0;engine.renderer.setAnimationLoop(now=>{if(visualFrame++%6===0)engine.renderer.shadowMap.needsUpdate=true;engine.frame(now);});
+  let visualFrame=0;engine.renderer.setAnimationLoop(now=>{if(visualFrame++%(i===-1?5:6)===0)engine.renderer.shadowMap.needsUpdate=true;engine.frame(now);});
   if(engine.captureHint)engine.captureHint.textContent='Ins Labor klicken, um die Maussteuerung zu aktivieren.';
   engine.resetRoom();engine.setRoomHalf(level.roomHalf||8.5);engine.setLevelNumber(i+1);engine.setMainTableVisible(false);
   const fresh=freshFactory(campaign+':'+i),tutorial=i===-1,module=level.module,
@@ -114,7 +114,7 @@ async function startRoom(i){
    }
   }
   if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
-  installMedia();ctx.holograms=installGeometryHolograms(ctx,{module,tutorialBodies:tutorialBuilt?.bodies,tutorialShapes:tutorialBuilt?.shapes,lessonKind});engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();upgradeInterior(engine);update();
+  const media=installMedia();if(tutorial){skinWorkbench(media.pc,2.5);document.body.classList.add('cleanroom-mode');}ctx.holograms=installGeometryHolograms(ctx,{module,tutorialBodies:tutorialBuilt?.bodies,tutorialShapes:tutorialBuilt?.shapes,lessonKind});engine.setUpdate(dt=>ctx?.updates.forEach(fn=>fn(dt)));engine.resize();if(tutorial)applyCleanroom(engine);else upgradeInterior(engine);update();
   if(engine.renderer.compileAsync){const loading=$('bridgeLoading');loading.hidden=false;$('bridgeLoadingText').textContent='Labor wird vorbereitet …';$('bridgeLoadProgress').value=70;try{await engine.renderer.compileAsync(engine.scene,engine.camera);$('bridgeLoadProgress').value=100;}finally{loading.hidden=true;}}
   engine.start();
  }catch(err){
@@ -214,7 +214,7 @@ function installMedia(){
  const p=table(e,h>=13.5?10.6:4.6,-h+1.5,0,ctx.isTutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
  if(ctx.isTutorial)instructionPanel(p,'Suche im Mathe-Lexikon nach «'+ctx.researchTarget.title+'».',0,2.91,.01,2.52,.32);
  const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,H)=>{text(c,ctx.isTutorial?'RECHERCHE':'SCHABI',w/2,H*.36,H*.24);text(c,ctx.isTutorial?'Mathe-Lexikon öffnen':level.schabi?'Klicke für Lernmaterial':'Lernseite folgt',w/2,H*.75,H*.12,'#a2e5c5');});
- p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:ctx.isTutorial?'PC-Recherche öffnen':'Schabi öffnen'});
+ p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:ctx.isTutorial?'PC-Recherche öffnen':'Schabi öffnen'});return {pc:p};
 }
 function showReward(final=false){
  const finished=indexToLevel(index);

@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-// v0.8.6: nur die ausdrücklich beauftragten Wasserwerk-Beschriftungs-, Hahn- und Audioänderungen erneut gesperrt.
+// v0.10.5: ausdrücklich beauftragtes Reinraum-Redesign (nur Render-/UI-Code). Unveränderte Goldstandard- und Engine-Hashes bleiben bestehen.
 const locked={
-  'levels/tutorial-water-v084.js':'784988ebab8af757f88c2fd5684da3e1429e6d6b148427dbdad795c3b4ef427a',
-  'levels/tutorial-workbenches.js':'d3ebbb633326f03754b342e13777bad32574330577db2b02343911f66efefae6',
+  'levels/jugs-room.js':'583689961f638a989757b8299f50eadf35ef760f163635c6f77337d21c2d21db',
+  'levels/tutorial-water-v084.js':'7044bf7164e96b6b6d5d6d30aef33554b64aed93438fd40c01867b6df82b91cf',
+  'levels/tutorial-workbenches.js':'47ecc953fa4f31273d14e7dfee2a4a76bed935fcdc62d05019296ade5d217d96',
   'levels/liquid-lab-tutorial-v083.js':'e0dbd34ebf8849ee3ed9d04a145ac75992c739d64f7e3622ab486a7b1c266e9e',
 
   'core/spatial-station-tutorial-v080.js':'c85a0909aaf7d4d33c54264b9fd7cfeea78762f6674a1f1cbb9d65bf2c96b5f1',
   'levels/spatial-machines-tutorial-v080.js':'70d60d00ebe53572aafd909b3b55a09edc69aafecb7a233b7be0c3624dc8a903',
   'levels/liquid-lab-tutorial-v080.js':'0628ea994a4877379d1532ff5b45630091a9acca9faa209684c0a19ca0d5afb7',
-  // v0.10.4: Nur ausdrücklich beauftragte echte konturgenaue Flächen.
+  // v0.10.5: echte konturgenaue Flächen und rein visuelle Holo-Felder.
   // Zahlenkarten und restliches Tutorial unverändert.
-  'levels/tutorial-room.js':'9a9aa39e126a44f88198bf3b01c0ff4581fc0738e69ba6eb9d3b0761653f228e',
+  'levels/tutorial-room.js':'2cde88a07f30e766d8789dd518d6bc40e85ac29a1e3b54f317c44865d8698cdb',
   'core/lab-engine.js':'b4a8b71e6430a3003cbec313bd643c5aebbc85e21b23ad86722702fd330a668c',
   'core/stations3d.js':'4a72cfb3dc4397b9581ad9f9a4038e27c015213954168ee204afdff8b75b0a01',
   'core/run-variation.js':'ac464d926808ac7e79e413b13cc3f1ca74f71dbe301dafc22cde2ce5c0d28820',
