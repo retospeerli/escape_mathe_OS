@@ -11,12 +11,12 @@ export const GEOMETRY_LAYOUT=Object.freeze({
  board:Object.freeze([-MEDIA_X,2.12,MEDIA_Z]),projector:Object.freeze([MEDIA_X,0,MEDIA_Z]),
  tangram:Object.freeze([-5.2,-9.0]),soma:Object.freeze([5.2,-9.0]),
  boardScale:1.12,projectorScale:1.12,boardYaw:Math.PI-INWARD,projectorYaw:INWARD,
- tableX:7.6,tableZ:4.2
+ tableX:7.6,tableZ:12.905
 });
 export const TUTORIAL_LAYOUT=Object.freeze({
- numbers:Object.freeze([-11.75,5.8,Math.PI/2]),bodies:Object.freeze([-11.75,-5.8,Math.PI/2]),
- shapes:Object.freeze([11.75,-5.8,-Math.PI/2]),mental:Object.freeze([11.75,5.8,-Math.PI/2]),
- liquid:Object.freeze([-11.75,0,Math.PI/2]),tangram:GEOMETRY_LAYOUT.tangram,soma:GEOMETRY_LAYOUT.soma
+ numbers:Object.freeze([-13.0,5.8,Math.PI/2]),bodies:Object.freeze([-13.0,-5.8,Math.PI/2]),
+ shapes:Object.freeze([13.0,-5.8,-Math.PI/2]),mental:Object.freeze([13.0,5.8,-Math.PI/2]),
+ liquid:Object.freeze([-13.0,0,Math.PI/2]),tangram:GEOMETRY_LAYOUT.tangram,soma:GEOMETRY_LAYOUT.soma
 });
 export function hologramLayout(roomHalf,{tutorial=false,module='geometry'}={}){
  return {...GEOMETRY_LAYOUT,table:!tutorial&&['geometry','volume'].includes(module)};
@@ -31,7 +31,7 @@ export function installGeometryHolograms(ctx,{module='geometry',tutorialBodies=n
   for(const card of tutorialShapes?.cards||[])projector.addExistingBody(card.root,card.id,()=>ctx.completed.has('shapes'));
   projector.setInfo();
  }
- if(!tutorial&&module==='geometry')projector.makeTheoremCards(l.tableX-5.15,l.tableZ);
+ if(!tutorial&&module==='geometry')projector.makeTheoremCards(-l.tableX,13.15);
  const lesson=lessonKind?new FigurativeBoardLesson(ctx,board,projector,lessonKind):null;
  if(lesson)board.setLesson(lesson);
  const bloom=new SelectiveHologramBloom(e);

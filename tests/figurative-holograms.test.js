@@ -117,7 +117,7 @@ test('Beide Lernaufgaben: physische Raycasts der Glasfelder, Eingabe mit Tastatu
    for(let t=.25;t<duration;t+=.25)ctx.updates.forEach(fn=>fn(.25));
    assert.equal(ctx.completed.size,0);ctx.updates.forEach(fn=>fn(1));
    assert.deepEqual(ctx.doneCalls,[lesson.spec.id]);assert.ok(lesson.projection.root.visible);
-   if(kind==='fibonacci'){assert.ok(lesson.projection.nature.visible);assert.equal(lesson.currentNature().kind,'ammonite');assert.equal(lesson.reviewHits.length,3);assert.ok(lesson.reviewHits.every(r=>r.hit.visible));}
+   if(kind==='fibonacci'){assert.ok(lesson.projection.nature.visible);assert.equal(lesson.currentNature().kind,'ammonite');assert.equal(lesson.reviewHits.length,5);assert.ok(lesson.reviewHits.every(r=>r.hit.visible));}
    else{assert.equal(lesson.projection.lastFallFrame.units,81);assert.ok(lesson.projection.fallSegments.every(s=>s.bar.visible&&s.tick.visible));assert.ok(lesson.projection.fallResult.mesh.visible);assert.match(projector.infoKey,/9,81 m\/s²/);}
    lesson.replay();ctx.updates.forEach(fn=>fn(duration+1));assert.equal(ctx.doneCalls.length,1);
    assert.equal(e.solids.has(lesson.projection.root),false);assert.equal(e.collisionBoxes(lesson.projection.root).length,0);

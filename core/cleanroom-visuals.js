@@ -52,14 +52,61 @@ export function skinWorkbench(g,width){
   text(p,g.name,w/2,h*.48,h*.65,'#faf8ef','center',w*.96);title.material.map.needsUpdate=true;
  }
  const root=visualRoot(g),b=new Batch(root);root.userData.cleanroomTrim=true;
- steelBench(b,M,width,1.70,.8);
- // Slender apparatus-board uprights, not thick timber poles.
- for(const side of [-1,1]){
-  const x=side*(width/2-.13);
-  b.cylinder(M.steel,.025,2.14,x,1.87,-.78,.025,0,0,16);
-  trim(b,M.chrome,.09,.019,.10,x,.81,-.78,-Math.PI/2);
- }
+ steelBench(b,M,width,1.74,.8,-.02);
  finishBatch(b);return root;
+}
+// Only visual copies of static boards move. Keep the original geometry and
+// ray/physics transforms unchanged (shape and number docks still use the original targets).
+function mountPanelOnWall(o,parent,b,M,wallZ){
+ const w=o.geometry.parameters.width,h=o.geometry.parameters.height;
+ if(!(w>0&&h>0))return;
+ const visible=o.material;if(visible.visible===false)return;
+ const face=visualOnly(new T.Mesh(o.geometry.clone(),visible));
+ face.position.copy(o.position);face.position.z=wallZ+.026;face.rotation.copy(o.rotation);
+ face.name='Wandmontage · '+(o.name||'Display');parent.add(face);lock(face);
+ o.material=new T.MeshBasicMaterial({visible:false});
+ trim(b,M.steel,w+.032,h+.032,.024,o.position.x,o.position.y,wallZ+.012,0,0,0,.012);
+}
+function benchWallMount(engine,g){
+ const M=cleanMaterials(),q=g.getWorldPosition(V()),half=engine.roomHalf,wallZ=-(half-.11-Math.max(Math.abs(q.x),Math.abs(q.z)));
+ if(wallZ>-.7||wallZ<-1.15)return; // standalone test fixtures, not room-wall benches
+ const name=g.name,root=visualRoot(g),batch=new Batch(root);
+ root.name='Fest an der Wand montierte Anzeigen';root.userData.wallMounted=true;
+ const children=g.children.slice(),isDock=name==='ZAHLEN ORDNEN'||name==='FLÄCHEN BENENNEN';
+ // Docks keep their existing reach and snap locations. A low-profile
+ // equipment channel, with closed returns and a wall plate, joins the
+ // active surfaces continuously to the wall. No freestanding posts.
+ if(isDock){
+  const w=name==='ZAHLEN ORDNEN'?4.69:5.92,y=name==='ZAHLEN ORDNEN'?1.63:1.70,h=name==='ZAHLEN ORDNEN'?.66:1.18;
+  const front=-.635,dep=front-wallZ;
+  if(dep>.015){
+   trim(batch,M.work,w,h,.025,0,y,wallZ+.013,0,0,0,.014);
+   for(const side of [-1,1])trim(batch,M.steel,.028,h,dep,side*(w/2-.014),y,wallZ+dep/2,0,0,0,.009);
+   for(const side of [-1,1])trim(batch,M.steel,w,.028,dep,0,y+side*(h/2-.014),wallZ+dep/2,0,0,0,.009);
+   trim(batch,M.work,w-.04,h-.04,.025,0,y,front,0,0,0,.009);
+  }
+ }
+ const sources=[];
+ for(const o of children){
+  if(o.isMesh&&o.geometry?.type==='PlaneGeometry'&&o.position.y>1.15&&o.material?.map&&o.material.visible!==false&&!engine.objects.has(o)){
+   // Slot pictures and relation symbols stay at the original targets.
+   if(isDock&&o.position.y<2.1)continue;
+   // The PC monitor is mounted on its stand, not on the wall.
+   if(name.includes('Recherche')||name.includes('Lernstation')){if(o.position.y<2.3)continue;}
+   sources.push(o);
+  }
+  if(o.isGroup&&o.name==='Tief gesetzte, überlappungsfreie Waagenbeschriftung'){
+   for(const child of o.children)if(child.isMesh&&child.geometry.type==='PlaneGeometry')sources.push(child);
+  }
+ }
+ for(const o of sources){
+  // Hide associated old visual frame, keeping its physics mesh in place.
+  for(const f of children)if(f.isMesh&&f.geometry.type==='BoxGeometry'&&Math.abs(f.position.y-o.position.y)<.001&&Math.abs(f.position.x-o.position.x)<.001&&Math.abs(f.position.z-o.position.z+.064)<.01)f.material=new T.MeshBasicMaterial({visible:false});
+  mountPanelOnWall(o,root,batch,M,wallZ);
+ }
+ // Status LEDs belong to the wall-mounted heading, not mid-air.
+ for(const o of children)if(o.geometry?.type==='SphereGeometry'&&o.position.y>2.4&&o.userData.noCollider)o.position.z=wallZ+.055;
+ finishBatch(batch);
 }
 // One 1024² atlas with seven individually fitted, high-contrast names.
 export function shapeNameAtlas(g,shapes,xs,draw){
@@ -173,8 +220,8 @@ export function classroomWindows(root,{x=-13.89,zCenter=0,length=22,y=4.28,heigh
  trim(b,M.beech,w+.24,.42,.052,x+.095,y-height/2-.035,zCenter,Math.PI/2,0,Math.PI/2,.023);
  const fins=[];for(let i=0;i<count;i++){
   const z=zCenter-w/2+(i+.5)*w/count;
-  for(let k=0;k<12;k++)fins.push([x+.10,.67,z+(k-5.5)*.10,1,1,1,0,Math.PI/2,0]);
-  for(const yy of [.30,1.04])trim(b,white,1.31,.09,.20,x+.1,yy,z,0,Math.PI/2);
+  for(let k=0;k<12;k++)fins.push([x+.033,.39,z+(k-5.5)*.10,1,.65,.48,0,Math.PI/2,0]);
+  for(const yy of [.14,.64])trim(b,white,1.31,.065,.085,x+.033,yy,z,0,Math.PI/2);
  }
  finishBatch(b);visualOnly(instanced(root,profile(.068,.68,.18,.025),white,fins));
 }
@@ -186,12 +233,52 @@ function classroomBoard(b,M,x,z,y,w,h,ry){
  boxBatch(q,M.beech,w+.12,.03,.17,0,-h/2-.08,.06);
 }
 function skinCabinets(engine,root){
- const M=cleanMaterials();
- for(const [g,opt] of engine.objects){
-  if(!opt.solid||opt.draggable||!g.isGroup||g.children.length!==1)continue;
-  const o=g.children[0],p=o.geometry?.parameters;if(!p||o.geometry.type!=='BoxGeometry'||p.width<2.1||p.height<.62||p.height>1.05||p.depth<.7||Math.abs(o.position.y-p.height/2)>.04)continue;
-  o.material=new T.MeshBasicMaterial({visible:false,side:o.material.side});o.castShadow=false;
-  const b=new Batch(g);steelBench(b,M,p.width,p.depth,p.height,o.position.z);finishBatch(b);
+ const M=cleanMaterials(),half=engine.roomHalf;
+ for(const station of engine.levelRoot.children.filter(o=>o.userData.wallApparatus)){
+  const wallZ=-(half-.11-Math.max(Math.abs(station.position.x),Math.abs(station.position.z))),r=visualRoot(station),b=new Batch(r);
+  r.name='Wandanschluss · Werkbank und Anzeigen';
+  // Preserve every original collider and apparatus-local origin. Where a
+  // work surface exists, its visible HPL top extends back to the wall.
+  let hasBench=false;
+  for(const g of station.children.slice()){
+   const opt=engine.objects.get(g);if(!opt?.solid||opt.draggable||!g.isGroup)continue;
+   const o=g.children.find(c=>c.isMesh&&c.geometry?.type==='BoxGeometry'&&c.geometry.parameters.width>=2.1&&c.geometry.parameters.depth>=.5),p=o?.geometry?.parameters;if(!p||o.geometry.type!=='BoxGeometry'||p.width<2.1)continue;
+   const isPedestal=p.height>=.62&&p.height<=1.05&&p.depth>=.7&&Math.abs(o.position.y-p.height/2)<.04;
+   const isShelf=p.height<=.15&&p.depth>=.5&&(Math.abs(o.position.y+p.height/2-.84)<.08||Math.abs(o.position.y+p.height/2-.70)<.015);
+   if(!isPedestal&&!isShelf)continue;
+   const front=o.position.z+p.depth/2,depth=front-wallZ;
+   if(depth<=0)continue;
+   o.material=new T.MeshBasicMaterial({visible:false,side:o.material.side});o.castShadow=false;
+   steelBench(b,M,p.width,depth,isPedestal?p.height:o.position.y+p.height/2,(front+wallZ)/2);hasBench=true;
+  }
+  // The number-sequence screen includes real insertion targets. Its
+  // existing face must remain at the exact same depth. Mount it as a
+  // wall-fixed instrument panel using two lateral return profiles.
+  const sequence=station.children.find(o=>o.isMesh&&o.geometry?.type==='PlaneGeometry'&&o.geometry.parameters.width===3.85&&o.geometry.parameters.height===.83);
+  if(sequence){
+   const w=3.87,low=1.33,high=2.47,cy=(low+high)/2,front=.125,dep=front-wallZ;
+   trim(b,M.work,w,high-low,.024,0,cy,front,0,0,0,.012);
+   trim(b,M.steel,w,high-low,.022,0,cy,wallZ+.012,0,0,0,.012);
+   for(const side of [-1,1])trim(b,M.steel,.028,high-low,dep,side*(w/2-.014),cy,wallZ+dep/2,0,0,0,.009);
+   for(const y of [low+.014,high-.014])trim(b,M.steel,w,.028,dep,0,y,wallZ+dep/2,0,0,0,.009);
+  }
+  // Mount instructions/title directly on the wall; controls and puzzle
+  // surfaces are unchanged. Backing plates are tied to the wall by short,
+  // horizontal edge returns, not tall posts.
+  for(const o of station.children.slice()){
+   if(o.isMesh&&o.userData.wallSign){
+    if(o.position.y===2.58)o.position.y=2.76;
+    mountPanelOnWall(o,r,b,M,wallZ);
+   }
+   if(o.isMesh&&o.userData.wallStatus){o.position.z=wallZ+.055;o.position.y=2.76;}
+   if(!o.isGroup||!engine.objects.get(o)?.solid||o.children.length!==1)continue;
+   const frame=o.children[0],p=frame.geometry?.parameters;
+   if(frame.geometry?.type!=='BoxGeometry'||!p||p.width<2||p.height<.7||p.depth>.18)continue;
+   const back=frame.position.z-p.depth/2,dep=back-wallZ;if(dep<=.03)continue;
+   for(const side of [-1,1])trim(b,M.steel,.028,p.height,dep,frame.position.x+side*(p.width/2-.015),frame.position.y,wallZ+dep/2,0,0,0,.009);
+   for(const side of [-1,1])trim(b,M.steel,p.width,.028,dep,frame.position.x,frame.position.y+side*(p.height/2-.014),wallZ+dep/2,0,0,0,.009);
+  }
+  finishBatch(b);
  }
 }
 function styleDoor(engine,root,hidden,remember,title){
@@ -277,13 +364,13 @@ export function applySchoolroom(engine,media=null,title=''){
  visualOnly(instanced(root,profile(2.74,.125,.026,.018),M.lamp,diffusers));
  const shafts=[];for(let x=-h+5;x<h;x+=10)for(let z=-h+5;z<h;z+=10)shafts.push([x,6.42,z,1,1,1]);
  visualOnly(instanced(root,new T.CylinderGeometry(.29,1.08,1.89,16,1,true),softLightMaterial(),shafts));
- classroomWindows(root,{x:-h+.11,length:Math.max(8,h*1.65),y:4.28,height:2.64,wallMaterial:wall,wallSpan:2*h});
+ classroomWindows(root,{x:-h+.11,length:Math.max(8,h*1.65),y:4.72,height:2.64,wallMaterial:wall,wallSpan:2*h});
  classroomShelves(b,M,h,root);
  // Front wall: useful dark chalk contrast behind the holograms, screen
  // itself remains in its original position and fully interactive.
  for(const side of [-1,1]){const w=Math.min(7.35,h-3.5),x=side*Math.min(h-4.05,7.6);classroomBoard(b,M,x,h-.137,3.35,w,3.4,Math.PI);}
  // Neutral pin rail along the opposite wall, and a small switch beside door.
- trim(b,M.beech,Math.max(6,h*1.58),.18,.055,h-.147,3.55,0,0,-Math.PI/2);
+ trim(b,M.beech,Math.max(6,h*1.58),.18,.055,h-.147,3.84,0,0,-Math.PI/2);
  trim(b,M.pearl,.14,.22,.04,2.02,1.37,-h+.14);trim(b,M.edge,.064,.09,.018,2.02,1.37,-h+.173);trim(b,M.pearl,.18,.16,.035,2.02,.40,-h+.14);for(const x of [1.985,2.055])b.cylinder(M.edge,.013,.006,x,.40,-h+.162,.013,Math.PI/2);
  finishBatch(b);
  schoolProjector(root,media,h);skinCabinets(engine,root);
@@ -292,7 +379,7 @@ export function applySchoolroom(engine,media=null,title=''){
  const key=new T.DirectionalLight(0xfff7eb,1.65);key.position.set(-h+2,6.9,3.5);key.target.position.set(0,0,0);key.castShadow=true;
  const sc=key.shadow.camera,span=h+1,map=2048;key.shadow.mapSize.set(map,map);const step=2*span/map,snap=n=>Math.round(n/step)*step;key.target.position.set(snap(0),0,snap(0));sc.left=-span;sc.right=span;sc.top=span;sc.bottom=-span;sc.near=.1;sc.far=55;sc.updateProjectionMatrix();key.shadow.normalBias=.015;key.shadow.bias=-.00014;
  root.add(key,key.target);r.setPixelRatio(Math.min(globalThis.devicePixelRatio||globalThis.window?.devicePixelRatio||1,1.25));r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.98;r.outputColorSpace=T.SRGBColorSpace;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
- for(const g of engine.levelRoot.children.filter(o=>o.userData.cleanroomBench)){g.traverse(o=>{if(o.isMesh&&o!==g.children[0])o.castShadow=false;});batchBenchFrames(engine,g);}
+ for(const g of engine.levelRoot.children.filter(o=>o.userData.cleanroomBench)){benchWallMount(engine,g);g.traverse(o=>{if(o.isMesh&&o!==g.children[0])o.castShadow=false;});batchBenchFrames(engine,g);}
  const prev=engine.levelCleanup;engine.setCleanup(()=>{try{for(const [o,m,cast,receive] of snapshots){o.material=m;o.castShadow=cast;o.receiveShadow=receive;}const [a,b,c]=oldHem;engine.ambientLight.color.copy(a);engine.ambientLight.groundColor.copy(b);engine.ambientLight.intensity=c;for(const [o,visible,intensity] of oldLights){o.visible=visible;o.intensity=intensity;}scene.environment=oldEnv;scene.background=oldBG;movingDoor.removeFromParent();movingDoor.traverse(o=>o.geometry?.dispose());contact.dispose();for(const m of [floor,wall,ceiling]){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}hidden.dispose();}finally{prev?.();}});
  return root;
 }

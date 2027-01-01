@@ -94,13 +94,13 @@ export class HologramProjector{
   const e=this.engine,g=ghost(new T.Group());g.name='Körperlabor · Werkbank';g.position.set(x0,0,z);e.add(g,{solid:false});const staticParts=decor(new T.Group());g.add(staticParts);
   const oak=new T.MeshStandardMaterial({color:0x77553a,roughness:.46,metalness:.06,envMap:this.env});
   // Schichtplatte, Metallrahmen, eingelassene Holzleisten und verschraubte Füsse.
-  staticParts.add(mesh(new T.BoxGeometry(4.45,.13,1.9),oak,0,.88,0),mesh(new T.BoxGeometry(4.52,.05,1.97),dark,0,.79,0));
+  staticParts.add(mesh(new T.BoxGeometry(4.45,.13,1.97),oak,0,.88,0),mesh(new T.BoxGeometry(4.52,.05,1.97),dark,0,.79,0));
   for(const x of [-2.08,2.08])for(const zz of [-.78,.78]){
    staticParts.add(mesh(new T.BoxGeometry(.13,.76,.13),steel,x,.38,zz),mesh(new T.BoxGeometry(.24,.06,.24),dark,x,.035,zz),mesh(new T.CylinderGeometry(.029,.029,.025,12),brass,x,.952,zz));
   }
   for(const zz of [-.9,.9])staticParts.add(mesh(new T.BoxGeometry(4.39,.035,.055),brass,0,.952,zz));
   staticParts.add(mesh(new T.BoxGeometry(4.19,.08,.1),dark,0,.23,.72));
-  const rack=label(g,4.35,.48,0,1.67,.97,['KÖRPER-SORTIMENT','Körper aufnehmen, in die Projektion legen, Netz zum Herausnehmen anklicken.']);rack.mesh.rotation.y=Math.PI;
+  const rack=label(g,4.35,.48,0,2.24,.856,['KÖRPER-SORTIMENT','Körper aufnehmen, in die Projektion legen, Netz zum Herausnehmen anklicken.']);rack.mesh.rotation.y=Math.PI;
   for(let i=0;i<KINDS.length;i++){
    const kind=KINDS[i],x=(i%4-1.5)*1.03,zz=i<4?-.43:.43;
    const lift=i<4?0:.24;if(lift)staticParts.add(mesh(new T.CylinderGeometry(.35,.38,lift,48),steel,x,.95+lift/2,zz));
@@ -145,7 +145,7 @@ export class HologramProjector{
   const metal=new T.MeshStandardMaterial({color:0x344b58,metalness:.78,roughness:.29,envMap:this.env}),wood=new T.MeshStandardMaterial({color:0x846344,roughness:.48,envMap:this.env});
   const tray=decor(new T.Group());g.add(tray);tray.add(mesh(new T.CylinderGeometry(.47,.57,.075,48),metal,-1.65,.04,0),mesh(new T.CylinderGeometry(.065,.13,.97,32),metal,-1.65,.52,0),mesh(new T.CylinderGeometry(.47,.57,.075,48),metal,1.65,.04,0),mesh(new T.CylinderGeometry(.065,.13,.97,32),metal,1.65,.52,0),mesh(new T.BoxGeometry(4.85,.055,1.48),wood,0,1.02,0));
   batchDecor(tray);
-  const title=label(g,4.6,.24,0,1.63,.80,['FLÄCHEN & LEHRSÄTZE · Figur in Lichtkegel legen']);title.mesh.rotation.y=Math.PI;
+  const title=label(g,4.6,.24,0,2.24,.611,['FLÄCHEN & LEHRSÄTZE · Figur in Lichtkegel legen']);title.mesh.rotation.y=Math.PI;
   Object.keys(PLANAR_NAMES).forEach((kind,i)=>{
    const body=ghost(new T.Group());body.name=PLANAR_NAMES[kind];
    const card=makeFlatFigure(kind,.77,.48);body.add(card);card.rotation.x=-Math.PI/2;card.rotation.z=Math.PI;

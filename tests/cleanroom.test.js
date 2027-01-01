@@ -44,6 +44,17 @@ test('Schulzimmer: sieben Holo-Pads, tatsächliche flache Figuren, gleiche Kolli
  const arch=applyCleanroom(e);
  assert.deepEqual([...e.objects],objects);assert.deepEqual([...e.solids],solids);assert.deepEqual(boxes(e.furniture),furniture);assert.deepEqual(boxes(e.furnitureParts),parts);
  assert.deepEqual(objects.map(([o])=>boxes(e.collisionBoxes(o))),physical);
+ // Actual rendered rear edge meets the wall (x = ±13.89 m); no
+ // freestanding title poles; the collision lock above still applies.
+ for(const station of [b.numbers,b.bodies,b.shapes,b.mental,b.liquid]){
+  const g=station.g,skin=g.children.find(o=>o.userData.cleanroomTrim);
+  assert.ok(skin&&g.children.some(o=>o.userData.wallMounted));
+  e.scene.updateMatrixWorld(true);const q=new T.Box3().setFromObject(skin,true);
+  assert.ok(Math.abs((g.position.x<0?-q.min.x:q.max.x)-13.89)<.02,g.name+' direkt an der Wand');
+  assert.ok(q.max.y<.83,'Keine alten hochragenden Stützen');
+  const mount=g.children.find(o=>o.userData.wallMounted);
+  mount.traverse(o=>{if(o.name.startsWith('Wandmontage'))assert.ok(Math.abs(Math.abs(o.getWorldPosition(V()).x)-13.864)<.015);});
+ }
  const photo=arch.getObjectByName('Ägerisee · Originalfoto 8 m hinter Fensterfront');
  assert.ok(photo&&photo.material.map);assert.equal(photo.material.toneMapped,false);assert.equal(photo.material.fog,false);
  photo.geometry.computeBoundingBox();const bounds=photo.geometry.boundingBox;assert.ok(bounds.max.x<-21.99&&bounds.min.x>-23);

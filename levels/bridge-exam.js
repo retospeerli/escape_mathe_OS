@@ -7,7 +7,7 @@ import {LabAudio} from '../core/lab-engine.js';
 import {coneMaterial,coneSparks,hologramMaterial} from './hologram-visuals.js?v=0.10.2';
 import {ExamHUD} from './exam-hud.js?v=0.10.2';
 import {schoolEnvironment,preloadWindowPanorama} from '../core/schoolroom-materials.js';
-import {V,lock,emit,materialSet,Batch,part,instanced,makeHall,bench,tags,wheel,mergeGeometries} from './exam-architecture.js?v=0.10.6';
+import {V,lock,emit,materialSet,Batch,part,instanced,makeHall,bench,tags,wheel,mergeGeometries} from './exam-architecture.js?v=0.10.9';
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),TAU=Math.PI*2;
 const $=id=>document.getElementById(id);
 export const EXAM_LAYOUT=[[-4.72,16,Math.PI/2],[4.72,8,-Math.PI/2],[-4.72,0,Math.PI/2],[4.72,-8,-Math.PI/2],[0,-21.45,0]];
@@ -64,14 +64,9 @@ export class BridgeMission{
    // Separate recessed service bays: narrow chamfered frame, open front,
    // warm-white integrated lighting and painted floor boundary.
    const M=this.M;
-   for(const dx of [-2.25,2.25]){
-    b.beam(M.schoolWood,[dx,.10,-1.42],[dx,3.66,-1.42],.11,8);
-    b.beam(M.schoolWood,[dx,3.66,-1.42],[dx*.83,4.27,-1.06],.11,8);
-    b.beam(M.chrome,[dx,.12,-1.31],[dx,3.56,-1.31],.029);
-    b.add(new T.PlaneGeometry(.055,2.1),M.cyan,dx,.029,-.39,-Math.PI/2);
-   }
-   b.beam(M.schoolWood,[-1.87,4.27,-1.06],[1.87,4.27,-1.06],.115,8);
-   b.add(new T.PlaneGeometry(3.60,.074),M.white,0,4.12,-.96,Math.PI/2);
+   // Wall-fixed service rail instead of freestanding bay uprights.
+   b.beam(M.schoolWood,[-1.87,3.67,-2.08],[1.87,3.67,-2.08],.055,8);
+   b.add(new T.PlaneGeometry(3.60,.074),M.white,0,3.62,-2.025);
    b.add(new T.PlaneGeometry(4.55,.040),M.cyan,0,.028,.67,-Math.PI/2);
   }
   return s;

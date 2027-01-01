@@ -113,7 +113,7 @@ export function makeHall(scene,M,batch){
  box(M.schoolEdge,.06,1.24,.06,0,5.43,22.7);box(M.schoolWood,.57,.22,.42,0,4.75,22.7);batch.cylinder(M.chrome,.067,.039,0,4.75,22.93,.067,Math.PI/2);
 }
 export function bench(b,M,w=4.25){
- steelBench(b,{...M,edge:M.schoolEdge,work:M.schoolTop,steel:M.schoolSteel},w,1.18,1.14);
+ steelBench(b,{...M,edge:M.schoolEdge,work:M.schoolTop,steel:M.schoolSteel},w,2.73,1.14,-.775);
 }
 export function tags(parent,items){
  // One atlas and one draw call for all holographic labels at a station.

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import * as T from '../vendor/three.module.min.js';
-import {parseLocalGLB,createNaturalModel} from '../levels/local-glb.js';
+import {parseLocalGLB,createNaturalModel,makeConeSpirals} from '../levels/local-glb.js';
 import {NATURAL_ASSETS,NATURAL_DURATION,PHOTO_FAMILIES,PHOTO_RECT,PHOTO_SIZE,PHOTO_CROP,photoPoint,sampledPhotoPath,naturalFrame} from '../levels/natural-spirals.js';
 import {FIB_DURATION,SPIRAL_TOTAL} from '../levels/figurative-maths.js';
 import {createTaskProgress} from '../core/level-progress.js';
@@ -44,4 +45,20 @@ test('Beide hochgeladenen GLB: echte Meshes, UVs, Originaltransformationen, exak
   const bounds=new T.Box3().setFromObject(model.root,true),s=bounds.getSize(new T.Vector3());assert.ok(Math.abs(Math.max(s.x,s.y,s.z)-2.26)<1e-5);assert.ok(bounds.getCenter(new T.Vector3()).length()<1e-5);
   assert.ok(model.materials.every(m=>m.isShaderMaterial));model.update(2.1);assert.equal(model.materials[0].uniforms.uTime.value,2.1);model.dispose();
  }
+});
+
+test('Originale annotierte Fotos und Schema bytegenau; beide 3D-Spiralfamilien auf dem Original-GLB',()=>{
+ const hashes={8:'6cb44fb90da970b068eef687d44d65d65ca119d20234355f9b5bddfd60723174',13:'f3be7851741b2c24285d54c32f9ae01d89efd148f222cfcc3b1376da0c7a7f55',schema:'3b92a63a88a3a51faa1e1c81c075851e600c8f09d28e5911d32cdf58e97a4b1c'};
+ for(const [k,hash] of Object.entries(hashes))assert.equal(createHash('sha256').update(readFileSync(new URL(NATURAL_ASSETS[k]))).digest('hex'),hash);
+ const model=createNaturalModel(parseLocalGLB(readFileSync(new URL(NATURAL_ASSETS.cone)))),s=makeConeSpirals(model);
+ for(const n of [8,13]){
+  const g=s.groups[n];assert.equal(g.children.length,1,'ein Draw-Call je Familie');assert.equal(g.userData.spiralCount,n);
+  const mesh=g.children[0];assert.ok(!mesh.castShadow&&mesh.userData.noCollider);assert.equal(mesh.geometry.attributes.position.count,n*64*6*6);
+ }
+ assert.ok(s.groups[8].userData.direction<0&&s.groups[13].userData.direction>0);
+ s.setMode(8,8);assert.ok(s.groups[8].visible&&!s.groups[13].visible);
+ s.setMode(13,13);assert.ok(!s.groups[8].visible&&s.groups[13].visible);
+ s.setMode('both',13);assert.ok(s.groups[8].visible&&s.groups[13].visible);
+ for(const n of [8,13])assert.equal(s.groups[n].children[0].geometry.drawRange.count,n*64*6*6);
+ s.dispose();model.dispose();
 });

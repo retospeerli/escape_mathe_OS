@@ -23,12 +23,12 @@ export function instructionPanel(g,sentence,x=0,y=3.16,z=.10,w=3.55,h=.40){
  write(sentence);return {mesh:p.mesh,write};
 }
 export function apparatus(ctx,id,title,pose){
- const e=ctx.engine,g=new T.Group();g.name=title;g.position.set(...pose.slice(0,3));g.rotation.y=pose[3]||0;e.add(g,{solid:false});
- const led=new T.Mesh(new T.SphereGeometry(.055,16,12),new T.MeshStandardMaterial({color:0xe1ab55,emissive:0x8a4b13,emissiveIntensity:.85}));led.position.set(1.43,2.58,.08);g.add(visual(led));
- label(g,title,0,2.58,.03,2.72,.20);
+ const e=ctx.engine,g=new T.Group();g.name=title;g.userData.wallApparatus=true;g.position.set(...pose.slice(0,3));g.rotation.y=pose[3]||0;e.add(g,{solid:false});
+ const led=new T.Mesh(new T.SphereGeometry(.055,16,12),new T.MeshStandardMaterial({color:0xe1ab55,emissive:0x8a4b13,emissiveIntensity:.85}));led.position.set(1.43,2.58,.08);g.add(visual(led));led.userData.wallStatus=true;
+ label(g,title,0,2.58,.03,2.72,.20).mesh.userData.wallSign=true;
  let solved=false,task=null;
  return {g,e,id,ctx,get instruction(){return task?.mesh.userData.instruction||'';},
-  instruct(sentence){if(!sentence)return;if(task)task.write(sentence);else task=instructionPanel(g,sentence);},allowed:()=>!solved&&(ctx.require?.(id)!==false),get solved(){return solved;},
+  instruct(sentence){if(!sentence)return;if(task)task.write(sentence);else {task=instructionPanel(g,sentence);task.mesh.userData.wallSign=true;}},allowed:()=>!solved&&(ctx.require?.(id)!==false),get solved(){return solved;},
   finish(){if(solved||ctx.completed?.has(id))return false;if(ctx.tutorial&&ctx.current?.()!==id)return false;const ok=ctx.done(id);if(ok===false)return false;solved=true;led.material.color.setHex(0x78ffc4);led.material.emissive.setHex(0x36ef9e);return true;},
   watch(fn){ctx.updates.push(dt=>{if(!solved&&(!ctx.tutorial||ctx.current?.()===id))fn(dt);});}};
 }

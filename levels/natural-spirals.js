@@ -7,6 +7,7 @@ import {V,decor,mesh} from './hologram-visuals.js';
 export const PHOTO_SIZE=Object.freeze([1024,572]);
 export const PHOTO_CROP=Object.freeze([248,24,528,504]);
 export const PHOTO_RECT=Object.freeze({x:100,y:206,w:795,h:759});
+export const REFERENCE_RECT=Object.freeze({x:56,y:206,w:1140,h:1140*736/1317});
 export const PHOTO_FAMILIES=Object.freeze({
  8:Object.freeze([
   [[498,216],[526,196],[568,153],[646,140]],
@@ -36,6 +37,9 @@ export const PHOTO_FAMILIES=Object.freeze({
 });
 export const NATURAL_ASSETS=Object.freeze({
  photo:new URL('../assets/holograms/pine-cone-photo.webp',import.meta.url).href,
+ 8:new URL('../assets/holograms/pine-cone-8.webp',import.meta.url).href,
+ 13:new URL('../assets/holograms/pine-cone-13.webp',import.meta.url).href,
+ schema:new URL('../assets/holograms/pine-cone-schema.webp',import.meta.url).href,
  cone:new URL('../assets/holograms/pine-cone.glb',import.meta.url).href,
  ammonite:new URL('../assets/holograms/ammonite.glb',import.meta.url).href
 });
@@ -58,24 +62,39 @@ export function sampledPhotoPath(points){
  const path=new T.CatmullRomCurve3(points.map(p=>{const [x,y]=photoPoint(p);return V(x,y,0);}),false,'centripetal');
  return path.getPoints((points.length-1)*20).map(p=>[p.x,p.y]);
 }
+// Four user-provided pictures, each shown in its original aspect ratio;
+// no generated lines over the photos, no cropped numbers or captions.
 export function makePhotoPlane(board,onLoad){
- const r=PHOTO_RECT,[sx,sy,sw,sh]=PHOTO_CROP,[w,h]=PHOTO_SIZE;
- const p1=board.pos(r.x,r.y,.029),p2=board.pos(r.x+r.w,r.y+r.h,.029);
- const material=new T.MeshBasicMaterial({color:0xe1e5e8,depthWrite:false,toneMapped:false});
- const plane=decor(mesh(new T.PlaneGeometry(p2.x-p1.x,p1.y-p2.y),material));
- plane.position.copy(p1.clone().add(p2).multiplyScalar(.5));plane.renderOrder=10;plane.visible=false;board.root.add(plane);
- const result={plane,status:typeof Image==='undefined'?'error':'loading',texture:null,disposed:false,
-  show(value){plane.visible=!!value&&this.status==='ready';},
-  dispose(){this.disposed=true;plane.removeFromParent();plane.geometry.dispose();material.dispose();this.texture?.dispose();}
+ const geometry=new T.PlaneGeometry(1,1),entries={},rect=REFERENCE_RECT;
+ const pose=r=>{const a=board.pos(r.x,r.y,.029),b=board.pos(r.x+r.w,r.y+r.h,.029);return {position:a.clone().add(b).multiplyScalar(.5),width:b.x-a.x,height:a.y-b.y};};
+ const single=pose(rect),diagram=pose({x:270,y:205,w:645,h:645}),pair=[0,1].map(i=>pose({x:56+i*990,y:235,w:960,h:960*736/1317}));
+ for(const key of ['photo','8','13','schema']){
+  const material=new T.MeshBasicMaterial({color:0xffffff,depthWrite:false,toneMapped:false,fog:false});
+  const plane=decor(mesh(geometry,material));plane.renderOrder=10;plane.visible=false;board.root.add(plane);
+  entries[key]={plane,material,status:typeof Image==='undefined'?'error':'loading',texture:null};
+ }
+ const result={entries,plane:entries.photo.plane,status:typeof Image==='undefined'?'error':'loading',disposed:false,
+  show(value,frame){
+   const keys=!value?[]:frame?.display==='schema'?['schema']:frame?.family==='both'?['8','13']:frame?.family&&frame.count>0?[String(frame.family)]:['photo'];
+   for(const [key,entry] of Object.entries(entries)){
+    const i=keys.indexOf(key),both=keys.length===2;
+    // Side by side for comparison; never superimpose two independent photos.
+    const p=both?pair[i]:key==='schema'?diagram:single;
+    entry.plane.visible=i>=0&&(entry.status==='ready'||this.status==='ready'&&typeof Image==='undefined');
+    if(i<0)continue;
+    entry.plane.position.copy(p.position);entry.plane.scale.set(p.width,p.height,1);
+   }
+   // Compatibility with the previous single-plane API.
+   this.plane=entries[keys[0]||'photo'].plane;
+  },
+  dispose(){this.disposed=true;for(const {plane,material,texture} of Object.values(entries)){plane.removeFromParent();material.dispose();texture?.dispose();}geometry.dispose();}
  };
- // The photograph retains its colours on a separate opaque plane; the
- // existing luminous canvas projects only annotation lines and typography.
- if(typeof Image!=='undefined'){
-  new T.TextureLoader().load(NATURAL_ASSETS.photo,tex=>{
-   if(result.disposed){tex.dispose();return;}
-   tex.colorSpace=T.SRGBColorSpace;tex.offset.set(sx/w,1-(sy+sh)/h);tex.repeat.set(sw/w,sh/h);
-   tex.anisotropy=8;material.map=tex;material.needsUpdate=true;result.texture=tex;result.status='ready';onLoad?.();
-  },undefined,()=>{if(!result.disposed){result.status='error';onLoad?.();}});
+ if(typeof Image!=='undefined')for(const [key,entry] of Object.entries(entries)){
+  const settled=()=>{result.status=Object.values(entries).some(e=>e.status==='loading')?'loading':Object.values(entries).every(e=>e.status==='ready')?'ready':'error';onLoad?.();};
+  new T.TextureLoader().load(NATURAL_ASSETS[key],tex=>{
+   if(result.disposed){tex.dispose();return;}tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+   entry.material.map=tex;entry.material.needsUpdate=true;entry.texture=tex;entry.status='ready';settled();
+  },undefined,()=>{if(!result.disposed){entry.status='error';settled();}});
  }
  return result;
 }

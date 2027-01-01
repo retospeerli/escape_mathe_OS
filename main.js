@@ -1,5 +1,5 @@
 // Der Login bleibt unabhängig von der Engine, Three.js und den Hologrammen.
-import {CAMPAIGNS} from './config.js?v=0.10.8';
+import {CAMPAIGNS} from './config.js?v=0.10.9';
 import {clean,roomForLevel,accessGranted,nextUnlock,entryCode,indexToLevel,levelToIndex,parseLevelIndex} from './core/crypto.js';
 import {createTaskProgress} from './core/level-progress.js?v=0.10.7';
 import {installAdminMenu} from './core/admin-access.js?v=0.10.7';
@@ -11,14 +11,14 @@ function loadGameModules(){
  if(!dependencies){
   const load=(file,promise)=>promise.catch(error=>{throw new Error(file+' · '+(error?.message||String(error)),{cause:error});});
   dependencies=Promise.all([
-   load('core/game-dependencies-v0108.js',import('./core/game-dependencies-v0108.js')),
-   load('levels/holograms-v0104.js',import('./levels/holograms-v0104.js'))
+   load('core/game-dependencies-v0109.js',import('./core/game-dependencies-v0109.js')),
+   load('levels/holograms-v0109.js',import('./levels/holograms-v0109.js'))
   ]).then(([base,holo])=>{
    ({freshFactory,pick,FIGURES,SOMA_TARGETS,LabEngine,THREE:T,table,screen,box,material,text,V,
     buildSoma,buildTangram,buildTutorial,tutorialSteps,searchResearch,RESEARCH,buildSpatial,stationInfo,instructionPanel}=base);
    ({installGeometryHolograms,GEOMETRY_LAYOUT,TUTORIAL_LAYOUT,LESSONS,lessonFor}=holo);
    if(typeof LabEngine!=='function'||typeof installGeometryHolograms!=='function'||typeof lessonFor!=='function')
-    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.8.');
+    throw new Error('Unvollständige 3D-Module. Prüfe die Dateien von v0.10.9.');
   }).catch(error=>{dependencies=null;throw error;});
  }
  return dependencies;
@@ -111,9 +111,9 @@ async function startRoom(i){
    for(const p of puzzles){
     const kind=p.id,center=GEOMETRY_LAYOUT[kind];
     if(kind==='soma')buildSoma(ctx,{center,compact:true,figure:p.figure});else buildTangram(ctx,{figure:p.figure,center});
-    const sign=new T.Group();sign.position.set(center[0],3.10,center[1]);engine.add(sign,{solid:false});
+    const sign=new T.Group();sign.position.set(center[0],2.58,-engine.roomHalf+.13);engine.add(sign,{solid:false});
     instructionPanel(sign,(kind==='soma'?'SOMA: Baue die Figur mit allen sieben Teilen.':'Tangram: Fülle den Umriss mit allen sieben Teilen.'),0,0,0,2.8,.30);
-    ctx.updates.push(()=>{const eye=engine.camera.position;sign.rotation.y=Math.atan2(eye.x-sign.position.x,eye.z-sign.position.z);});
+
    }
   }
   if(!tutorial){engine.camera.position.set(0,1.7,4.35);engine.yaw=0;engine.pitch=-.12;engine.applyView();}
@@ -136,7 +136,7 @@ async function startBridge(){
  $('world').replaceChildren();document.body.classList.add('bridge-mode');$('rotationHint').hidden=true;
  const loading=$('bridgeLoading'),bar=$('bridgeLoadProgress');loading.hidden=false;bar.value=10;$('bridgeLoadingText').textContent='Forschungshalle wird vorbereitet …';
  try{
-  const [{BridgeMission},{EXAM_NAMES},{installFractionCanvasAdapter}]=await Promise.all([import('./levels/bridge-exam.js?v=0.10.7'),import('./levels/bridge-exam-state.js?v=0.10.2'),import('./core/fraction-typography.js')]);
+  const [{BridgeMission},{EXAM_NAMES},{installFractionCanvasAdapter}]=await Promise.all([import('./levels/bridge-exam.js?v=0.10.9'),import('./levels/bridge-exam-state.js?v=0.10.2'),import('./core/fraction-typography.js')]);
   installFractionCanvasAdapter();bar.value=30;
   ctx={active:true,timers:new Set(),completed:new Set(),ids:EXAM_NAMES.map((_,i)=>i),names:EXAM_NAMES,isTutorial:false,isExam:true};
   bridge=new BridgeMission($('world'),{
@@ -191,7 +191,7 @@ function pc(){
 }
 function installMedia(){
  const e=engine,h=e.roomHalf,mediaCtx=ctx;
- const g=new T.Group();g.position.set(0,0,h-.6);g.rotation.y=Math.PI;e.add(g,{solid:false});
+ const g=new T.Group();g.position.set(0,0,h-.11);g.rotation.y=Math.PI;e.add(g,{solid:false});
  const s=screen(g,4.8,2.7,0,2.45,.09);
  if(ctx.isTutorial)instructionPanel(g,'Klicke auf die Leinwand, um den Beamer einzuschalten.',0,.83,.11,3.85,.27);
  const standby=()=>s.render((c,w,H)=>{c.fillStyle='#f8f5e9';c.fillRect(0,0,w,H);text(c,'BEAMER',w/2,H*.34,H*.13,'#333c39');text(c,level.video?'▶ Lernvideo starten':'▶ Beamer testen',w/2,H*.62,H*.085,'#365e4e');if(!level.video)text(c,'Video folgt',w/2,H*.82,H*.07,'#66716a');});
@@ -215,7 +215,7 @@ function installMedia(){
  e.register(s.mesh,{interactive:true,solid:false,hoverHint:'Beamer ein / aus',onClick:power});
  const projector=box(.48,.18,.37,material(0xe3e8e7),0,3.64,h-2.9);e.add(projector);e.register(projector,{interactive:true,solid:true,onClick:power,hoverHint:'Beamer ein / aus'});
  e.wallMedia={powerOff(){video?.pause();}};
- const p=table(e,h>=13.5?10.6:4.6,-h+1.5,0,ctx.isTutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
+ const p=table(e,h>=13.5?10.6:4.6,-h+1.0,0,ctx.isTutorial?'PC · Recherche':'Schabi · Lernstation',2.5);
  if(ctx.isTutorial)instructionPanel(p,'Suche im Mathe-Lexikon nach «'+ctx.researchTarget.title+'».',0,2.91,.01,2.52,.32);
  const pcScreen=screen(p,1.8,1.02,0,1.58,-.25,(c,w,H)=>{text(c,ctx.isTutorial?'RECHERCHE':'SCHABI',w/2,H*.36,H*.24);text(c,ctx.isTutorial?'Mathe-Lexikon öffnen':level.schabi?'Klicke für Lernmaterial':'Lernseite folgt',w/2,H*.75,H*.12,'#a2e5c5');});
  p.add(box(.12,.32,.15,material(0x38464d),0,1.0,-.25),box(.6,.05,.46,material(0x283c45),0,.84,-.25),box(1.05,.05,.32,material(0x3b4950),0,.84,.27));e.register(pcScreen.mesh,{interactive:true,solid:false,onClick:pc,hoverHint:ctx.isTutorial?'PC-Recherche öffnen':'Schabi öffnen'});return {pc:p,screen:s,projector};

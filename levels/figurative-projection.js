@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {V,decor,glow,mesh,label} from './hologram-visuals.js';
 import {FIB_TILES,FIB_DURATION,arcPoint,fibonacciFrame,fallFrame,ODD_SUM,ODD_TERMS,NUMBER_COLORS} from './figurative-maths.js';
 import {naturalFrame,NATURAL_ASSETS} from './natural-spirals.js';
-import {loadNaturalModel} from './local-glb.js';
+import {loadNaturalModel,makeConeSpirals} from './local-glb.js';
 const colorMat=(n,opacity=.68)=>new T.MeshBasicMaterial({color:n,transparent:true,opacity,depthWrite:false,toneMapped:false,side:T.DoubleSide});
 // Modellstrecke im Projektor: proportional zu s(t), bewusst räumlich
 // verkleinert. Die Zeit wird synchron zur Glastafel stark gedehnt.
@@ -103,7 +103,7 @@ export class FigurativeProjection {
    const entry=this.models[kind];
    loadNaturalModel(NATURAL_ASSETS[kind],{signal:this.controller.signal,color:kind==='cone'?0x73e5ff:0xffd49a}).then(model=>{
     if(this.disposed){model.dispose();return;}
-    entry.model=model;entry.status='ready';model.root.visible=false;this.nature.add(model.root);
+    entry.model=model;if(kind==='cone')entry.spirals=makeConeSpirals(model);entry.status='ready';model.root.visible=false;this.nature.add(model.root);
    }).catch(err=>{if(!this.disposed){entry.status='error';console.warn('Hologramm '+kind+':',err.message);}});
   }
  }
@@ -115,7 +115,7 @@ export class FigurativeProjection {
    model.update(frame.time);
    // Zapfen aus mehreren Blickrichtungen; die Ammonit-Schale in gut
    // erkennbarer Seitenansicht mit langsamem leichtem Drehen.
-   if(kind==='cone')model.root.rotation.set(.50+.63*Math.sin(frame.time*.23),frame.time*.21,0);
+   if(kind==='cone'){model.root.rotation.set(.50+.63*Math.sin(frame.time*.23),frame.time*.21,0);entry.spirals?.setMode(frame.family,frame.count);}
    else model.root.rotation.set(.10*Math.sin(frame.time*.4),.42*Math.sin(frame.time*.58),.02);
   }
  }
@@ -135,5 +135,5 @@ export class FigurativeProjection {
    this.updateFall(time);
   }
  }
- dispose(){this.disposed=true;this.controller?.abort();if(this.models)for(const entry of Object.values(this.models))entry.model?.dispose();dispose(this.root);}
+ dispose(){this.disposed=true;this.controller?.abort();if(this.models)for(const entry of Object.values(this.models)){entry.spirals?.dispose();entry.model?.dispose();}dispose(this.root);}
 }
