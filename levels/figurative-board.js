@@ -1,6 +1,7 @@
 import {FIBONACCI,FIB_TILES,FIB_DURATION,SPIRAL_TOTAL,FIBONACCI_ANSWERS,ODD_TERMS,ODD_SUM,ODD_DURATION,LESSONS,arcPoint,fibonacciFrame,oddFrame} from './figurative-maths.js';
 import {FigurativeProjection} from './figurative-projection.js';
 import {REFERENCE_RECT,naturalFrame,makePhotoPlane} from './natural-spirals.js';
+import {AMMONITE_DEFAULTS} from './ammonite-projection.js';
 const W=2048,H=1024;
 const CYAN='#b6f5ff',WHITE='#e7fbff',MUTED='#b2d4dd',GOLD='#ffd994',GREEN='#a5ffc7',RED='#ffad9f';
 const css=n=>'#'+n.toString(16).padStart(6,'0');
@@ -36,9 +37,10 @@ function drawFib(c,time){
  text(c,'Fibonacci-Spirale',1400,781,35,CYAN,'left',true);text(c,'aus Viertelkreisen',1400,833,31,MUTED);
  text(c,'Annäherung an die goldene Spirale',1400,885,24,MUTED);
 }
-function drawNatural(c,f,photo){
+const AMMONITE_ROWS=[['scale','Grösse',.05,.4,1.8],['rotation','Drehung',5,-180,180],['x','Versatz X',.025,-.5,.5],['y','Versatz Y',.025,-.5,.5]];
+function drawNatural(c,f,photo,settings){
  const r=REFERENCE_RECT,x=1240,both=f.family==='both',schema=f.display==='schema';
- const n=f.family,asset=schema?'schema':both?'8':n&&f.count>0?String(n):'photo';
+ const n=f.family,asset=f.kind==='ammonite'?'fibonacci':schema?'schema':both?'8':n&&f.count>0?String(n):'photo';
  const ready=photo.entries[asset]?.status==='ready'||photo.status==='ready';
  if(!ready)text(c,photo.status==='error'?'Bild fehlt – Update-Dateien prüfen':'Bild wird geladen …',r.x+r.w/2,r.y+r.h/2,32,MUTED,'center');
  if(both){
@@ -47,12 +49,19 @@ function drawNatural(c,f,photo){
   return;
  }
  if(f.kind==='ammonite'){
-  text(c,'AMMONIT',x,290,48,GOLD,'left',true);
-  text(c,'Discoscaphites conradi',x,365,35,WHITE);
-  text(c,'Gewundene Schale im Hologramm.',x,430,30,CYAN);
-  text(c,'Spiralformen in der Natur',x,540,35,WHITE);
-  text(c,'sind nicht zwingend exakt',x,590,35,WHITE);
-  text(c,'mathematische Spiralen.',x,640,35,WHITE);
+  text(c,'AMMONIT · Fibonacci-Spirale',x,234,36,GOLD,'left',true);
+  text(c,'Discoscaphites conradi',x,282,29,WHITE);
+  text(c,'Näherung an die natürliche Windung.',x,321,27,MUTED);
+  AMMONITE_ROWS.forEach(([key,title],i)=>{
+   const y=365+i*92,v=settings[key];
+   text(c,title,x,y+38,31,WHITE);
+   chip(c,1510,y,97,74,'−');chip(c,1890,y,97,74,'+');
+   text(c,key==='rotation'?v+'°':v.toFixed(2).replace('.',','),1748,y+37,35,CYAN,'center',true);
+  });
+  chip(c,1240,749,360,76,settings.boxes?'Quadrate: an':'Quadrate: aus',settings.boxes);
+  chip(c,1620,749,367,76,'Zurücksetzen');
+  text(c,'Quadrate und Bögen: auf die Schale projiziert.',600,864,27,WHITE,'center');
+
  }else{
   const is8=n===8,col=is8?'#53fbff':'#ffd067',dir=is8?'↻':'↺';
   text(c,schema?'SCHUPPENSCHEMA':'FICHTENZAPFEN',x,263,42,CYAN,'left',true);
@@ -118,13 +127,24 @@ export class FigurativeBoardLesson{
    [56,8,'8 Reihen'],[454,13,'13 Reihen'],[852,'both','Beide'],[1250,'schema','Schema'],[1648,0,'Ammonit']
   ].map(([x,family,name])=>{const hit=b.control(x,890,344,80,name+' ansehen',()=>{
     if(!this.complete)return;const n=family==='schema'?13:family;
-    this.review={kind:n?'cone':'ammonite',family:n,count:n==='both'?13:n,display:family==='schema'?'schema':null,time:this.time-FIB_DURATION};
+    this.review={kind:n?'cone':'ammonite',family:n,count:n==='both'?13:n,display:family==='schema'?'schema':null,review:true,time:this.time-FIB_DURATION};
     this.board.dirty=true;this.refreshControls();
    });this.group.push(hit);return {hit,x,family,name};}):[];
+  this.ammoniteHits=[];
+  if(this.kind==='fibonacci'){
+   const add=(x,y,w,h,hint,fn)=>{const hit=b.control(x,y,w,h,hint,()=>{if(!hit.visible)return;fn();this.board.dirty=true;});this.ammoniteHits.push(hit);this.group.push(hit);};
+   AMMONITE_ROWS.forEach(([key,title,step,min,max],i)=>[-1,1].forEach(dir=>add(dir<0?1510:1890,365+i*92,97,74,title+(dir<0?' kleiner':' grösser'),()=>{
+    const old=this.projection.ammoniteSettings[key];let v=Math.round((old+dir*step)*1000)/1000;
+    if(key==='rotation'){if(v>180)v-=360;if(v< -180)v+=360;}else v=Math.max(min,Math.min(max,v));
+    this.projection.setAmmonite({[key]:v});
+   })));
+   add(1240,749,360,76,'Fibonacci-Quadrate ein / aus',()=>this.projection.setAmmonite({boxes:!this.projection.ammoniteSettings.boxes}));
+   add(1620,749,367,76,'Originalausrichtung wiederherstellen',()=>this.projection.setAmmonite(AMMONITE_DEFAULTS));
+  }
   this.refreshControls();
  }
  currentNature(){return this.review||naturalFrame(this.time-FIB_DURATION);}
- refreshControls(){const active=this.board.mode==='lesson';this.fields.forEach(o=>o.visible=active&&!this.started);this.submitHit.visible=active&&!this.started;this.replayHit.visible=active&&this.started;this.reviewHits?.forEach(r=>r.hit.visible=active&&this.complete&&this.time>=FIB_DURATION);this.photo?.show(active&&this.started&&this.time>=FIB_DURATION,this.currentNature());}
+ refreshControls(){const active=this.board.mode==='lesson';this.fields.forEach(o=>o.visible=active&&!this.started);this.submitHit.visible=active&&!this.started;this.replayHit.visible=active&&this.started;this.reviewHits?.forEach(r=>r.hit.visible=active&&this.complete&&this.time>=FIB_DURATION);this.ammoniteHits?.forEach(hit=>hit.visible=active&&this.started&&this.time>=FIB_DURATION&&this.currentNature().kind==='ammonite');this.photo?.show(active&&this.started&&this.time>=FIB_DURATION,this.currentNature());}
  setValue(i,value){if(this.started||i<0||i>=this.values.length||!/^\d{0,4}$/.test(String(value)))return false;this.values[i]=String(value);this.message='';this.board.dirty=true;return true;}
  submit(){
   if(this.started)return false;
@@ -157,7 +177,7 @@ export class FigurativeBoardLesson{
   }
   if(this.kind==='fibonacci'){
    if(this.time<FIB_DURATION)this.projector.setLessonInfo('FIBONACCI-SPIRALE','Quadrat und Viertelkreis · n = '+(fibonacciFrame(this.time).idx+1));
-   else {const frame=this.currentNature(),status=this.projection.models[frame.kind].status;this.projector.setLessonInfo(frame.kind==='cone'?'FICHTENZAPFEN':'AMMONIT',status==='ready'?(frame.kind==='cone'?(frame.family==='both'?'8 Gold · 13 Cyan':frame.family===8?'8 Spiralzüge · Gold':'13 Spiralzüge · Cyan'):'Original-3D-Modell · Discoscaphites conradi'):status==='error'?'GLB-Datei fehlt oder konnte nicht gelesen werden':'3D-Modell wird geladen …');}
+   else {const frame=this.currentNature(),status=this.projection.models[frame.kind].status;this.projector.setLessonInfo(frame.kind==='cone'?'FICHTENZAPFEN':'AMMONIT',status==='ready'?(frame.kind==='cone'?(frame.family==='both'?'8 Gold · 13 Cyan':frame.family===8?'8 Spiralzüge · Gold':'13 Spiralzüge · Cyan'):'Fibonacci-Quadrate und Spirale · Original-GLB'):status==='error'?'GLB-Datei fehlt oder konnte nicht gelesen werden':'3D-Modell wird geladen …');}
   }else this.projector.setLessonInfo('FREIER FALL AUS DER RUHE','g = 9,81 m/s² · ohne Luftwiderstand');
   if(this.time>=this.spec.duration&&!this.complete){this.complete=true;this.refreshControls();this.board.dirty=true;this.ctx.done(this.spec.id);}
  }
@@ -168,7 +188,7 @@ export class FigurativeBoardLesson{
    chip(c,1515,92,480,83,'↻ Animation wiederholen');
    if(this.kind==='fibonacci'){
     if(this.time<FIB_DURATION){text(c,'1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89',52,138,33,WHITE);drawFib(c,this.time);}
-    else{text(c,'Spiralstrukturen in der Natur',52,138,38,WHITE);drawNatural(c,this.currentNature(),this.photo);if(this.complete)this.reviewHits.forEach(r=>chip(c,r.x,890,344,80,r.name,(this.currentNature().display||this.currentNature().family)===r.family));}
+    else{text(c,'Spiralstrukturen in der Natur',52,138,38,WHITE);drawNatural(c,this.currentNature(),this.photo,this.projection.ammoniteSettings);if(this.complete)this.reviewHits.forEach(r=>chip(c,r.x,890,344,80,r.name,(this.currentNature().display||this.currentNature().family)===r.family));}
    }else{text(c,'1 + 3 + 5 + 7 + 9 + 11 + 13 + 15 + 17 = 81',52,138,34,WHITE);drawOdd(c,this.time);}
    return;
   }

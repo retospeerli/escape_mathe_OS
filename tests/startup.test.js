@@ -31,7 +31,7 @@ test('Startmenü und Admin-Login funktionieren sogar ohne sämtliche 3D-Dateien;
   checkMenus($);loginAdmin($);
   $('adminCampaign').value='2';$('adminCampaign').onchange();$('adminLevel').value='9';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);
   await waitForStart($);
-  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v0109|holograms-v0109/);
+  assert.ok(!$('home').hidden&&$('game').hidden);assert.match($('loginError').textContent,/3D-Modul konnte nicht geladen werden/);assert.match($('loginError').textContent,/game-dependencies-v0109|holograms-v01010/);
   assert.equal($('campaign').options.length,3);assert.equal($('level').options.length,12);assert.ok(!$('loginSubmit').disabled);
   $('adminAccessBtn').onclick();assert.ok($('adminDialog').open&&!$('adminLevelForm').hidden);
  }finally{console.error=priorError;rmSync(dir,{recursive:true,force:true});}
@@ -45,13 +45,15 @@ test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für all
   return r;
  }});
  try{
-  await import('../main.js?startup-test');
+  const {nearestOpenTask}=await import('../main.js?startup-test');
+  const views=[{id:'a',anchor:{x:1,z:0}},{id:'b',anchor:{x:9,z:0}}];
+  assert.equal(nearestOpenTask(views,new Set(),{x:8,z:0}).id,'b');assert.equal(nearestOpenTask(views,new Set(['b']),{x:8,z:0}).id,'a');assert.equal(nearestOpenTask(views,new Set(['a','b']),{x:8,z:0}),null);
   checkMenus($);
   // Falscher und echter normaler Zugangscode über das produktive Formular.
   $('campaign').value='0';$('campaign').onchange();$('player').value='Testperson';$('level').value='0';$('level').onchange();$('code').value='FALSCH';
   $('login').onsubmit(submit);assert.match($('loginError').textContent,/Code passt nicht/);assert.ok($('game').hidden);
   $('code').value=entryCode(CAMPAIGNS[0],1,'Testperson');$('login').onsubmit(submit);await waitForStart($);
-  assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].levels[0].name);assert.ok($('adminBtn').hidden);assert.ok($('stations').children.some(x=>x.textContent.includes('Fibonacci')));
+  assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].levels[0].name);assert.ok($('adminBtn').hidden);assert.ok(!$('tutorialTask').hidden);assert.match($('tutorialTaskTitle').textContent,/0 \/ \d+ gelöst/);
   $('leaveBtn').onclick();assert.ok(!$('home').hidden&&$('game').hidden);
   loginAdmin($);
   for(let c=0;c<3;c++)for(let n=0;n<=CAMPAIGNS[c].levels.length;n++){
@@ -59,10 +61,10 @@ test('Vollständiger Programmstart: echter Levelaufbau und Adminwechsel für all
    $('adminCampaign').value=c;$('adminCampaign').onchange();$('adminLevel').value=n-1;$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
    assert.ok(!$('game').hidden,'Raum '+c+'/'+n+': '+$('loginError').textContent);
    assert.equal($('roomTitle').textContent,n===0?CAMPAIGNS[c].tutorial.name:CAMPAIGNS[c].levels[n-1].name);
-   assert.ok(!$('adminBtn').hidden);assert.equal($('world').children.length,1);assert.ok($('stations').children.length>0);const rows=$('stations').children;assert.ok(rows.some(x=>x.textContent.includes('SOMA'))&&rows.some(x=>x.textContent.includes('Tangram')));assert.ok(rows.every(x=>x.className!=='bonus'&&x.className!=='current'));assert.equal($('progress').textContent,'0 / '+rows.length+' gelöst');if(n===0)assert.match($('tutorialTaskText').textContent,/beliebige Station/);
+   assert.ok(!$('adminBtn').hidden);assert.equal($('world').children.length,1);assert.match($('progress').textContent,/^0 \/ \d+ gelöst$/);assert.ok(!$('tutorialTask').hidden);assert.ok($('tutorialTaskText').textContent);assert.equal(document.getElementById('stationList'),null);if(n===0)assert.equal($('progress').textContent,'0 / 9 gelöst');
   }
   $('adminBtn').onclick();$('adminCampaign').value='0';$('adminCampaign').onchange();$('adminLevel').value='1a';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
-  assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].exams['1a'].name);assert.equal($('stations').children.length,5);assert.equal($('world').children.length,2);
+  assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].exams['1a'].name);assert.equal($('progress').textContent,'0 / 5 gelöst');assert.equal($('world').children.length,2);
   $('adminBtn').onclick();$('adminCampaign').value='0';$('adminCampaign').onchange();$('adminLevel').value='0';$('adminLevel').onchange();$('adminLevelForm').onsubmit(submit);await waitForStart($);
   assert.ok(!$('game').hidden,$('loginError').textContent);assert.equal($('roomTitle').textContent,CAMPAIGNS[0].levels[0].name);assert.equal($('world').children.length,1);
   $('leaveBtn').onclick();$('adminAccessBtn').onclick();$('adminLogout').onclick();$('adminAccessBtn').onclick();assert.ok(!$('adminPasswordForm').hidden);

@@ -3,6 +3,7 @@ import {V,decor,glow,mesh,label} from './hologram-visuals.js';
 import {FIB_TILES,FIB_DURATION,arcPoint,fibonacciFrame,fallFrame,ODD_SUM,ODD_TERMS,NUMBER_COLORS} from './figurative-maths.js';
 import {naturalFrame,NATURAL_ASSETS} from './natural-spirals.js';
 import {loadNaturalModel,makeConeSpirals} from './local-glb.js';
+import {AMMONITE_DEFAULTS,createAmmoniteOverlay} from './ammonite-projection.js';
 const colorMat=(n,opacity=.68)=>new T.MeshBasicMaterial({color:n,transparent:true,opacity,depthWrite:false,toneMapped:false,side:T.DoubleSide});
 // Modellstrecke im Projektor: proportional zu s(t), bewusst räumlich
 // verkleinert. Die Zeit wird synchron zur Glastafel stark gedehnt.
@@ -97,16 +98,18 @@ export class FigurativeProjection {
  buildNature(){
   const status=typeof Image==='undefined'?'error':'loading';
   this.models={cone:{status,model:null},ammonite:{status,model:null}};
+  this.ammoniteSettings={...AMMONITE_DEFAULTS};
   this.controller=new AbortController();
   if(typeof Image==='undefined')return; // headless tests construct models from local bytes
   for(const kind of ['cone','ammonite']){
    const entry=this.models[kind];
    loadNaturalModel(NATURAL_ASSETS[kind],{signal:this.controller.signal,color:kind==='cone'?0x73e5ff:0xffd49a}).then(model=>{
     if(this.disposed){model.dispose();return;}
-    entry.model=model;if(kind==='cone')entry.spirals=makeConeSpirals(model);entry.status='ready';model.root.visible=false;this.nature.add(model.root);
+    entry.model=model;if(kind==='cone')entry.spirals=makeConeSpirals(model);else {entry.overlay=createAmmoniteOverlay(model);entry.overlay.set(this.ammoniteSettings);}entry.status='ready';model.root.visible=false;this.nature.add(model.root);
    }).catch(err=>{if(!this.disposed){entry.status='error';console.warn('Hologramm '+kind+':',err.message);}});
   }
  }
+ setAmmonite(next){Object.assign(this.ammoniteSettings,next);this.models.ammonite.overlay?.set(this.ammoniteSettings);}
  updateNature(frame){
   this.nature.visible=true;
   for(const [kind,entry] of Object.entries(this.models)){
@@ -116,7 +119,7 @@ export class FigurativeProjection {
    // Zapfen aus mehreren Blickrichtungen; die Ammonit-Schale in gut
    // erkennbarer Seitenansicht mit langsamem leichtem Drehen.
    if(kind==='cone'){model.root.rotation.set(.50+.63*Math.sin(frame.time*.23),frame.time*.21,0);entry.spirals?.setMode(frame.family,frame.count);}
-   else model.root.rotation.set(.10*Math.sin(frame.time*.4),.42*Math.sin(frame.time*.58),.02);
+   else {model.root.rotation.set(.06*Math.sin(frame.time*.4),.20*Math.sin(frame.time*.58),0);entry.overlay?.reveal(frame.review?1:Math.max(0,Math.min(1,(frame.time-23.5)/3.8)));}
   }
  }
  update(time,visible=true,review=null){
@@ -135,5 +138,5 @@ export class FigurativeProjection {
    this.updateFall(time);
   }
  }
- dispose(){this.disposed=true;this.controller?.abort();if(this.models)for(const entry of Object.values(this.models)){entry.spirals?.dispose();entry.model?.dispose();}dispose(this.root);}
+ dispose(){this.disposed=true;this.controller?.abort();if(this.models)for(const entry of Object.values(this.models)){entry.spirals?.dispose();entry.overlay?.dispose();entry.model?.dispose();}dispose(this.root);}
 }

@@ -24,6 +24,7 @@ import {FigurativeBoardLesson} from '../levels/figurative-board.js';
 import {readFileSync} from 'node:fs';
 import {NATURAL_ASSETS} from '../levels/natural-spirals.js';
 import {parseLocalGLB,createNaturalModel} from '../levels/local-glb.js';
+import {createAmmoniteOverlay,AMMONITE_DEFAULTS} from '../levels/ammonite-projection.js';
 import {FIBONACCI,FIB_TILES,FIB_DURATION,SPIRAL_TOTAL,arcPoint,fibonacciFrame,oddCells,oddFrame,ODD_STEP,FALL_GRAVITY,FALL_DT,FALL_UNIT,FALL_TOTAL,fallFrame,ODD_DURATION,ODD_TERMS,ODD_SUM,spiralFamilies,CONE_COUNT,GOLDEN_ANGLE,coneFrame,lessonFor} from '../levels/figurative-maths.js';
 
 test('Fibonacci: elf Quadrate füllen ein Rechteck exakt und alle Viertelkreise schliessen tangential aneinander an',()=>{
@@ -129,7 +130,7 @@ test('Fibonacci: Originalmodelle wechseln synchron zum Foto, Ansichten lassen si
  const e=makeEngine(),ctx=ctxFor(e);renderer(e);
  const {board,projector,lesson}=installGeometryHolograms(ctx,{module:'fractions',lessonKind:'fibonacci'});
  for(const kind of ['cone','ammonite']){
-  const model=createNaturalModel(parseLocalGLB(readFileSync(new URL(NATURAL_ASSETS[kind]))));lesson.projection.models[kind]={model,status:'ready'};model.root.visible=false;lesson.projection.nature.add(model.root);
+  const model=createNaturalModel(parseLocalGLB(readFileSync(new URL(NATURAL_ASSETS[kind]))));lesson.projection.models[kind]={model,status:'ready',...(kind==='ammonite'?{overlay:createAmmoniteOverlay(model)}:{})};model.root.visible=false;lesson.projection.nature.add(model.root);
  }
  lesson.photo.status='ready';['21','34','55','89'].forEach((v,i)=>lesson.setValue(i,v));assert.ok(lesson.submit());
  ctx.updates.forEach(fn=>fn(FIB_DURATION+7));ctx.updates.forEach(fn=>fn(.01));
@@ -137,11 +138,19 @@ test('Fibonacci: Originalmodelle wechseln synchron zum Foto, Ansichten lassen si
  ctx.updates.forEach(fn=>fn(7));assert.equal(lesson.currentNature().family,13);assert.ok(lesson.projection.models.cone.model.root.visible);
  ctx.updates.forEach(fn=>fn(12));assert.ok(lesson.projection.models.ammonite.model.root.visible);assert.ok(!lesson.projection.models.cone.model.root.visible);
  ctx.updates.forEach(fn=>fn(30));assert.ok(lesson.complete);
+ assert.equal(lesson.photo.plane,lesson.photo.entries.fibonacci.plane);
+ assert.ok(lesson.ammoniteHits.every(h=>h.visible));
+ const overlay=lesson.projection.models.ammonite.overlay;
+ assert.ok(overlay.spiral.geometry.index.count>10000);assert.ok(overlay.squares.visible);
+ withInput(e,click=>{
+  const hit=lesson.ammoniteHits[8],at=hit.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45).applyQuaternion(board.root.quaternion)),at);assert.equal(e.pick(),hit);click(0);assert.equal(overlay.squares.visible,false);
+  const reset=lesson.ammoniteHits[9],pos=reset.getWorldPosition(V());look(e,pos.clone().add(V(0,0,1.45).applyQuaternion(board.root.quaternion)),pos);assert.equal(e.pick(),reset);click(0);assert.equal(overlay.squares.visible,true);assert.deepEqual(overlay.settings,AMMONITE_DEFAULTS);
+ });
  withInput(e,click=>{
   const hit=lesson.reviewHits[0].hit,at=hit.getWorldPosition(V());look(e,at.clone().add(V(0,0,1.45).applyQuaternion(board.root.quaternion)),at);assert.equal(e.pick(),hit);click(0);ctx.updates.forEach(fn=>fn(.016));assert.equal(lesson.currentNature().family,8);assert.ok(lesson.projection.models.cone.model.root.visible);
  });
  assert.equal(e.collisionBoxes(lesson.photo.plane).length,0);assert.equal(e.collisionBoxes(lesson.projection.models.cone.model.root).length,0);
- board.setMode('geometry');assert.equal(lesson.photo.plane.visible,false);assert.ok(lesson.reviewHits.every(r=>!r.hit.visible));
+ board.setMode('geometry');assert.equal(lesson.photo.plane.visible,false);assert.ok(lesson.reviewHits.every(r=>!r.hit.visible));assert.ok(lesson.ammoniteHits.every(r=>!r.visible));
  board.setMode('lesson');assert.ok(lesson.photo.plane.visible);lesson.replay();assert.equal(lesson.photo.plane.visible,false);assert.equal(lesson.review,null);
  e.levelCleanup();assert.ok(lesson.photo.disposed&&lesson.projection.disposed);
 });

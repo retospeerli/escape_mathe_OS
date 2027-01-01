@@ -39,6 +39,7 @@ export const NATURAL_ASSETS=Object.freeze({
  photo:new URL('../assets/holograms/pine-cone-photo.webp',import.meta.url).href,
  8:new URL('../assets/holograms/pine-cone-8.webp',import.meta.url).href,
  13:new URL('../assets/holograms/pine-cone-13.webp',import.meta.url).href,
+ fibonacci:new URL('../assets/holograms/fibonacci-reference.webp',import.meta.url).href,
  schema:new URL('../assets/holograms/pine-cone-schema.webp',import.meta.url).href,
  cone:new URL('../assets/holograms/pine-cone.glb',import.meta.url).href,
  ammonite:new URL('../assets/holograms/ammonite.glb',import.meta.url).href
@@ -67,19 +68,19 @@ export function sampledPhotoPath(points){
 export function makePhotoPlane(board,onLoad){
  const geometry=new T.PlaneGeometry(1,1),entries={},rect=REFERENCE_RECT;
  const pose=r=>{const a=board.pos(r.x,r.y,.029),b=board.pos(r.x+r.w,r.y+r.h,.029);return {position:a.clone().add(b).multiplyScalar(.5),width:b.x-a.x,height:a.y-b.y};};
- const single=pose(rect),diagram=pose({x:270,y:205,w:645,h:645}),pair=[0,1].map(i=>pose({x:56+i*990,y:235,w:960,h:960*736/1317}));
- for(const key of ['photo','8','13','schema']){
+ const fib=pose({x:85,y:208,w:1030,h:1030*310/500}),single=pose(rect),diagram=pose({x:270,y:205,w:645,h:645}),pair=[0,1].map(i=>pose({x:56+i*990,y:235,w:960,h:960*736/1317}));
+ for(const key of ['photo','8','13','schema','fibonacci']){
   const material=new T.MeshBasicMaterial({color:0xffffff,depthWrite:false,toneMapped:false,fog:false});
   const plane=decor(mesh(geometry,material));plane.renderOrder=10;plane.visible=false;board.root.add(plane);
   entries[key]={plane,material,status:typeof Image==='undefined'?'error':'loading',texture:null};
  }
  const result={entries,plane:entries.photo.plane,status:typeof Image==='undefined'?'error':'loading',disposed:false,
   show(value,frame){
-   const keys=!value?[]:frame?.display==='schema'?['schema']:frame?.family==='both'?['8','13']:frame?.family&&frame.count>0?[String(frame.family)]:['photo'];
+   const keys=!value?[]:frame?.kind==='ammonite'?['fibonacci']:frame?.display==='schema'?['schema']:frame?.family==='both'?['8','13']:frame?.family&&frame.count>0?[String(frame.family)]:['photo'];
    for(const [key,entry] of Object.entries(entries)){
     const i=keys.indexOf(key),both=keys.length===2;
     // Side by side for comparison; never superimpose two independent photos.
-    const p=both?pair[i]:key==='schema'?diagram:single;
+    const p=both?pair[i]:key==='schema'?diagram:key==='fibonacci'?fib:single;
     entry.plane.visible=i>=0&&(entry.status==='ready'||this.status==='ready'&&typeof Image==='undefined');
     if(i<0)continue;
     entry.plane.position.copy(p.position);entry.plane.scale.set(p.width,p.height,1);

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as T from '../vendor/three.module.min.js';
 import {parseLocalGLB,createNaturalModel,makeConeSpirals} from '../levels/local-glb.js';
+import {createAmmoniteOverlay,AMMONITE_DEFAULTS,AMMONITE_TILES} from '../levels/ammonite-projection.js';
 import {NATURAL_ASSETS,NATURAL_DURATION,PHOTO_FAMILIES,PHOTO_RECT,PHOTO_SIZE,PHOTO_CROP,photoPoint,sampledPhotoPath,naturalFrame} from '../levels/natural-spirals.js';
 import {FIB_DURATION,SPIRAL_TOTAL} from '../levels/figurative-maths.js';
 import {createTaskProgress} from '../core/level-progress.js';
@@ -61,4 +62,25 @@ test('Originale annotierte Fotos und Schema bytegenau; beide 3D-Spiralfamilien a
  s.setMode('both',13);assert.ok(s.groups[8].visible&&s.groups[13].visible);
  for(const n of [8,13])assert.equal(s.groups[n].children[0].geometry.drawRange.count,n*64*6*6);
  s.dispose();model.dispose();
+});
+
+test('Ammonit: acht Fibonacci-Quadrate und blauer Viertelkreiszug liegen auf echten GLB-Dreiecken; ausserhalb keine schwebenden Linien',()=>{
+ const model=createNaturalModel(parseLocalGLB(readFileSync(new URL(NATURAL_ASSETS.ammonite))));
+ const overlay=createAmmoniteOverlay(model);assert.deepEqual(AMMONITE_TILES.map(t=>t.s),[1,1,2,3,5,8,13,21]);
+ assert.ok(Number.isNaN(overlay.surface.depth(5,5)));
+ const verify=()=>{
+  const p=overlay.spiral.geometry.attributes.position;
+  assert.ok(p.count>0&&p.count%8===0);
+  for(let i=0;i<p.count;i+=8){let x=0,y=0,z=0;for(let j=0;j<8;j++){x+=p.getX(i+j)/8;y+=p.getY(i+j)/8;z+=p.getZ(i+j)/8;}
+   assert.ok(Math.abs(z-overlay.surface.depth(x,y)-.013)<.0001);
+  }
+  const wire=overlay.squares.geometry.attributes.position;
+  for(let i=0;i<wire.count;i++)assert.ok(Math.abs(wire.getZ(i)-overlay.surface.depth(wire.getX(i),wire.getY(i))-.013)<.0001);
+ };
+ verify();const original=overlay.spiral.geometry;
+ overlay.set({boxes:false});assert.equal(overlay.spiral.geometry,original);assert.equal(overlay.squares.visible,false);
+ overlay.set({scale:1.15,rotation:150,x:-.1,y:.1});verify();assert.notEqual(overlay.spiral.geometry,original);
+ overlay.set(AMMONITE_DEFAULTS);verify();overlay.reveal(.5);assert.ok(overlay.spiral.geometry.drawRange.count<overlay.spiral.geometry.index.count);assert.ok(!overlay.squares.visible);overlay.reveal(1);assert.ok(overlay.squares.visible);
+ assert.equal(overlay.root.children.length,2);assert.ok(overlay.root.children.every(m=>!m.castShadow&&m.userData.noCollider&&m.userData.ignoreRay));
+ overlay.dispose();model.dispose();assert.equal(overlay.root.parent,null);
 });
