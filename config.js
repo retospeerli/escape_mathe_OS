@@ -1,6 +1,6 @@
 // Videos/Schabi bleiben bei den neuen Prototypen leer und sind später ergänzbar.
 // Bestehende Wörter bleiben beim bisherigen Raum; ältere Codes öffnen diesen unter seiner neuen Nummer.
-export const VERSION='0.10.7';
+export const VERSION='0.10.8';
 const words=[
  ['BRUCHLABOR','PRIMZAHLEN','ZAHLENRAUM','MASSEINHEIT','WINKELRAUM','FLAECHEN','VERHAELTNIS','MUSTERWEG','DATENLABOR','BASISMISSION'],
  ['RATIONALE','POTENZWEG','TERMEN','GLEICHUNGEN','PROZENTWEG','GEOMETRIE','FUNKTIONEN','KOERPERBAU','BEWEGUNG','SEKMISSION'],

@@ -5,6 +5,7 @@ import {docks,visual,label,meshCylinder,staticBody} from '../core/spatial-statio
 import {bucketWater} from './tutorial-water-v084.js?v=0.10.6';
 import {skinWorkbench,cleanScreen,batchStaticParts,INK,MUTED} from '../core/cleanroom-visuals.js';
 import {fresh,rand,shuffle,pick} from '../core/run-variation.js';
+import {skinBalance} from '../core/balance-visuals.js?v=0.10.8';
 
 const brass=new T.MeshStandardMaterial({color:0xc0a16b,roughness:.25,metalness:.82});
 const steel=new T.MeshStandardMaterial({color:0xa7b8c4,roughness:.25,metalness:.85});
@@ -91,7 +92,8 @@ export function tableScale(ctx,g){
   slots.forEach((s,i)=>{s.p[1]=yPan+.128+dy;m.ghosts[i].position.y=s.p[1];if(m.placed[i])m.placed[i].obj.position.y+=dy-prior;});
   prior=dy;
  });
- return {...m,g,a,target,get angle(){return angle;}};
+ const appearance=skinBalance({g,a,base,beam,gauge,needle,panes,suspensions,fixed,pieces:m.pieces,target,cy,yPan,span});
+ return {...m,g,a,target,appearance,get angle(){return angle;}};
 }
 export function tableWater(ctx,g){
  const a=task(ctx,g,'water','Miss mit den 3-l- und 5-l-Eimern genau 4 Liter Wasser ab.','Linksklick: greifen / unter dem Hahn abstellen · Rechtsklick: umgiessen / leeren');

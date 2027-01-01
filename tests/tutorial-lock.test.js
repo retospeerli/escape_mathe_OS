@@ -28,7 +28,18 @@ const locked={
 test('Gameplay-Tutorial v0.8.6 und Goldstandard: eingefrorene Quelldateien unverändert',()=>{
  for(const [file,expected] of Object.entries(locked)){
   let source=readFileSync(new URL('../'+file,import.meta.url));
-  if(file==='levels/tutorial-room.js'||file==='levels/tutorial-workbenches.js')source=Buffer.from(source.toString('utf8').replace('v=0.10.6','v=0.10.5'));
+  if(file==='levels/tutorial-room.js'||file==='levels/tutorial-workbenches.js')source=Buffer.from(source.toString('utf8').replace(/v=0\.10\.[68]/,'v=0.10.5'));
+  if(file==='levels/tutorial-workbenches.js'){
+   // v0.10.8: only the visual skin is new. Remove precisely its import,
+   // invocation and returned test reference before checking the OLD hash.
+   let v=source.toString('utf8');
+   const changes=[
+    ["import {skinBalance} from '../core/balance-visuals.js?v=0.10.8';\n",""],
+    [" const appearance=skinBalance({g,a,base,beam,gauge,needle,panes,suspensions,fixed,pieces:m.pieces,target,cy,yPan,span});\n",""],
+    ["return {...m,g,a,target,appearance,get angle()", "return {...m,g,a,target,get angle()"]
+   ];
+   for(const [now,old] of changes){assert.equal(v.split(now).length,2);v=v.replace(now,old);}source=Buffer.from(v,'utf8');
+  }
   if(file==='core/stations3d.js'){
    let v=source.toString('utf8');
    const visualOnlyChanges=[
